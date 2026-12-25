@@ -1,6 +1,6 @@
 # Use case descriptions — Loopline v1
 
-> Status: draft for review · 2026-12-26 · Sprint 0 deliverable 4
+> Status: approved · 2026-12-26 · Sprint 0 deliverable 4
 > Audience: Claude Code. This file says **what the system must do**, precisely enough to implement and test.
 
 ## How to use this file
@@ -477,7 +477,7 @@ These apply to every use case and are not repeated below.
 - **Writes:** `tasks`, `projects.last_number`, `task_requests` (pending ones → `cancelled` on delete or cancel), `backlog_items.status` through G14
 - **Logs:** `change_log` `created`, `title`, `description`, `specialty`, `deleted` or `status`
 - **Notifies:** `request_cancelled` → requesters; `item_ready` → lead if G14 fires
-- **Refs:** S5.5, D24, D25, D26, D36, D55, D60, D105, D108
+- **Refs:** S5.5, D24, D25, D26, D36, D55, D60, D105, D108, D111
 
 ### UC37 — View and filter the backlog · عرض الـ Backlog وفلترته
 - **Actor:** company member
@@ -544,7 +544,7 @@ These apply to every use case and are not repeated below.
 - **Logs:** `sprint_closed`; `change_log` for every item, task and request changed
 - **Notifies:** `request_cancelled` → requesters
 - **Rule:** velocity = sum of `points_snapshot` where `outcome = 'accepted'`.
-- **Refs:** S6.6, D65, D67, D107, D108
+- **Refs:** S6.6, D65, D67, D107, D108, D112
 
 ### UC43 — Set the sprint length · تحديد مدة السبرنت
 - **Actor:** Scrum Master
@@ -631,7 +631,7 @@ These apply to every use case and are not repeated below.
 - **Writes:** `task_requests`, `tasks.assignee_id`
 - **Logs:** `change_log` `request` and `assignee`
 - **Notifies:** `request_approved` → requester; `request_rejected` → each rejected requester, with the reason
-- **Refs:** S7.2, D43, D45, D69, D70, D71, D72
+- **Refs:** S7.2, D43, D45, D69, D70, D71, D72, D110
 
 ### UC52 — Assign a task directly · إسناد مهمة مباشرة
 - **Actor:** Scrum Master

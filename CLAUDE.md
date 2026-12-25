@@ -1,0 +1,78 @@
+# Loopline
+
+Scrum project management for small software teams. Core feature: a developer requests a task, the Scrum Master approves. Graduation project; the owner is learning the stack, so understanding matters as much as working code.
+
+Stack: TypeScript, Node.js 26, Express 5, PostgreSQL 18, Drizzle, React 19, Vite. Reasons and the full library list: `docs/architecture.md`.
+
+## Where the truth lives
+
+`docs/` is the source of truth. Read only what the task needs:
+
+| You need | Read |
+|---|---|
+| What to build this sprint | `docs/sprints/` (latest file) |
+| Exact behaviour of a feature | its `UCxx` section in `docs/diagrams/use-case-descriptions.md`, plus **Global rules** G1–G14 in that file |
+| Acceptance criteria | the story in `docs/01-backlog.md` |
+| Tables and columns | `docs/diagrams/erd.md` |
+| Statuses and transitions | `docs/diagrams/state-machines.md` |
+| Why something is the way it is | `docs/decisions.md` (D-numbers) |
+| The right word for a concept | `docs/glossary.md` |
+
+If two documents conflict, or a case is not covered: **stop and ask**. Do not guess, and do not work around a decision.
+
+## How we work
+
+1. **One task at a time.** Say your plan in a few lines first: files, approach, anything unclear. Wait for approval if it touches the schema, auth or permissions.
+2. Implement that task only. No extra features, no unrelated refactoring.
+3. Run the checks below. Show failures as they are.
+4. **Explain, then stop.** In Arabic: what changed, why this way, and each new concept in simple words with where it appears in the code. Do not start the next task until the owner says so.
+5. One branch per story (`s7.1-request-task`), one commit per task. **Never push, open a PR or merge until the owner says so.** The owner merges.
+
+Talk to the owner in Arabic. Code, comments, commits and PRs are in English.
+
+## Definition of Done
+
+- Every acceptance criterion of the story is met.
+- Tests cover the main flow, each error code in the use case, a user without permission, and a user from another company.
+- UI text exists in both Arabic and English, and the screen works in both directions.
+- The guide page for the feature is updated in both languages (D85).
+- If the design changed, its file in `docs/` changed in the same commit.
+- All checks pass.
+
+## Code rules
+
+- **Layers:** route (HTTP and input shape) → service (one function per use case: permission, preconditions, writes) → repository (queries). No SQL in routes, no HTTP in services.
+- **Tenant isolation:** every repository function on a company-owned table takes `tenantId` and filters by it. A row of another company is `NOT_FOUND`.
+- **Transactions:** a use case's writes, log rows and notifications go in one transaction. Lock with `FOR UPDATE` before deciding on a row.
+- **Logs:** never update or delete `change_log` or `activity_log`.
+- **Names:** use the names in the ERD and glossary. Database `snake_case`, TypeScript `camelCase`. A new domain term goes in the glossary first.
+- **Validation:** Zod schemas live in `shared/` and are used by both sides.
+- **Errors:** services throw typed errors with the codes from the use case file. The client translates codes; the server never sends display text.
+- **Text:** no hard-coded UI strings. Use i18n keys. Use logical CSS classes (`ms-`, `pe-`, `text-start`), never left or right.
+- **Schema changes:** through a new Drizzle migration only. Never edit a migration that has been merged.
+- **Dependencies:** ask before adding one that is not in `docs/architecture.md`.
+- **Secrets:** in `.env`, never committed or logged. Keep `.env.example` current.
+- Strict TypeScript, no `any`. Comments explain why, not what.
+
+## Structure
+
+```
+server/   Express API: src/modules/<area>/ with routes, service, repository, tests
+web/      React app: src/features/<area>/, src/locales/{ar,en}/
+shared/   Zod schemas, types, constants
+docs/     planning and design
+```
+
+Areas follow the use case file: accounts, companies, teams, projects, backlog, sprints, requests, reports.
+
+## Commands
+
+The first task of Sprint 1 creates these. Update this section if a name changes.
+
+```sh
+docker compose up -d     # PostgreSQL and Mailpit
+npm run dev              # server and web
+npm run db:migrate       # apply migrations
+npm run check            # lint, types and tests; run before every commit
+npm run test:e2e         # Playwright
+```
