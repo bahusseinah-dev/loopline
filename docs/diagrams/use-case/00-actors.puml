@@ -1,0 +1,39 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "مستخدم مسجّل" as user
+actor "عضو الشركة" as mem
+actor "مدير النظام" as admin
+actor "المطوّر\n(عضو الفريق)" as dev
+actor "قائد المشروع" as lead
+actor "المدير التنفيذي" as ceo
+actor "السكرام ماستر" as sm
+actor "عضو بصلاحية الدعوة" as invite
+actor "مطوّر بصلاحية التقسيم" as split
+actor "زائر" as vis
+user <|-- mem
+user <|-- admin
+mem <|-- dev
+mem <|-- lead
+mem <|-- ceo
+mem <|-- invite
+dev <|-- sm
+dev <|-- split
+@enduml

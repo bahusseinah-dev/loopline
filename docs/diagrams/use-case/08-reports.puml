@@ -1,0 +1,47 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "عضو الشركة" as mem
+actor "المدير التنفيذي" as ceo
+actor "السكرام ماستر" as sm
+actor "قائد المشروع" as lead
+actor "مستخدم مسجّل" as user
+actor "مدير النظام" as admin
+rectangle "Loopline — التقارير والمتابعة" {
+  usecase "UC56\nعرض تقارير السبرنت" as UC56
+  usecase "UC57\nعرض تقدم المشروع" as UC57
+  usecase "UC58\nعرض سجل تغييرات المهمة" as UC58
+  usecase "UC59\nعرض سجل النشاط" as UC59
+  usecase "UC60\nمتابعة إشعاراتي" as UC60
+  usecase "UC61\nقراءة الدليل وشرح الشاشة" as UC61
+  usecase "UC62\nعرض استخدام الدليل" as UC62
+  usecase "UC63\nعرض سجل الأخطاء" as UC63
+}
+mem -- UC56
+mem -- UC57
+mem -- UC58
+ceo -- UC59
+sm -- UC59
+lead -- UC59
+user -- UC60
+user -- UC61
+admin -- UC62
+admin -- UC63
+@enduml

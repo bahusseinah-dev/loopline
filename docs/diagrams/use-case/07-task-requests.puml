@@ -1,0 +1,44 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "المطوّر\n(عضو الفريق)" as dev
+actor "السكرام ماستر" as sm
+actor "عضو الشركة" as mem
+rectangle "Loopline — طلب المهام" {
+  usecase "UC47\nطلب مهمة" as UC47
+  usecase "UC48\nسحب طلب معلّق" as UC48
+  usecase "UC49\nترك مهمة" as UC49
+  usecase "UC50\nعرض مهامي وطلباتي" as UC50
+  usecase "UC51\nالموافقة على طلب أو رفضه" as UC51
+  usecase "UC52\nإسناد مهمة مباشرة" as UC52
+  usecase "UC53\nتغيير مسؤول المهمة أو\nإزالته" as UC53
+  usecase "UC54\nضبط حد المهام لكل مطوّر" as UC54
+  usecase "UC55\nالتعليق على مهمة أو عنصر" as UC55
+}
+dev -- UC47
+dev -- UC48
+dev -- UC49
+dev -- UC50
+sm -- UC51
+sm -- UC52
+sm -- UC53
+sm -- UC54
+mem -- UC55
+@enduml

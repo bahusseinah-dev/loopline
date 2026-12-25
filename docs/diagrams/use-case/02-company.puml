@@ -1,0 +1,52 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "مستخدم مسجّل" as user
+actor "عضو الشركة" as mem
+actor "المدير التنفيذي" as ceo
+actor "عضو بصلاحية الدعوة" as invite
+actor "خدمة الإيميل" as mail <<system>>
+rectangle "Loopline — الشركة والعضويات" {
+  usecase "UC08\nإنشاء شركة" as UC08
+  usecase "UC09\nالرد على دعوة: قبول أو\nرفض" as UC09
+  usecase "UC10\nالتنقل بين شركاتي" as UC10
+  usecase "UC11\nعرض أعضاء الشركة" as UC11
+  usecase "UC12\nمغادرة الشركة" as UC12
+  usecase "UC13\nدعوة شخص إلى الشركة" as UC13
+  usecase "UC14\nإلغاء دعوة أو إعادة\nإرسالها" as UC14
+  usecase "UC15\nإنهاء عضوية موظف" as UC15
+  usecase "UC16\nترقية مدير تنفيذي أو\nتنزيله" as UC16
+  usecase "UC17\nمنح صلاحية الدعوة أو\nسحبها" as UC17
+}
+user -- UC08
+user -- UC09
+user -- UC10
+mem -- UC11
+mem -- UC12
+ceo -- UC13
+invite -- UC13
+UC13 -- mail
+ceo -- UC14
+invite -- UC14
+ceo -- UC15
+ceo -- UC16
+ceo -- UC17
+mem <|- invite
+@enduml
