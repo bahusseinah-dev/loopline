@@ -1,5 +1,6 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { pino, stdSerializers, type DestinationStream, type Level, type Logger } from 'pino';
+import { withoutDatabaseValues } from './db/errors.ts';
 
 export const REDACTED = '[Redacted]';
 
@@ -49,7 +50,7 @@ export const serializers = {
     path: (req.originalUrl ?? req.url ?? '').split('?')[0],
   }),
   res: (res: ServerResponse) => ({ statusCode: res.statusCode }),
-  err: stdSerializers.err,
+  err: (error: Error) => stdSerializers.err(withoutDatabaseValues(error) as Error),
 };
 
 export function createLogger(options: {

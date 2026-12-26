@@ -52,6 +52,7 @@ flowchart LR
 | التنقل بين الصفحات | React Router 8 | الأشيع |
 | بيانات الخادم في الواجهة | TanStack Query 5 | تخزين وتحديث، ويدعم السؤال كل 30 ثانية (القرار 83) |
 | النماذج والتحقق | React Hook Form، Zod 4 | قواعد التحقق تُكتب مرة في `shared` وتعمل في الطرفين |
+| قاعدة البيانات | `pg` 8، و`drizzle-kit` 0.31 للتطوير | `pg` هو المشغّل الذي يتصل به Drizzle ويدير مجموعة الاتصالات، و`drizzle-kit` يولّد ملفات الـ migration |
 | اللغتان | i18next، react-i18next | الأشيع في React (القرار 89) |
 | السحب والإفلات | dnd-kit | يعمل بلوحة المفاتيح واللمس؛ للـ Backlog واللوحة |
 | الترتيب | fractional-indexing | يغيّر صفًا واحدًا عند السحب |
@@ -64,7 +65,7 @@ flowchart LR
 | السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
 | الاختبار | Vitest، Supertest، Playwright | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة (القرار 97) |
 | أسلوب الكود | ESLint، Prettier | الأشيع |
-| أنواع TypeScript | `@types/express`، `@types/supertest` | أنواع فقط للتطوير، لا تدخل في التشغيل |
+| أنواع TypeScript | `@types/express`، `@types/supertest`، `@types/pg` | أنواع فقط للتطوير، لا تدخل في التشغيل |
 
 ## يُؤجَّل
 

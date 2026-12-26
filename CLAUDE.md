@@ -52,7 +52,7 @@ Talk to the owner in English, short and clear: plans, explanations and questions
 - **Schema changes:** through a new Drizzle migration only. Never edit a migration that has been merged.
 - **Dependencies:** ask before adding one that is not in `docs/architecture.md`.
 - **Secrets:** in `.env`, never committed or logged. Keep `.env.example` current.
-- **No secrets in text:** never put passwords, codes, tokens or `.env` values in error messages or log text. The logger hides fields by name; free text is not hidden.
+- **No secrets in text:** never put passwords, codes, tokens or `.env` values in error messages or log text. The logger hides fields by name; free text is not hidden. Always log errors under the key `err` (`logger.error({ err }, '...')`): only that key is cleaned of database values.
 - **Library docs:** before using a library API, check its current documentation for the exact installed version: Context7 first if it is connected, then the official docs site. Do not rely on memory. Do not upgrade a pinned version without asking. Never put secrets in a documentation query. If the docs differ from `docs/architecture.md`, stop and ask.
 - Strict TypeScript, no `any`. Comments explain why, not what.
 
@@ -74,7 +74,8 @@ Each command is added by the task that needs it (task 1 adds `check`). Update th
 ```sh
 docker compose up -d     # PostgreSQL and Mailpit
 npm run dev              # server and web
+npm run db:generate      # write a migration from the changes in server/src/db/schema.ts
 npm run db:migrate       # apply migrations
-npm run check            # lint, types and tests; run before every commit
+npm run check            # lint, types and tests; run before every commit. Needs PostgreSQL up
 npm run test:e2e         # Playwright
 ```

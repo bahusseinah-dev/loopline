@@ -3,7 +3,7 @@ import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
-import { healthRouter } from './health.ts';
+import { createHealthRouter } from './health.ts';
 import { serializers } from './logger.ts';
 import { errorHandler } from './middleware/error-handler.ts';
 import { notFound } from './middleware/not-found.ts';
@@ -12,7 +12,11 @@ import { notFound } from './middleware/not-found.ts';
 // Order matters: Express runs middleware top to bottom.
 // `extraRouter` lets a test add a route (for example one that throws) behind the same
 // middleware and error handling as the real routes.
-export function createApp(options: { logger: Logger; extraRouter?: Router }): Express {
+export function createApp(options: {
+  logger: Logger;
+  checkDatabase: () => Promise<void>;
+  extraRouter?: Router;
+}): Express {
   const app = express();
 
   app.disable('x-powered-by');
@@ -40,7 +44,7 @@ export function createApp(options: { logger: Logger; extraRouter?: Router }): Ex
 
   app.use(express.json({ limit: '100kb' }));
 
-  app.use(healthRouter);
+  app.use(createHealthRouter(options.checkDatabase));
   if (options.extraRouter) app.use(options.extraRouter);
 
   app.use(notFound);

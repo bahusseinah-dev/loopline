@@ -1,5 +1,7 @@
 import { createApp } from './app.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
+import { createDatabase } from './db/client.ts';
+import { databaseErrorReason } from './db/errors.ts';
 import { createLogger } from './logger.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
@@ -19,7 +21,13 @@ function readConfig(): Config {
 
 const config = readConfig();
 const logger = createLogger({ level: config.logLevel });
-const app = createApp({ logger });
+const database = createDatabase({
+  url: config.databaseUrl,
+  onIdleError: (error) => {
+    logger.error({ reason: databaseErrorReason(error) }, 'database connection lost');
+  },
+});
+const app = createApp({ logger, checkDatabase: database.check });
 
 const server = app.listen(config.port, config.host, (error) => {
   if (error) {
@@ -49,6 +57,16 @@ function shutdown(signal: NodeJS.Signals): void {
       process.exitCode = 1;
     }
     logger.info('server closed');
+    // Only now: requests that were still running may have needed the database.
+    database.close().then(
+      () => {
+        logger.info('database pool closed');
+      },
+      (err: unknown) => {
+        logger.error({ err }, 'error while closing the database pool');
+        process.exitCode = 1;
+      },
+    );
   });
   // Idle keep-alive connections would otherwise hold close() open until they time out.
   server.closeIdleConnections();

@@ -1,8 +1,20 @@
 import { Router } from 'express';
+import { databaseErrorReason } from './db/errors.ts';
 
-export const healthRouter = Router();
+// Takes the check as a function, so a test can make the database "fail" without stopping it.
+export function createHealthRouter(checkDatabase: () => Promise<void>): Router {
+  const router = Router();
 
-// Says the process is up and answering. A database check joins it in task 4.
-healthRouter.get('/health', (_req, res) => {
-  res.json({ status: 'ok' });
-});
+  router.get('/health', async (req, res) => {
+    try {
+      await checkDatabase();
+      res.json({ status: 'ok', database: 'ok' });
+    } catch (error) {
+      // Only a short reason: a connection error's message holds the host, port or user name.
+      req.log.error({ reason: databaseErrorReason(error) }, 'database check failed');
+      res.status(503).json({ status: 'error', database: 'error' });
+    }
+  });
+
+  return router;
+}

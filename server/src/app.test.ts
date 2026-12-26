@@ -7,7 +7,7 @@ import { createMemoryLogger } from './test-utils.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-function setup() {
+function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
   const memory = createMemoryLogger();
   const extraRouter = Router();
   extraRouter.get('/test/boom', () => {
@@ -16,7 +16,7 @@ function setup() {
   extraRouter.post('/test/echo', (req, res) => {
     res.json({ received: true, body: req.body as unknown });
   });
-  return { app: createApp({ logger: memory.logger, extraRouter }), ...memory };
+  return { app: createApp({ logger: memory.logger, checkDatabase, extraRouter }), ...memory };
 }
 
 describe('GET /health', () => {
@@ -26,8 +26,27 @@ describe('GET /health', () => {
     const res = await request(app).get('/health');
 
     expect(res.status).toBe(200);
-    expect(res.body).toEqual({ status: 'ok' });
+    expect(res.body).toEqual({ status: 'ok', database: 'ok' });
     expect(res.headers['x-request-id']).toMatch(UUID);
+  });
+
+  it('answers 503 when the database fails, with no connection detail anywhere', async () => {
+    const { app, lines } = setup(() =>
+      Promise.reject(
+        Object.assign(new Error('connect ECONNREFUSED 10.1.2.3:5433 user=secret-user'), {
+          code: 'ECONNREFUSED',
+        }),
+      ),
+    );
+
+    const res = await request(app).get('/health');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ status: 'error', database: 'error' });
+    const raw = JSON.stringify(lines());
+    expect(raw).toContain('ECONNREFUSED');
+    expect(raw).not.toContain('10.1.2.3');
+    expect(raw).not.toContain('secret-user');
   });
 
   it('sends security headers from helmet and hides Express', async () => {

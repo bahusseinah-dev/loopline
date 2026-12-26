@@ -6,19 +6,25 @@
   "scripts": {
     "dev": "NODE_ENV=development node --watch --env-file-if-exists=../.env src/index.ts | pino-pretty",
     "start": "node src/index.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "node --env-file-if-exists=../.env src/db/migrate.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
     "@loopline/shared": "*",
+    "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
+    "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
+    "@types/pg": "^8.23.1",
     "@types/supertest": "^7.2.1",
+    "drizzle-kit": "^0.31.11",
     "pino-pretty": "^13.2.0",
     "supertest": "^7.3.2"
   }
