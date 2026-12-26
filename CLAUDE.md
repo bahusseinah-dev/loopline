@@ -25,10 +25,10 @@ If two documents conflict, or a case is not covered: **stop and ask**. Do not gu
 1. **One task at a time.** Say your plan in a few lines first: files, approach, anything unclear. Wait for approval if it touches the schema, auth or permissions.
 2. Implement that task only. No extra features, no unrelated refactoring.
 3. Run the checks below. Show failures as they are.
-4. **Explain, then stop.** In Arabic: what changed, why this way, and each new concept in simple words with where it appears in the code. Do not start the next task until the owner says so.
+4. **Explain, then stop.** In English, short and clear: what changed, why this way, and each new concept in simple words with where it appears in the code. Do not start the next task until the owner says so.
 5. One branch per story (`s1.3-register-email`), one commit per task. Project setup tasks share the branch `setup-project`. **Never push, open a PR or merge until the owner says so.** The owner merges.
 
-Talk to the owner in Arabic. Code, comments, commits and PRs are in English.
+Talk to the owner in English, short and clear: plans, explanations and questions (D129). Code, comments, commits and PRs are in English. The docs in `docs/` stay in Arabic.
 
 ## Definition of Done
 
