@@ -362,7 +362,7 @@ These apply to every use case and are not repeated below.
 - **Writes:** `projects`, `project_teams`
 - **Logs:** `project_created`
 - **Rule:** no UI for `is_confidential` in v1 (D53).
-- **Refs:** S4.1, D47, D49, D53, D54
+- **Refs:** S4.1, D47, D49, D53, D54, D113
 
 ### UC25 — Change the project lead · تغيير قائد المشروع
 - **Actor:** `ceo`

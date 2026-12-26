@@ -4,7 +4,7 @@
 
 **القاعدة:** لا يُستخدم في الكود أي اسم لمفهوم من مفاهيم المجال إلا إذا كان موجودًا في هذا الجدول. المفهوم الجديد يُقترح ويُضاف هنا أولًا.
 
-> الحالة: مسودة للمراجعة · 2026-12-26. الأسماء مطابقة لجداول `diagrams/erd.md`.
+> الحالة: معتمد · 2026-12-26. الأسماء مطابقة لجداول `diagrams/erd.md`.
 
 | Term (code) | Definition | بالعربي | Not to be confused with |
 |---|---|---|---|
@@ -23,6 +23,7 @@
 | permission grant | A revocable extra right given to a member | منح صلاحية | role |
 | invitation | An offer to join a company, tied to one email | دعوة | task request |
 | project | A product being built, linked to at most one team | مشروع | backlog |
+| project key | Short code of a project, used in numbers like `SHOP-12` | رمز المشروع | id |
 | backlog | All items of a project in the lead's order | الـ Backlog | sprint |
 | item (`backlog_item`) | A story or a bug; the unit that is estimated and accepted | عنصر | task |
 | story | An item that describes a user need | Story | task |
