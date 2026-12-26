@@ -1,9 +1,58 @@
-// Placeholder until task 3 adds Express. It proves the server can import from shared,
-// both in the type check and when Node runs this file.
-import { isLocale, SUPPORTED_LOCALES, type Locale } from '@loopline/shared';
+import { createApp } from './app.ts';
+import { ConfigError, loadConfig, type Config } from './config.ts';
+import { createLogger } from './logger.ts';
 
-const locales: readonly Locale[] = SUPPORTED_LOCALES;
+const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-console.log(`Supported locales: ${locales.join(', ')}`);
-console.log(`isLocale('ar'): ${String(isLocale('ar'))}`);
-console.log(`isLocale('fr'): ${String(isLocale('fr'))}`);
+function readConfig(): Config {
+  try {
+    return loadConfig(process.env);
+  } catch (error) {
+    if (error instanceof ConfigError) {
+      // No logger yet: its level comes from this config. The message never holds a value.
+      console.error(error.message);
+      process.exit(1);
+    }
+    throw error;
+  }
+}
+
+const config = readConfig();
+const logger = createLogger({ level: config.logLevel });
+const app = createApp({ logger });
+
+const server = app.listen(config.port, config.host, (error) => {
+  if (error) {
+    logger.fatal({ err: error }, 'server failed to start');
+    process.exit(1);
+  }
+  logger.info({ host: config.host, port: config.port, env: config.nodeEnv }, 'server started');
+});
+
+let shuttingDown = false;
+
+function shutdown(signal: NodeJS.Signals): void {
+  if (shuttingDown) return;
+  shuttingDown = true;
+  logger.info({ signal }, 'shutting down');
+
+  // If open connections do not finish in time, exit anyway rather than hang.
+  setTimeout(() => {
+    logger.error('shutdown timed out, forcing exit');
+    process.exit(1);
+  }, SHUTDOWN_TIMEOUT_MS).unref();
+
+  // Stop accepting new connections; the callback runs once the open ones are done.
+  server.close((error) => {
+    if (error) {
+      logger.error({ err: error }, 'error while closing the server');
+      process.exitCode = 1;
+    }
+    logger.info('server closed');
+  });
+  // Idle keep-alive connections would otherwise hold close() open until they time out.
+  server.closeIdleConnections();
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

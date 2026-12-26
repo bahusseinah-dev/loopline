@@ -61,14 +61,15 @@ These apply to every use case and are not repeated below.
 
 ### Common errors
 
-| Code | When |
-|---|---|
-| `UNAUTHENTICATED` | No valid session |
-| `FORBIDDEN` | Signed in, but not allowed |
-| `NOT_FOUND` | Missing, deleted, or in another company |
-| `VALIDATION` | Bad or missing input; names the field |
-| `PROJECT_ENDED` | Write inside an ended project |
-| `STALE_STATE` | The row is no longer in the state this action needs |
+| Code | HTTP | When |
+|---|---|---|
+| `UNAUTHENTICATED` | 401 | No valid session |
+| `FORBIDDEN` | 403 | Signed in, but not allowed |
+| `NOT_FOUND` | 404 | Missing, deleted, or in another company |
+| `VALIDATION` | 400 (413 for a body that is too large) | Bad or missing input; names the field. Malformed JSON or a body that is too large has no field, so it names none |
+| `PROJECT_ENDED` | 409 | Write inside an ended project |
+| `STALE_STATE` | 409 | The row is no longer in the state this action needs |
+| `INTERNAL` | 500 | Unexpected server failure; details go to the log only, never to the client |
 
 ### Constants
 

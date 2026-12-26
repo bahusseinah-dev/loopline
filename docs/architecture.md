@@ -61,9 +61,10 @@ flowchart LR
 | Google وGitHub | openid-client 6 | مكتبة مجرّبة لـ OAuth؛ البديل `arctic` أوقف أصحابه دعمه |
 | الإيميل | Nodemailer محليًا | خلف واجهة واحدة (القرار 29) |
 | الحماية | helmet، express-rate-limit | رؤوس أمان، وحد للمحاولات على الدخول والرموز |
-| السجل التقني | pino | سجلات منظمة |
+| السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
 | الاختبار | Vitest، Supertest، Playwright | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة (القرار 97) |
 | أسلوب الكود | ESLint، Prettier | الأشيع |
+| أنواع TypeScript | `@types/express`، `@types/supertest` | أنواع فقط للتطوير، لا تدخل في التشغيل |
 
 ## يُؤجَّل
 
