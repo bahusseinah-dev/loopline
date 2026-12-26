@@ -27,6 +27,16 @@ flowchart LR
 
 كل حالة في `diagrams/use-case-descriptions.md` تقابلها دالة واحدة في طبقة Service، فيسهل إيجادها واختبارها.
 
+## العناوين (القرار 130)
+
+| العنوان | لمن |
+|---|---|
+| `/api/...` | كل مسارات الـ API، مثل `/api/projects`. المسار المجهول يعيد `NOT_FOUND` بصيغة JSON |
+| `/health` | فحص الخادم وقاعدة البيانات |
+| كل ما عدا ذلك | صفحات الواجهة، ولا تبدأ أي صفحة بـ `/api` |
+
+في التطوير يتصل المتصفح بـ Vite فقط، وهو يمرّر `/api` و`/health` إلى الخادم.
+
 ## الاختيارات الأساسية (القرارات 117–124)
 
 | # | الموضوع | الاقتراح | البديل | السبب وما نخسره |
@@ -48,7 +58,9 @@ flowchart LR
 |---|---|---|
 | التشغيل | Node.js 26 LTS | الإصدار طويل الدعم الأحدث |
 | إدارة الحزم | npm workspaces | يأتي مع Node، ويكفي لثلاث حزم |
-| بناء الواجهة | React 19، Vite 8 | المعيار الحالي لتطبيق React دون إطار خادم |
+| بناء الواجهة | React 19 (`react`، `react-dom`)، Vite 8 مع `@vitejs/plugin-react` و`@tailwindcss/vite` | المعيار الحالي لتطبيق React دون إطار خادم؛ والإضافتان تربطان React وTailwind بـ Vite |
+| مكونات shadcn/ui | `radix-ui`، `class-variance-authority`، `clsx`، `tailwind-merge` | تستخدمها المكونات التي ننسخها: السلوك، والأشكال، ودمج أسماء الـ classes |
+| الخط | IBM Plex Sans Arabic (`@fontsource/ibm-plex-sans-arabic`) | عائلة واحدة للعربية واللاتينية برخصة مفتوحة، وملفاته مع التطبيق لا من موقع آخر |
 | التنقل بين الصفحات | React Router 8 | الأشيع |
 | بيانات الخادم في الواجهة | TanStack Query 5 | تخزين وتحديث، ويدعم السؤال كل 30 ثانية (القرار 83) |
 | النماذج والتحقق | React Hook Form، Zod 4 | قواعد التحقق تُكتب مرة في `shared` وتعمل في الطرفين |
@@ -64,8 +76,10 @@ flowchart LR
 | الحماية | helmet، express-rate-limit | رؤوس أمان، وحد للمحاولات على الدخول والرموز |
 | السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
 | الاختبار | Vitest، Supertest، Playwright | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة (القرار 97) |
-| أسلوب الكود | ESLint، Prettier | الأشيع |
-| أنواع TypeScript | `@types/express`، `@types/supertest`، `@types/pg` | أنواع فقط للتطوير، لا تدخل في التشغيل |
+| اختبار مكونات الواجهة | Testing Library (`react`، `dom`، `user-event`)، jsdom | تختبر الصفحة كما يستخدمها الناس، بالدور والاسم، دون متصفح حقيقي |
+| أسلوب الكود | ESLint مع `eslint-plugin-react-hooks`، Prettier | الأشيع؛ والإضافة تكشف أخطاء React الشائعة |
+| أمر التطوير | concurrently | يشغّل الخادم والواجهة بأمر واحد ويوقفهما معًا |
+| أنواع TypeScript | `@types/express`، `@types/supertest`، `@types/pg`، `@types/react`، `@types/react-dom` | أنواع فقط للتطوير، لا تدخل في التشغيل |
 
 ## يُؤجَّل
 

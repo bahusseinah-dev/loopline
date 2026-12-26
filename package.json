@@ -11,7 +11,7 @@
     "web"
   ],
   "scripts": {
-    "dev": "npm run dev -w server",
+    "dev": "concurrently --kill-others --names server,web \"npm run dev -w server\" \"npm run dev -w web\"",
     "db:generate": "npm run db:generate -w server --",
     "db:migrate": "npm run db:migrate -w server",
     "lint": "eslint .",
@@ -24,8 +24,10 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@types/node": "^26.6.12",
+    "concurrently": "^10.1.0",
     "eslint": "^10.17.0",
     "eslint-config-prettier": "^10.2.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
     "prettier": "^3.10.3",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.77.0",

@@ -8,3 +8,4 @@ export function isLocale(value: string): value is Locale {
 }
 
 export * from './errors.ts';
+export * from './health.ts';

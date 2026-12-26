@@ -1,0 +1,13 @@
+{
+  "appName": "Loopline",
+  "skipToContent": "Skip to content",
+  "language": {
+    "ar": "العربية",
+    "en": "English"
+  },
+  "notFound": {
+    "title": "Page not found",
+    "description": "This address does not match any page.",
+    "backHome": "Back to the home page"
+  }
+}

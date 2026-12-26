@@ -3,6 +3,7 @@ import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
 import { pinoHttp } from 'pino-http';
+import { createApiRouter } from './api.ts';
 import { createHealthRouter } from './health.ts';
 import { serializers } from './logger.ts';
 import { errorHandler } from './middleware/error-handler.ts';
@@ -45,6 +46,7 @@ export function createApp(options: {
   app.use(express.json({ limit: '100kb' }));
 
   app.use(createHealthRouter(options.checkDatabase));
+  app.use('/api', createApiRouter());
   if (options.extraRouter) app.use(options.extraRouter);
 
   app.use(notFound);

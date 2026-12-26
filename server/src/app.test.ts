@@ -13,6 +13,10 @@ function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
   extraRouter.get('/test/boom', () => {
     throw new Error('database password is hunter2 at /srv/internal/db.ts');
   });
+  // Mounted after the /api router, so a request must never get this far.
+  extraRouter.get('/api/no-such-route', (_req, res) => {
+    res.send('<html>a page</html>');
+  });
   extraRouter.post('/test/echo', (req, res) => {
     res.json({ received: true, body: req.body as unknown });
   });
@@ -78,6 +82,18 @@ describe('error shape', () => {
       error: { code: 'NOT_FOUND', requestId: res.headers['x-request-id'] },
     });
     expect(errorResponseSchema.safeParse(res.body).success).toBe(true);
+  });
+
+  it('unknown /api route: 404 NOT_FOUND as JSON, and nothing after /api can answer it', async () => {
+    const { app } = setup();
+
+    const res = await request(app).get('/api/no-such-route');
+
+    expect(res.status).toBe(404);
+    expect(res.headers['content-type']).toContain('application/json');
+    expect(res.body).toEqual({
+      error: { code: 'NOT_FOUND', requestId: res.headers['x-request-id'] },
+    });
   });
 
   it('invalid JSON: 400 VALIDATION, and the body is not logged', async () => {

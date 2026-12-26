@@ -1,0 +1,12 @@
+{
+  "title": "Welcome to Loopline",
+  "description": "Scrum project management for small software teams.",
+  "serverStatus": {
+    "title": "Server status",
+    "checking": "Checking the server…",
+    "ok": "The server is running.",
+    "databaseDown": "The server is running, but it cannot reach the database.",
+    "unreachable": "The server cannot be reached.",
+    "checkAgain": "Check again"
+  }
+}
