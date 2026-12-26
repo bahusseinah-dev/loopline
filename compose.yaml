@@ -1,0 +1,44 @@
+# Local development services. Start with: docker compose up -d
+# Values come from .env (copy .env.example to .env first).
+# Versions are pinned to match docs/architecture.md.
+
+name: loopline
+
+services:
+  db:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+    ports:
+      # Bound to 127.0.0.1 so the database is not reachable from the network.
+      # Host port 5433 because a local PostgreSQL 16 already uses 5432.
+      - '127.0.0.1:${DB_PORT:-5433}:5432'
+    volumes:
+      # PostgreSQL 18 images keep data in /var/lib/postgresql/18/docker,
+      # so the volume goes on the parent folder, not on .../data.
+      - db-data:/var/lib/postgresql
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U "$${POSTGRES_USER}" -d "$${POSTGRES_DB}"']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  mail:
+    image: axllent/mailpit:v1.35.1
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${SMTP_PORT:-1025}:1025' # SMTP: the server sends email here
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025' # Web inbox to read the emails
+    healthcheck:
+      test: ['CMD', '/mailpit', 'readyz']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  db-data:
+    name: loopline-db-data
