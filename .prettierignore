@@ -1,0 +1,6 @@
+# Approved planning documents keep their own formatting.
+docs/
+*.md
+package-lock.json
+# Written by drizzle-kit, never by hand.
+server/drizzle/meta/

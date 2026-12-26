@@ -1,0 +1,35 @@
+import { z } from 'zod';
+
+// The common codes from docs/diagrams/use-case-descriptions.md. The server only ever sends a
+// code; the client turns it into text in the reader's language (G12).
+export const ERROR_CODES = [
+  'UNAUTHENTICATED',
+  'FORBIDDEN',
+  'NOT_FOUND',
+  'VALIDATION',
+  'PROJECT_ENDED',
+  'STALE_STATE',
+  'INTERNAL',
+] as const;
+
+export const errorCodeSchema = z.enum(ERROR_CODES);
+
+export type ErrorCode = z.infer<typeof errorCodeSchema>;
+
+// `rule` is a stable machine name such as 'too_small', so the client can pick the message.
+export const fieldErrorSchema = z.object({
+  path: z.string(),
+  rule: z.string(),
+});
+
+export type FieldError = z.infer<typeof fieldErrorSchema>;
+
+export const errorResponseSchema = z.object({
+  error: z.object({
+    code: errorCodeSchema,
+    requestId: z.string(),
+    fields: z.array(fieldErrorSchema).optional(),
+  }),
+});
+
+export type ErrorResponse = z.infer<typeof errorResponseSchema>;
