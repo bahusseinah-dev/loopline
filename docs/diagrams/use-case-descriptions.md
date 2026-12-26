@@ -1,0 +1,741 @@
+# Use case descriptions — Loopline v1
+
+> Status: approved · 2026-12-26 · Sprint 0 deliverable 4
+> Audience: Claude Code. This file says **what the system must do**, precisely enough to implement and test.
+
+## How to use this file
+
+- One section per use case, `UC01`–`UC63`, with the same IDs as `use-case.md`.
+- Table, column and status names are the real ones from `erd.md` and `state-machines.md`. Use them as written. Do not invent synonyms.
+- `S7.1` points to a story in `../01-backlog.md` (acceptance criteria). `D74` points to decision 74 in `../decisions.md` (the reason).
+- **If this file conflicts with a decision or a story, stop and ask.** Do not pick one silently.
+- The fields of a use case:
+
+| Field | Meaning |
+|---|---|
+| Actor | Who may do it. Anyone else gets `FORBIDDEN` |
+| Pre | Must be true before anything changes. Each failed line is an error |
+| Flow | The successful path, in order |
+| Alt | Other valid paths |
+| Errors | `CODE`: when it happens |
+| Writes | Rows created or changed, all in one transaction |
+| Logs | `change_log` field or `activity_log` action |
+| Notifies | Notification type → recipient |
+| Refs | Stories and decisions |
+
+A field that does not apply is left out.
+
+## Global rules
+
+These apply to every use case and are not repeated below.
+
+**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure.
+
+**G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
+
+**G3. Atomic.** All writes of a use case, including its log rows and notifications, are one transaction. If logging fails, the action fails (D95). Emails are queued in `emails` inside the transaction and sent after commit.
+
+**G4. Roles are per scope.** Company: `memberships.role`. Team: `team_members.role` where `left_at IS NULL`. Project lead: `projects.lead_id`. One person can hold several.
+
+**G5. Vacant posts.** If the team linked to the project has no active `scrum_master`, any `ceo` acts as Scrum Master. If `projects.lead_id` is null, any `ceo` acts as lead (D45, D54). While the post is filled, a `ceo` has **no** Scrum Master or lead rights.
+
+**G6. Scrum Master is a developer too.** Whatever a developer may do in a team, its Scrum Master may do.
+
+**G7. Read is open, write is not.** Every active member of the company can read all its projects, backlogs, boards and reports (D52, D78).
+
+**G8. Ended projects are read-only.** Any write inside a project with `status = 'ended'` returns `PROJECT_ENDED`, except UC27 reopen (D50).
+
+**G9. No self-notification.** Never notify the person who did the action (D84).
+
+**G10. Logs are append-only.** No code path updates or deletes `change_log` or `activity_log` (D93). Every change to an item or task writes `change_log` with actor, field, old value, new value, and reason if there is one (D91).
+
+**G11. Reasons.** Where a reason is required, blank or whitespace-only is a `VALIDATION` error.
+
+**G12. Two languages.** Errors are codes; the client translates them. Notifications store type and data, not text, and render in the reader's language. Emails use the recipient's `users.locale`. User-written content is never translated (D89, D90).
+
+**G13. Concurrency.** Lock the row being decided on (`SELECT … FOR UPDATE`) and re-check preconditions inside the transaction. Two simultaneous approvals of one task must produce exactly one assignee.
+
+**G14. Item readiness.** After any task changes status, is added or is cancelled, recompute its item, only while the item is in an active sprint:
+- every non-deleted task is `done` or `cancelled`, and at least one is `done` → item becomes `ready_for_acceptance`, notify `item_ready` → lead
+- otherwise → item is `in_sprint`
+
+### Common errors
+
+| Code | When |
+|---|---|
+| `UNAUTHENTICATED` | No valid session |
+| `FORBIDDEN` | Signed in, but not allowed |
+| `NOT_FOUND` | Missing, deleted, or in another company |
+| `VALIDATION` | Bad or missing input; names the field |
+| `PROJECT_ENDED` | Write inside an ended project |
+| `STALE_STATE` | The row is no longer in the state this action needs |
+
+### Constants
+
+| Name | Value | Source |
+|---|---|---|
+| Password length | at least 8 characters, not a common password | S1.3 |
+| Verification code | 6 digits, valid 10 minutes, 5 wrong attempts, resend after 60 seconds | S1.3 |
+| Invitation validity | 7 days | S2.2 |
+| Points | 1, 2, 3, 5, 8, 13 | S5.4 |
+| Sprint length | 1–4 weeks, default 2 | D62 |
+| Busy warning | 2 or more tasks `in_progress` | D71 |
+| Notification polling | every 30 seconds and on navigation | D83 |
+| Email attempts | 3 | D84 |
+
+### Task limit
+
+`teams.task_limit` is null by default, meaning no limit. When set, a developer's count is the number of tasks assigned to them in this team's project with status `todo` or `in_progress` (D74).
+
+### Notification types
+
+| Type | Recipient | Raised by |
+|---|---|---|
+| `invitation_received` | invited user with an account | UC13, UC14 |
+| `request_created` | Scrum Master | UC47 |
+| `request_approved` | requester | UC51 |
+| `request_rejected` | requester | UC51, UC52 |
+| `request_cancelled` | requester | UC21, UC26, UC27, UC36, UC41, UC42 |
+| `task_assigned` | new assignee | UC52, UC53 |
+| `task_unassigned` | previous assignee | UC53 |
+| `task_returned` | assignee | UC33, UC45 |
+| `tasks_orphaned` | Scrum Master | UC12, UC15, UC21, UC49 |
+| `item_ready` | lead | UC36, UC40, UC41, UC45 |
+| `rank_skipped` | lead | UC39 |
+| `scope_changed` | lead | UC41 |
+
+### Activity log actions
+
+| Action | Raised by |
+|---|---|
+| `invitation_sent` | UC13 |
+| `invitation_resent`, `invitation_cancelled` | UC14 |
+| `invitation_accepted`, `invitation_declined` | UC09 |
+| `membership_ended` | UC15 |
+| `membership_left` | UC12 |
+| `member_promoted`, `member_demoted` | UC16 |
+| `permission_granted`, `permission_revoked` | UC12, UC15, UC17, UC21, UC22 |
+| `team_created` | UC18 |
+| `team_archived` | UC20 |
+| `scrum_master_changed` | UC12, UC15, UC19, UC21 |
+| `team_member_added`, `team_member_removed` | UC09, UC21 |
+| `project_created` | UC24 |
+| `project_lead_changed` | UC12, UC15, UC25 |
+| `project_team_changed` | UC26 |
+| `project_ended`, `project_reopened` | UC27 |
+| `sprint_scope_changed` | UC41 |
+| `sprint_closed` | UC42 |
+| `sprint_length_changed` | UC43 |
+| `task_limit_changed` | UC54 |
+
+---
+
+## 1. Accounts and sign-in
+
+### UC01 — Sign in with Google or GitHub · الدخول بـ Google أو GitHub
+- **Actor:** visitor. External: Google, GitHub
+- **Flow:**
+  1. User chooses a provider and approves access there.
+  2. Provider returns `provider_user_id`, name, avatar and emails. For GitHub, read the verified emails from the emails API, even if hidden on the public profile.
+  3. If a `user_identities` row matches, sign that user in.
+  4. Otherwise create a user with a verified email, plus the identity.
+  5. Create a session. A new user goes to UC06 to pick specialties, then to company choice (UC08 or UC09).
+- **Alt:** an existing user has the same email, and it is verified on both sides → link the identity to that user, do not create another (D33).
+- **Errors:** `PROVIDER_CANCELLED`: user cancelled at the provider, return to sign-in with a friendly message. `EMAIL_NOT_VERIFIED`: the email is unverified at the provider or on the existing account, ask the user to sign in the original way.
+- **Writes:** `users`, `user_identities`, `sessions`
+- **Refs:** S1.1, S1.2, D27, D33
+
+### UC02 — Register with email and password · التسجيل بإيميل وكلمة مرور
+- **Actor:** visitor
+- **Flow:**
+  1. User enters name, email and password.
+  2. Create `users` with `email_verified_at` null and a hashed password.
+  3. Include UC05 with purpose `sign_up`.
+  4. On success set `email_verified_at`, create `sessions` and a `trusted_devices` row. Continue as in UC01 step 5.
+- **Alt:** the email belongs to an unverified user → replace the password hash and name, send a new code. The email belongs to a verified user → show the same "code sent" screen, but email them that an account already exists, so the form does not reveal registered emails.
+- **Errors:** `VALIDATION`: weak or common password, bad email.
+- **Writes:** `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
+- **Refs:** S1.3, D28, D29
+
+### UC03 — Sign in with email and password · الدخول بإيميل وكلمة مرور
+- **Actor:** visitor
+- **Flow:** check the credentials → the device token matches a `trusted_devices` row → create a session, update `last_used_at`.
+- **Alt:** unknown device → UC05 with purpose `new_device`, then store the device. Email not verified yet → UC05 with purpose `sign_up`.
+- **Errors:** `INVALID_CREDENTIALS`: the same message whether the email is unknown, the password is wrong, or the account has no password.
+- **Writes:** `sessions`, `trusted_devices`
+- **Refs:** S1.4, D28
+
+### UC04 — Reset password · استرجاع كلمة المرور
+- **Actor:** visitor
+- **Flow:** enter email → UC05 with purpose `password_reset` → set the new password → revoke all other sessions of this user → sign in on this device.
+- **Alt:** unknown email → show the same "code sent" screen, send nothing.
+- **Errors:** `VALIDATION`: weak or common password.
+- **Writes:** `users.password_hash`, `sessions.revoked_at`, `verification_codes`
+- **Refs:** S1.5
+
+### UC05 — Verify an emailed code · التحقق برمز على الإيميل
+- **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
+- **Flow:** invalidate older unused codes with the same purpose → create a code, store only its hash → queue the email → user enters the code → set `used_at`.
+- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code.
+- **Errors:** `CODE_INVALID`: wrong code, increment `failed_attempts`. `CODE_EXPIRED`: past `expires_at`, already used, or 5 wrong attempts; a new code is needed. `RESEND_TOO_SOON`: under 60 seconds. `EMAIL_FAILED`: the email failed 3 times.
+- **Writes:** `verification_codes`, `emails`
+- **Rule:** never write the code to `emails`, `error_logs` or any log.
+- **Refs:** S1.3, S1.4, S1.5, S9.3
+
+### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
+- **Actor:** registered user
+- **Flow:** edit the name; pick one or more of `frontend`, `backend`, `database`, `mobile`.
+- **Alt:** the "Full-stack" option in the UI selects `frontend` and `backend`. The badge shows whenever both are present. It is never stored.
+- **Errors:** `VALIDATION`: empty name, or no specialty.
+- **Writes:** `users.name`, `user_specialties`
+- **Refs:** S1.7, D35
+
+### UC07 — Sign out · تسجيل الخروج
+- **Actor:** registered user
+- **Flow:** set `revoked_at` on the current session only. The device stays trusted.
+- **Writes:** `sessions`
+- **Refs:** S1.6
+
+---
+
+## 2. Company and memberships
+
+### UC08 — Create a company · إنشاء شركة
+- **Actor:** registered user
+- **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open the new company.
+- **Alt:** a user with no company and no pending invitation sees the choice "Create a company" or "I have an invitation". A pending invitation for their email is shown first (D34).
+- **Errors:** `VALIDATION`: empty name.
+- **Writes:** `companies`, `memberships`, `users.last_company_id`
+- **Refs:** S2.1, D34
+
+### UC09 — Respond to an invitation · الرد على دعوة: قبول أو رفض
+- **Actor:** registered user whose email is the invited email
+- **Pre:** `invitations.status = 'pending'` and `expires_at` is in the future; the user's verified email equals `invitations.email`, ignoring case (D38)
+- **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer`.
+- **Alt:** decline → status `declined`, the inviter sees it in the invitations list. The team was archived meanwhile → join the company without a team.
+- **Errors:** `INVITATION_EMAIL_MISMATCH`: signed in with another email. `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_ALREADY_ANSWERED`: a clear message for each. `ALREADY_MEMBER`: an active membership exists.
+- **Writes:** `invitations.status`, `responded_at`; on accept `memberships`, `team_members`, `users.last_company_id`
+- **Logs:** `invitation_accepted` or `invitation_declined`; `team_member_added` if a team was set
+- **Refs:** S2.3, D34, D38, D102
+
+### UC10 — Switch company · التنقل بين شركاتي
+- **Actor:** registered user
+- **Pre:** an active membership in the target company
+- **Flow:** list companies with an active membership → pick one → the app reloads in that company. The next sign-in opens `last_company_id`.
+- **Alt:** `last_company_id` no longer has an active membership → open another active company, or the choice screen from UC08.
+- **Writes:** `users.last_company_id`
+- **Refs:** S2.8
+
+### UC11 — View company members · عرض أعضاء الشركة
+- **Actor:** company member
+- **Flow:** show active members with role and specialties; former members in a separate section with `ended_at`.
+- **Refs:** S2.5
+
+### UC12 — Leave the company · مغادرة الشركة
+- **Actor:** company member, for themself
+- **Pre:** not the last active `ceo` (D37)
+- **Flow:** confirm → the same writes, logs and notifications as UC15, with action `membership_left` instead of `membership_ended`.
+- **Errors:** `LAST_CEO`: promote someone else first.
+- **Refs:** S2.7, D37
+
+### UC13 — Invite a person · دعوة شخص إلى الشركة
+- **Actor:** `ceo`, or a member holding `invite_members`. External: email service
+- **Flow:** enter email, optional message, optional team, and role → create the invitation, valid 7 days → queue the email. If the email has an account, also notify it.
+- **Alt:** no account → the email has the inviter's message, a fixed introduction to Loopline and a registration link carrying the token, in the inviter's language with one line in the other language (D90).
+- **Errors:** `FORBIDDEN`: a non-`ceo` inviting with role `ceo` (D40). `ALREADY_MEMBER`. `INVITATION_PENDING`: one is already pending for this email; if it is expired, renew it as in UC14 instead. `VALIDATION`: bad email, or an archived team.
+- **Writes:** `invitations`, `emails`, `notifications`
+- **Email rule:** From is "{inviter name} via Loopline", Reply-To is the inviter's email (D39).
+- **Logs:** `invitation_sent`
+- **Notifies:** `invitation_received` → invited user, if they have an account
+- **Refs:** S2.2, S9.3, D39, D40, D41
+
+### UC14 — Cancel or resend an invitation · إلغاء دعوة أو إعادة إرسالها
+- **Actor:** the inviter, or any `ceo`
+- **Pre:** `status = 'pending'` (expired ones included)
+- **Flow (resend):** new token, `expires_at` = now + 7 days, queue the email. The old link stops working.
+- **Alt:** cancel → status `cancelled`, the link stops working at once.
+- **Errors:** `STALE_STATE`: already accepted, declined or cancelled. After a decline or a cancel, send a new invitation (UC13).
+- **Writes:** `invitations`, `emails`
+- **Logs:** `invitation_resent` or `invitation_cancelled`
+- **Notifies:** on resend, `invitation_received` → invited user, if they have an account
+- **View:** the list shows status; show "expired" when `status = 'pending'` and `expires_at` has passed.
+- **Refs:** S2.4
+
+### UC15 — End a membership · إنهاء عضوية موظف
+- **Actor:** `ceo`
+- **Pre:** the target is active; the target is not the last active `ceo`
+- **Flow:**
+  1. Set `memberships.ended_at`. The user account is not touched.
+  2. Tasks assigned to them that are not `done` or `cancelled`: set `assignee_id` to null, keep the status (D42).
+  3. Their pending requests → `cancelled`.
+  4. Their active grants → set `revoked_at`.
+  5. Their active team memberships → set `left_at`. If they were a Scrum Master the post is now vacant (G5).
+  6. Projects they lead → `lead_id` null (G5).
+- **Errors:** `LAST_CEO`. `STALE_STATE`: already ended.
+- **Writes:** `memberships`, `tasks`, `task_requests`, `permission_grants`, `team_members`, `projects`
+- **Logs:** `membership_ended`; plus `permission_revoked`, `scrum_master_changed`, `project_lead_changed` when they apply; `change_log` field `assignee` per task and `request` per request
+- **Notifies:** `tasks_orphaned` → Scrum Master of each affected team, one notification listing the tasks
+- **Rule:** done tasks and comments keep their name, shown with a "former member" tag. Coming back later creates a new membership.
+- **Refs:** S2.6, D42, D54
+
+### UC16 — Promote or demote a CEO · ترقية مدير تنفيذي أو تنزيله
+- **Actor:** `ceo`
+- **Flow:** set the target's `memberships.role` to `ceo` or `employee`.
+- **Alt:** transferring ownership = promote another person, then demote yourself.
+- **Errors:** `LAST_CEO`: demoting the only active `ceo`.
+- **Writes:** `memberships.role`
+- **Logs:** `member_promoted` or `member_demoted`
+- **Refs:** S2.9, D37
+
+### UC17 — Grant or revoke the invite permission · منح صلاحية الدعوة أو سحبها
+- **Actor:** `ceo`
+- **Flow:** grant → insert `permission_grants` with `permission = 'invite_members'` and `team_id` null. Revoke → set `revoked_by` and `revoked_at`, effective on the next request.
+- **Errors:** `ALREADY_GRANTED`. `STALE_STATE`: already revoked.
+- **Writes:** `permission_grants`
+- **Logs:** `permission_granted` or `permission_revoked`
+- **Refs:** S2.10, D40, D41
+
+---
+
+## 3. Teams
+
+### UC18 — Create a team · إنشاء فريق
+- **Actor:** `ceo`
+- **Flow:** enter a name → create the team. It starts with no members and no Scrum Master.
+- **Errors:** `VALIDATION`: empty name.
+- **Writes:** `teams`
+- **Logs:** `team_created`
+- **Rule:** a team has no specialty; people do (D21).
+- **Refs:** S3.1
+
+### UC19 — Assign or change the Scrum Master · تعيين السكرام ماستر أو تغييره
+- **Actor:** `ceo`
+- **Pre:** the target is an active member of this team
+- **Flow:** set the current holder's `team_members.role` to `developer`, then the target's to `scrum_master`, in this order because of the unique index.
+- **Errors:** `NOT_TEAM_MEMBER`.
+- **Writes:** `team_members.role`
+- **Logs:** `scrum_master_changed`
+- **Refs:** S3.3, D45
+
+### UC20 — Archive a team · أرشفة فريق
+- **Actor:** `ceo`
+- **Pre:** no active `project_teams` link
+- **Flow:** set `archived_at`. Nothing is deleted. The team leaves active lists and cannot get members or projects.
+- **Errors:** `TEAM_HAS_PROJECT`.
+- **Writes:** `teams.archived_at`
+- **Logs:** `team_archived`
+- **Refs:** S3.6
+
+### UC21 — Add or remove team members · إضافة أعضاء الفريق أو إزالتهم
+- **Actor:** `ceo` for any team; Scrum Master for their own team
+- **Flow (add):** pick an active company member → insert `team_members` as `developer`. A person can be in several teams (D43).
+- **Alt (remove):** set `left_at` → unassign their unfinished tasks in this team's project, keeping the status → cancel their pending requests there → revoke their `split_items` grant in this team → if they were Scrum Master, the post is vacant.
+- **Errors:** `ALREADY_IN_TEAM`. `TEAM_ARCHIVED`. `NOT_COMPANY_MEMBER`: invite them first (UC13).
+- **Writes:** `team_members`, `tasks`, `task_requests`, `permission_grants`
+- **Logs:** `team_member_added` or `team_member_removed`; `permission_revoked` and `scrum_master_changed` when they apply; `change_log` `assignee` and `request`
+- **Notifies:** on remove, `tasks_orphaned` → Scrum Master, and `request_cancelled` → removed member
+- **Refs:** S3.2, D42, D43, D46
+
+### UC22 — Grant or revoke the split permission · منح صلاحية التقسيم أو سحبها
+- **Actor:** Scrum Master for members of their team; `ceo` for any member of any team
+- **Pre:** the target is an active member of the team
+- **Flow:** as UC17, with `permission = 'split_items'` and `team_id` set.
+- **Errors:** `ALREADY_GRANTED`. `NOT_TEAM_MEMBER`. `STALE_STATE`: already revoked.
+- **Writes:** `permission_grants`
+- **Logs:** `permission_granted` or `permission_revoked`
+- **Refs:** S3.4, D24, D25, D41
+
+### UC23 — View the team page · عرض صفحة الفريق
+- **Actor:** team member, `ceo`
+- **Flow:** show members with specialties, the Scrum Master, who holds `split_items`, the current project, and for each member the number of tasks `in_progress` across **all** their teams.
+- **Alt:** no Scrum Master → show a notice that the CEO is acting (D45).
+- **Refs:** S3.5, D43
+
+---
+
+## 4. Projects
+
+### UC24 — Create a project · إنشاء مشروع
+- **Actor:** `ceo`
+- **Flow:** enter name and key, optional description, lead (default: the creator), optional team → create the project with `received_by` = the creator and `is_confidential` = false → link the team if given, with the rules of UC26.
+- **Errors:** `VALIDATION`: missing name, key or lead. `KEY_TAKEN`: the key is used in this company. `TEAM_HAS_PROJECT`, `TEAM_ARCHIVED`: as UC26.
+- **Writes:** `projects`, `project_teams`
+- **Logs:** `project_created`
+- **Rule:** no UI for `is_confidential` in v1 (D53).
+- **Refs:** S4.1, D47, D49, D53, D54, D113
+
+### UC25 — Change the project lead · تغيير قائد المشروع
+- **Actor:** `ceo`
+- **Pre:** the new lead is an active company member
+- **Flow:** set `lead_id`.
+- **Alt:** the lead is also the team's Scrum Master → allowed; the project page shows a notice (D48).
+- **Writes:** `projects.lead_id`
+- **Logs:** `project_lead_changed`
+- **Refs:** S4.2, D47, D48, D54
+
+### UC26 — Link or change the project's team · ربط فريق بالمشروع أو تغييره
+- **Actor:** `ceo`
+- **Pre:** no active sprint; the new team is not archived and has no active project
+- **Flow:** set `unlinked_at` on the old link → insert the new one → cancel pending requests → unassign tasks that are not `done` or `cancelled` → set `team_id` of the planned sprint, if any, to the new team.
+- **Errors:** `SPRINT_ACTIVE`. `TEAM_HAS_PROJECT`. `TEAM_ARCHIVED`.
+- **Writes:** `project_teams`, `task_requests`, `tasks`, `sprints`
+- **Logs:** `project_team_changed`; `change_log` `assignee` and `request`
+- **Notifies:** `request_cancelled` → requesters
+- **Refs:** S4.3, D22, D49, D51
+
+### UC27 — End or reopen a project · إنهاء مشروع أو إعادته
+- **Actor:** `ceo`
+- **Pre (end):** no active sprint
+- **Flow (end):** delete the planned sprint, if any, as in UC39 → cancel pending requests → unlink the team → `status = 'ended'`, set `ended_at`.
+- **Alt (reopen):** `status = 'active'`, clear `ended_at`. It has no team until UC26.
+- **Errors:** `SPRINT_ACTIVE`. `STALE_STATE`: already in that status.
+- **Writes:** `projects`, `project_teams`, `task_requests`, `sprints`, `sprint_items`, `backlog_items`
+- **Logs:** `project_ended` or `project_reopened`
+- **Notifies:** `request_cancelled` → requesters
+- **Refs:** S4.5, D50, D109
+
+### UC28 — Edit project name and description · تعديل اسم المشروع ووصفه
+- **Actor:** `ceo` or the project lead
+- **Flow:** edit the name and description. The key does not change.
+- **Errors:** `VALIDATION`: empty name.
+- **Writes:** `projects`
+- **Refs:** S4.6, D54
+
+### UC29 — View projects · عرض المشاريع وتفاصيلها
+- **Actor:** company member
+- **Flow:** list active projects with name, status, lead and team, ended ones in a separate section → open one → description, lead, team, Scrum Master and notices.
+- **Notices:** lead is also Scrum Master; no team; no lead; no Scrum Master.
+- **Refs:** S4.4, D52
+
+---
+
+## 5. Product backlog
+
+"Item" means a row in `backlog_items`, a story or a bug. "Lead" means the project lead (G5 applies).
+
+### UC30 — Write a story · كتابة Story
+- **Actor:** lead
+- **Flow:** enter a title, a description pre-filled with "As a … I want … so that …", and acceptance criteria → create with `type = 'story'`, `status = 'unestimated'`, the next number, and a rank at the end.
+- **Errors:** `VALIDATION`: empty title.
+- **Writes:** `backlog_items`, `acceptance_criteria`, `projects.last_number`
+- **Logs:** `change_log` `created`
+- **Refs:** S5.1, D24, D60
+
+### UC31 — Edit or delete an item · تعديل عنصر أو حذفه
+- **Actor:** lead
+- **Pre:** not `accepted`. For delete: no `sprint_items` row exists for it
+- **Flow:** edit title, description, bug fields or criteria.
+- **Alt:** delete → set `deleted_at` on the item and its tasks.
+- **Errors:** `ITEM_WAS_IN_SPRINT`: delete refused, it keeps report history. `STALE_STATE`: accepted.
+- **Writes:** `backlog_items`, `acceptance_criteria`, `tasks`
+- **Logs:** `change_log` per field: `title`, `description`, `acceptance_criteria`, `deleted`
+- **Refs:** S5.7, D60
+
+### UC32 — Order the backlog · ترتيب الـ Backlog
+- **Actor:** lead
+- **Flow:** drag an item between two others → compute a new `rank` between their ranks → update only that row.
+- **Alt:** someone else moved the neighbours → recompute from the current order. A rank collision retries once.
+- **Writes:** `backlog_items.rank`
+- **Refs:** S5.3, D24
+
+### UC33 — Accept or return a finished item · قبول عنصر منجز أو إرجاعه
+- **Actor:** lead
+- **Pre:** `status = 'ready_for_acceptance'`, in an active sprint
+- **Flow (accept):** `status = 'accepted'`. Its points now count in burndown and velocity.
+- **Alt (return):** write a note, and pick one or more `done` tasks to reopen or add a new task. Reopened tasks go to `in_progress` with the same assignee. The item goes back to `in_sprint`.
+- **Errors:** `STALE_STATE`. `VALIDATION`: return without a note, or with no task reopened or added.
+- **Writes:** `backlog_items.status`, `tasks`
+- **Logs:** `change_log` `status`, the note as reason
+- **Notifies:** on return, `task_returned` → assignee of each reopened task
+- **Refs:** S5.6, D59, D106
+
+### UC34 — Report a bug · تسجيل Bug
+- **Actor:** lead, or any member of the linked team
+- **Flow:** enter title, steps to reproduce, expected and actual result → create with `type = 'bug'`, otherwise as UC30. From here a bug behaves like a story.
+- **Errors:** `VALIDATION`: empty title.
+- **Writes:** `backlog_items`, `projects.last_number`
+- **Logs:** `change_log` `created`
+- **Refs:** S5.2, D56, D57
+
+### UC35 — Enter the estimate · إدخال نقاط التقدير
+- **Actor:** Scrum Master or lead. The team discusses outside the app
+- **Pre:** the item is not `accepted`
+- **Flow:** pick one of the allowed points → `unestimated` becomes `estimated`.
+- **Alt:** changing an existing value keeps the status. It does not change `sprint_items.points_snapshot`.
+- **Errors:** `VALIDATION`: not an allowed value. Points cannot be cleared once set.
+- **Writes:** `backlog_items.points`, `status`
+- **Logs:** `change_log` `points`
+- **Refs:** S5.4, D55, D58
+
+### UC36 — Split an item into tasks · تقسيم عنصر إلى مهام
+- **Actor:** Scrum Master, or a developer holding `split_items` in the linked team. Cancelling a task: Scrum Master only
+- **Pre:** the project has a team; the item is estimated (D55) and not `accepted`
+- **Flow (add):** enter a title, optional description and one specialty → create with `status = 'todo'`, no assignee and the next number.
+- **Alt (edit or delete):** only while `started_at` is null. Delete sets `deleted_at`.
+- **Alt (cancel):** a started, unfinished task that is no longer needed → short reason → `status = 'cancelled'`, `assignee_id` null. Apply G14.
+- **Errors:** `ITEM_NOT_ESTIMATED`. `TASK_STARTED`: edit or delete refused, cancel instead. `STALE_STATE`: cancelling a `done` task.
+- **Writes:** `tasks`, `projects.last_number`, `task_requests` (pending ones → `cancelled` on delete or cancel), `backlog_items.status` through G14
+- **Logs:** `change_log` `created`, `title`, `description`, `specialty`, `deleted` or `status`
+- **Notifies:** `request_cancelled` → requesters; `item_ready` → lead if G14 fires
+- **Refs:** S5.5, D24, D25, D26, D36, D55, D60, D105, D108, D111
+
+### UC37 — View and filter the backlog · عرض الـ Backlog وفلترته
+- **Actor:** company member
+- **Flow:** items in rank order with type, title, points or "unestimated", status and tasks → filter by type, status and specialty.
+- **Alt:** a developer's default view highlights tasks matching their specialties, plus `general` ones.
+- **Refs:** S5.8, D52, D60
+
+---
+
+## 6. Sprints and board
+
+### UC38 — Write the sprint goal · كتابة هدف السبرنت
+- **Actor:** lead; the Scrum Master if the lead has not written one
+- **Pre:** the sprint is `planned`
+- **Writes:** `sprints.goal`
+- **Refs:** S6.1, D61
+
+### UC39 — Plan a sprint · تخطيط السبرنت
+- **Actor:** Scrum Master
+- **Pre:** the project has a team; no other `planned` sprint. One may be planned while another is active
+- **Flow:** create a sprint with `status = 'planned'` → pick `estimated` items → each becomes `in_sprint` with a `sprint_items` row. Show the total of selected points and the average velocity of the last 3 closed sprints.
+- **Alt (skip order):** picking an item while a higher-ranked `estimated` one is left out needs `skip_reason`.
+- **Alt (unpick):** delete the `sprint_items` row; the item goes back to `estimated`.
+- **Alt (delete the sprint):** delete the planned sprint and its `sprint_items`; the items go back to `estimated` and keep their rank. For both, apply the task rule of UC41.
+- **Errors:** `PROJECT_HAS_NO_TEAM`. `PLANNED_SPRINT_EXISTS`. `ITEM_NOT_ESTIMATED`. `VALIDATION`: missing skip reason.
+- **Writes:** `sprints`, `sprint_items`, `backlog_items.status`
+- **Logs:** `change_log` `sprint` per item
+- **Notifies:** `rank_skipped` → lead, with the reason
+- **Refs:** S6.1, D49, D58, D61, D67, D109
+
+### UC40 — Start the sprint · بدء السبرنت
+- **Actor:** Scrum Master
+- **Pre:** `planned`; has a goal; at least one item; no active sprint; a team is linked
+- **Flow:** `status = 'active'`, `started_at` = now, `starts_on` = today, `weeks` = `projects.sprint_weeks`, `ends_on` = `starts_on` + `weeks` × 7 − 1 days → copy each item's points to `points_snapshot` → apply G14 to every item, since a carried-over item may already be finished.
+- **Errors:** `SPRINT_ACTIVE`. `GOAL_MISSING`. `SPRINT_EMPTY`. `PROJECT_HAS_NO_TEAM`.
+- **Writes:** `sprints`, `sprint_items.points_snapshot`
+- **Logs:** `change_log` `sprint` per item
+- **Notifies:** `item_ready` → lead if G14 fires
+- **Refs:** S6.2, D11, D61, D62
+
+### UC41 — Change the running sprint's scope · تغيير نطاق السبرنت الجاري
+- **Actor:** Scrum Master
+- **Pre:** the sprint is `active`
+- **Flow (add):** pick an `estimated` item and give a reason → `sprint_items` row with `added_after_start = true`, `add_reason` and `points_snapshot` = current points → item `in_sprint`, then apply G14.
+- **Alt (remove):** the item is not `accepted` → set `removed_at` → item back to `estimated`, same rank → **task rule:** its tasks that are not `done` or `cancelled` go to `todo` with no assignee, and pending requests on them → `cancelled` (D107, D108).
+- **Errors:** `ITEM_NOT_ESTIMATED`. `VALIDATION`: missing reason on add. `STALE_STATE`: the item is accepted.
+- **Writes:** `sprint_items`, `backlog_items.status`, `tasks`, `task_requests`
+- **Logs:** `sprint_scope_changed`; `change_log` `sprint`, `status`, `assignee`, `request`
+- **Notifies:** `scope_changed` → lead, with the reason if given; `request_cancelled` → requesters; `item_ready` → lead if G14 fires
+- **Refs:** S6.5, D66, D84, D107, D108
+
+### UC42 — Close the sprint · إغلاق السبرنت
+- **Actor:** Scrum Master
+- **Pre:** `active`. Closing early is allowed. Nothing closes automatically at `ends_on`
+- **Flow:**
+  1. Show every item that is not `accepted`. For each, choose "next sprint" or "backlog".
+  2. Accepted items: `outcome = 'accepted'`.
+  3. Next sprint: `outcome = 'moved_to_next'`, plus a new `sprint_items` row in the planned sprint, creating that sprint if there is none. Item and tasks keep their status and assignee.
+  4. Backlog: `outcome = 'returned_to_backlog'`, item `estimated`, then the task rule of UC41.
+  5. All remaining pending requests in this sprint → `cancelled`.
+  6. `status = 'closed'`, `closed_at` = now. A closed sprint is read-only and never reopens.
+- **Errors:** `OUTCOME_MISSING`: an item has no choice. `STALE_STATE`: not active.
+- **Writes:** `sprints`, `sprint_items`, `backlog_items`, `tasks`, `task_requests`
+- **Logs:** `sprint_closed`; `change_log` for every item, task and request changed
+- **Notifies:** `request_cancelled` → requesters
+- **Rule:** velocity = sum of `points_snapshot` where `outcome = 'accepted'`.
+- **Refs:** S6.6, D65, D67, D107, D108, D112
+
+### UC43 — Set the sprint length · تحديد مدة السبرنت
+- **Actor:** Scrum Master
+- **Pre:** no active sprint
+- **Flow:** choose 1 to 4 weeks. It applies to the next sprint started.
+- **Errors:** `SPRINT_ACTIVE`. `VALIDATION`: out of range.
+- **Writes:** `projects.sprint_weeks`
+- **Logs:** `sprint_length_changed`
+- **Refs:** S6.7, D62, D67
+
+### UC44 — Move my task · نقل مهمتي على اللوحة
+- **Actor:** the task's assignee
+- **Pre:** the item is in an active sprint
+- **Flow:** `todo` → `in_progress` (set `started_at` the first time) → `in_review`.
+- **Errors:** `INVALID_TRANSITION`: any other move, including the assignee moving to `done`. `SPRINT_NOT_ACTIVE`.
+- **Writes:** `tasks.status`, `started_at`
+- **Logs:** `change_log` `status`
+- **Refs:** S6.4, D64
+
+### UC45 — Review a colleague's task · مراجعة مهمة زميل
+- **Actor:** any member of the linked team **except the assignee**. The Scrum Master too, unless they are the assignee
+- **Pre:** `in_review`, in an active sprint
+- **Flow (approve):** `in_review` → `done`. Apply G14.
+- **Alt (return):** a required note → `in_progress`, same assignee.
+- **Errors:** `CANNOT_REVIEW_OWN_TASK`. `STALE_STATE`. `VALIDATION`: return without a note.
+- **Writes:** `tasks.status`, `backlog_items.status` through G14
+- **Logs:** `change_log` `status`, the note as reason
+- **Notifies:** on return `task_returned` → assignee; `item_ready` → lead if G14 fires
+- **Refs:** S6.4, D59, D64
+
+### UC46 — View the board · عرض لوحة Kanban
+- **Actor:** company member
+- **Flow:** columns from `task_statuses` where `on_board`, by `position`. Each card shows title, specialty, assignee and item. The header shows the sprint goal and days left. Filter by specialty and "my tasks".
+- **Alt:** no active sprint → an empty state that says so. A task the Scrum Master took for themself is marked (D44).
+- **Refs:** S6.3, D44, D52, D63
+
+---
+
+## 7. Task requests — the core feature
+
+### UC47 — Request a task · طلب مهمة
+- **Actor:** member of the linked team
+- **Pre:** the task is `todo`, has no assignee, and its item is in the **active** sprint
+- **Flow:** press request → create `task_requests` with `status = 'pending'`.
+- **Alt:** a task outside the developer's specialties is allowed; the Scrum Master will see a warning (D69).
+- **Errors:** `TASK_NOT_AVAILABLE`: assigned, started, or not in the active sprint. `ALREADY_REQUESTED`: a pending request by this person exists. `TASK_LIMIT_REACHED`: a limit is set and reached; the message gives the limit and the current count.
+- **Writes:** `task_requests`
+- **Logs:** `change_log` `request`
+- **Notifies:** `request_created` → Scrum Master
+- **Refs:** S7.1, D68, D69, D71, D74
+
+### UC48 — Withdraw a request · سحب طلب معلّق
+- **Actor:** the requester
+- **Pre:** the request is `pending`
+- **Flow:** `status = 'withdrawn'`. It leaves the Scrum Master's list.
+- **Errors:** `STALE_STATE`: already decided.
+- **Writes:** `task_requests`
+- **Logs:** `change_log` `request`
+- **Refs:** S7.3, D72
+
+### UC49 — Drop a task · ترك مهمة
+- **Actor:** the assignee
+- **Pre:** the task is `todo`, `in_progress` or `in_review`
+- **Flow:** give a short reason → `status = 'todo'`, `assignee_id` null. History and comments stay. It can be requested again.
+- **Errors:** `VALIDATION`: no reason. `STALE_STATE`: `done` or `cancelled`.
+- **Writes:** `tasks`
+- **Logs:** `change_log` `status` and `assignee`, with the reason
+- **Notifies:** `tasks_orphaned` → Scrum Master
+- **Refs:** S7.5, D73
+
+### UC50 — View my tasks and requests · عرض مهامي وطلباتي
+- **Actor:** developer
+- **Flow:** one page for all their teams in the current company: tasks assigned to them with status; their requests grouped into pending, approved, rejected (with the reason), withdrawn and cancelled.
+- **Refs:** S7.8, D74
+
+### UC51 — Approve or reject a request · الموافقة على طلب أو رفضه
+- **Actor:** Scrum Master
+- **Pre:** the request is `pending`; for approval, the task is still `todo` with no assignee
+- **View:** requests grouped by task. For each requester: specialties, an "outside specialty" warning, open tasks across **all** their teams, and a busy warning at 2 or more tasks `in_progress`.
+- **Flow (approve):** request → `approved`, set `decided_by` and `decided_at` → `tasks.assignee_id` = the requester; the status stays `todo` → every other pending request on this task → `rejected` with reason `assigned_to_colleague` and `decided_by` null.
+- **Alt (reject):** a required reason → `rejected`. The other requests stay pending.
+- **Alt (over the limit):** approval would exceed `task_limit` → show a warning, do not block.
+- **Errors:** `STALE_STATE`: withdrawn, decided or already assigned. `VALIDATION`: reject without a reason.
+- **Writes:** `task_requests`, `tasks.assignee_id`
+- **Logs:** `change_log` `request` and `assignee`
+- **Notifies:** `request_approved` → requester; `request_rejected` → each rejected requester, with the reason
+- **Refs:** S7.2, D43, D45, D69, D70, D71, D72, D110
+
+### UC52 — Assign a task directly · إسناد مهمة مباشرة
+- **Actor:** Scrum Master
+- **Pre:** the task has no assignee and is not `done` or `cancelled`; the target is a member of the linked team
+- **Flow:** pick a member, or themself → set `assignee_id`, keep the status → pending requests on it → `rejected` as in UC51.
+- **Alt:** the target is over `task_limit` → warn, do not block (D74).
+- **Errors:** `NOT_TEAM_MEMBER`. `STALE_STATE`: already assigned, use UC53.
+- **Writes:** `tasks.assignee_id`, `task_requests`
+- **Logs:** `change_log` `assignee` and `request`
+- **Notifies:** `task_assigned` → assignee; `request_rejected` → requesters
+- **Refs:** S7.4, D26, D44, D74
+
+### UC53 — Change or remove the assignee · تغيير مسؤول المهمة أو إزالته
+- **Actor:** Scrum Master
+- **Pre:** the task has an assignee and is not `done` or `cancelled`
+- **Flow (change):** a required reason → new `assignee_id`, same status.
+- **Alt (remove):** a required reason → `assignee_id` null, `status = 'todo'`.
+- **Errors:** `NOT_TEAM_MEMBER`. `VALIDATION`: no reason.
+- **Writes:** `tasks`
+- **Logs:** `change_log` `assignee`, and `status` if it changed, with the reason
+- **Notifies:** `task_unassigned` → previous assignee; `task_assigned` → new one
+- **Refs:** S7.6, D73
+
+### UC54 — Set the task limit · ضبط حد المهام لكل مطوّر
+- **Actor:** Scrum Master
+- **Flow:** set a number of 1 or more, or clear it. It affects new requests only; existing assignments stay.
+- **Errors:** `VALIDATION`: below 1.
+- **Writes:** `teams.task_limit`
+- **Logs:** `task_limit_changed`
+- **Refs:** S7.7, D71, D74
+
+### UC55 — Comment on an item or task · التعليق على مهمة أو عنصر
+- **Actor:** company member. Edit and delete: the author only
+- **Flow:** write a comment on exactly one item or task. Comments show oldest first, with author and time.
+- **Alt:** edit → set `edited_at`, shown as "edited". Delete → remove the row.
+- **Errors:** `VALIDATION`: empty body.
+- **Writes:** `comments`
+- **Refs:** S5.9, D101
+
+---
+
+## 8. Reports and follow-up
+
+### UC56 — View sprint reports · عرض تقارير السبرنت
+- **Actor:** company member
+- **Burndown:** remaining points per day = sum of `points_snapshot` of items in scope that day, minus those accepted by then (from `change_log`). The ideal line runs from the starting points to 0 on `ends_on`. Scope changes are marked with their reason. A toggle shows remaining tasks instead.
+- **Velocity:** per closed sprint, planned points (items not `added_after_start`) beside accepted points; an option to separate bugs; a mark where `weeks` changed; the average of the last 3.
+- **Sprint report:** goal; completion = accepted ÷ (planned + added − removed); accepted items; the rest with their `outcome`; scope changes and skipped order with reasons.
+- **Alt:** no closed sprint yet → an empty state, not zeros.
+- **Rule:** build from `sprint_items` and `change_log`, never from current state alone (D11). No per-developer performance report anywhere (D77).
+- **Refs:** S8.1, S8.2, S8.3, D75, D76, D77, D78, D79
+
+### UC57 — View project progress · عرض تقدم المشروع
+- **Actor:** company member
+- **Flow:** accepted points ÷ all estimated points in the backlog; the count of unestimated items beside it, with a note that the figure is approximate; accepted and remaining points, split into stories and bugs.
+- **Alt:** nothing estimated yet → show "not estimated", not 0%.
+- **Refs:** S8.4, D76
+
+### UC58 — View an item's or task's history · عرض سجل تغييرات المهمة
+- **Actor:** company member
+- **Flow:** a "History" tab, newest first: who, when, field, old value, new value, reason. Null actor shows as "System".
+- **Refs:** S11.1, D91
+
+### UC59 — View the activity log · عرض سجل النشاط
+- **Actor:** `ceo` (whole company), Scrum Master (rows with their `team_id`), lead (rows with their `project_id`)
+- **Flow:** newest first; filter by person, action and date. The action name is translated; details appear as written.
+- **Refs:** S11.3, D92, D95
+
+### UC60 — Follow my notifications · متابعة إشعاراتي
+- **Actor:** registered user
+- **Flow:** a bell with the unread count → list, newest first → opening one marks it read and goes to its target. "Mark all as read" is available.
+- **Scope:** the current company only, plus `invitation_received` from any company (D84).
+- **Alt:** the target is gone → mark it read and say the content is no longer available.
+- **Writes:** `notifications.read_at`
+- **Refs:** S9.1, S9.2, D80, D82, D83, D84
+
+### UC61 — Read the guide · قراءة الدليل وشرح الشاشة
+- **Actor:** registered user
+- **Flow:** open from the menu → starts at the section for the user's role, plus a short "First day" for everyone. Or press "?" on a main screen → that screen's section opens without leaving it.
+- **Screens with "?":** backlog, board, task page, task requests, reports, team, project.
+- **Content:** Markdown files in the repo, one per feature and language.
+- **Writes:** `guide_views`, with `source_screen` null when opened from the guide itself
+- **Refs:** S10.1, S10.2, D31, D85, D86, D87
+
+### UC62 — View guide usage · عرض استخدام الدليل
+- **Actor:** system admin (`users.is_system_admin`)
+- **Flow:** opens per section and per screen, and the number of distinct users.
+- **Refs:** S10.3, D88, D90
+
+### UC63 — View the error log · عرض سجل الأخطاء
+- **Actor:** system admin
+- **Flow:** server errors grouped by `fingerprint` with a count, latest first → open one for time, path, user and stack.
+- **Rule:** remove passwords, codes and tokens before saving to `error_logs`.
+- **Refs:** S12.4, D99
+
+---
+
+## Stories without a use case
+
+System rules and preparation work, covered elsewhere (D103):
+
+| Story | Where it is covered |
+|---|---|
+| S10.4 Arabic and English | G12, on every screen |
+| S11.2 Recording sensitive actions | G3 and the activity log table |
+| S11.4 Protecting the logs | G10, enforced by the database |
+| S12.1, S12.2, S12.3, S12.5, S12.6 | Deployment, demo data and testing; not app behaviour |

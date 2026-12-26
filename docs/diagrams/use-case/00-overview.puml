@@ -1,0 +1,69 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "المدير التنفيذي" as ceo
+actor "قائد المشروع" as lead
+actor "السكرام ماستر" as sm
+actor "المطوّر\n(عضو الفريق)" as dev
+actor "عضو الشركة" as mem
+rectangle "Loopline v1 — الدورة الأساسية" {
+  usecase "UC08\nإنشاء شركة" as UC08
+  usecase "UC13\nدعوة شخص إلى الشركة" as UC13
+  usecase "UC18\nإنشاء فريق" as UC18
+  usecase "UC24\nإنشاء مشروع" as UC24
+  usecase "UC30\nكتابة Story" as UC30
+  usecase "UC32\nترتيب الـ Backlog" as UC32
+  usecase "UC33\nقبول عنصر منجز أو إرجاعه" as UC33
+  usecase "UC36\nتقسيم عنصر إلى مهام" as UC36
+  usecase "UC39\nتخطيط السبرنت" as UC39
+  usecase "UC51\nالموافقة على طلب أو رفضه" as UC51
+  usecase "UC42\nإغلاق السبرنت" as UC42
+  usecase "UC47\nطلب مهمة" as UC47
+  usecase "UC44\nنقل مهمتي على اللوحة" as UC44
+  usecase "UC45\nمراجعة مهمة زميل" as UC45
+  usecase "UC29\nعرض المشاريع وتفاصيلها" as UC29
+  usecase "UC46\nعرض لوحة Kanban" as UC46
+  usecase "UC56\nعرض تقارير السبرنت" as UC56
+}
+ceo -- UC08
+ceo -- UC13
+ceo -- UC18
+ceo -- UC24
+lead -- UC30
+lead -- UC32
+lead -- UC33
+UC36 -- sm
+UC39 -- sm
+UC51 -- sm
+UC42 -- sm
+UC47 -- dev
+UC44 -- dev
+UC45 -- dev
+mem -- UC29
+mem -- UC46
+mem -- UC56
+UC08 -[hidden]- UC36
+UC13 -[hidden]- UC39
+UC18 -[hidden]- UC51
+UC24 -[hidden]- UC42
+UC30 -[hidden]- UC47
+UC32 -[hidden]- UC44
+UC33 -[hidden]- UC45
+@enduml

@@ -1,0 +1,48 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "قائد المشروع" as lead
+actor "المطوّر\n(عضو الفريق)" as dev
+actor "السكرام ماستر" as sm
+actor "مطوّر بصلاحية التقسيم" as split
+actor "عضو الشركة" as mem
+rectangle "Loopline — الـ Product backlog" {
+  usecase "UC30\nكتابة Story" as UC30
+  usecase "UC31\nتعديل عنصر أو حذفه" as UC31
+  usecase "UC32\nترتيب الـ Backlog" as UC32
+  usecase "UC33\nقبول عنصر منجز أو إرجاعه" as UC33
+  usecase "UC34\nتسجيل Bug" as UC34
+  usecase "UC35\nإدخال نقاط التقدير" as UC35
+  usecase "UC36\nتقسيم عنصر إلى مهام" as UC36
+  usecase "UC37\nعرض الـ Backlog وفلترته" as UC37
+}
+lead -- UC30
+lead -- UC31
+lead -- UC32
+lead -- UC33
+lead -- UC34
+dev -- UC34
+lead -- UC35
+sm -- UC35
+sm -- UC36
+split -- UC36
+mem -- UC37
+dev <|- split
+@enduml

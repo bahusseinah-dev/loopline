@@ -1,0 +1,41 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "المدير التنفيذي" as ceo
+actor "السكرام ماستر" as sm
+actor "المطوّر\n(عضو الفريق)" as dev
+rectangle "Loopline — الفرق" {
+  usecase "UC18\nإنشاء فريق" as UC18
+  usecase "UC19\nتعيين السكرام ماستر أو\nتغييره" as UC19
+  usecase "UC20\nأرشفة فريق" as UC20
+  usecase "UC21\nإضافة أعضاء الفريق أو\nإزالتهم" as UC21
+  usecase "UC22\nمنح صلاحية التقسيم أو\nسحبها" as UC22
+  usecase "UC23\nعرض صفحة الفريق" as UC23
+}
+ceo -- UC18
+ceo -- UC19
+ceo -- UC20
+ceo -- UC21
+sm -- UC21
+ceo -- UC22
+sm -- UC22
+ceo -- UC23
+dev -- UC23
+@enduml

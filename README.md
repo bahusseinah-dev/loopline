@@ -3,7 +3,7 @@
 **Agile project management for software teams — built around Scrum, with task ownership that
 goes through the Scrum Master, and (on the roadmap) meetings that turn into task updates.**
 
-> 🚧 Status: **Sprint 0 — planning & design.** No application code yet.
+> 🚧 Status: **planning and design done, Sprint 1 starting.** No application code yet.
 
 ## The idea
 
@@ -28,7 +28,9 @@ actually work:
 
 ## Tech stack
 
-Node.js · React · PostgreSQL
+TypeScript · Node.js · Express · PostgreSQL · Drizzle · React · Tailwind CSS
+
+Reasons for each choice: [`docs/architecture.md`](docs/architecture.md).
 
 ## How this project is built
 
@@ -39,9 +41,11 @@ diagrams, decisions and a record of every sprint.
 
 ## Repository structure
 
+    CLAUDE.md    Working rules for Claude Code
     docs/        Planning, design and sprint records
     server/      Backend API (Node.js)       — from Sprint 1
     web/         Frontend (React)            — from Sprint 1
+    shared/      Validation and shared types — from Sprint 1
 
 ## License
 

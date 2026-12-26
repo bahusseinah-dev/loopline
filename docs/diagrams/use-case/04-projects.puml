@@ -1,0 +1,39 @@
+@startuml
+left to right direction
+skinparam defaultFontName SansSerif
+skinparam defaultFontSize 14
+skinparam shadowing false
+skinparam packageStyle rectangle
+skinparam usecase {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam actor {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam rectangle {
+  BackgroundColor white
+  BorderColor black
+}
+skinparam ArrowColor black
+
+actor "المدير التنفيذي" as ceo
+actor "قائد المشروع" as lead
+actor "عضو الشركة" as mem
+rectangle "Loopline — المشاريع" {
+  usecase "UC24\nإنشاء مشروع" as UC24
+  usecase "UC25\nتغيير قائد المشروع" as UC25
+  usecase "UC26\nربط فريق بالمشروع أو\nتغييره" as UC26
+  usecase "UC27\nإنهاء مشروع أو إعادته" as UC27
+  usecase "UC28\nتعديل اسم المشروع ووصفه" as UC28
+  usecase "UC29\nعرض المشاريع وتفاصيلها" as UC29
+}
+ceo -- UC24
+ceo -- UC25
+ceo -- UC26
+ceo -- UC27
+ceo -- UC28
+lead -- UC28
+mem -- UC29
+@enduml
