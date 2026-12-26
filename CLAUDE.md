@@ -26,14 +26,14 @@ If two documents conflict, or a case is not covered: **stop and ask**. Do not gu
 2. Implement that task only. No extra features, no unrelated refactoring.
 3. Run the checks below. Show failures as they are.
 4. **Explain, then stop.** In Arabic: what changed, why this way, and each new concept in simple words with where it appears in the code. Do not start the next task until the owner says so.
-5. One branch per story (`s7.1-request-task`), one commit per task. **Never push, open a PR or merge until the owner says so.** The owner merges.
+5. One branch per story (`s1.3-register-email`), one commit per task. Project setup tasks share the branch `setup-project`. **Never push, open a PR or merge until the owner says so.** The owner merges.
 
 Talk to the owner in Arabic. Code, comments, commits and PRs are in English.
 
 ## Definition of Done
 
 - Every acceptance criterion of the story is met.
-- Tests cover the main flow, each error code in the use case, a user without permission, and a user from another company.
+- Tests cover the main flow, each error code in the use case, a user without permission, and a user from another company (wherever company data exists, from S2.1 on).
 - UI text exists in both Arabic and English, and the screen works in both directions.
 - The guide page for the feature is updated in both languages (D85).
 - If the design changed, its file in `docs/` changed in the same commit.
@@ -67,7 +67,7 @@ Areas follow the use case file: accounts, companies, teams, projects, backlog, s
 
 ## Commands
 
-The first task of Sprint 1 creates these. Update this section if a name changes.
+Each command is added by the task that needs it (task 1 adds `check`). Update this section if a name changes.
 
 ```sh
 docker compose up -d     # PostgreSQL and Mailpit
