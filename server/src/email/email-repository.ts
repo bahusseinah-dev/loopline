@@ -20,10 +20,14 @@ export async function insertPendingEmail(
 }
 
 // `last_error` is left alone, so a row that needed two attempts still says why.
-export async function markEmailSent(db: EmailDb, id: string, attempts: number): Promise<void> {
+export async function markEmailSent(
+  db: EmailDb,
+  id: string,
+  result: { attempts: number; sentAt: Date },
+): Promise<void> {
   await db
     .update(emails)
-    .set({ status: 'sent', attempts, sentAt: new Date() })
+    .set({ status: 'sent', ...result })
     .where(eq(emails.id, id));
 }
 

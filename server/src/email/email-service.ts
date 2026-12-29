@@ -43,8 +43,10 @@ export function createEmailService(options: {
   sender: EmailSender;
   logger: Logger;
   timing?: EmailTiming;
+  /** The clock, so tests can move it. */
+  now?: () => Date;
 }): EmailService {
-  const { db, sender, logger, timing = EMAIL_TIMING } = options;
+  const { db, sender, logger, timing = EMAIL_TIMING, now = () => new Date() } = options;
 
   /** Returns null when the email was sent, or else a short reason that is safe to store. */
   async function attemptOnce(to: string, content: EmailContent): Promise<string | null> {
@@ -70,7 +72,7 @@ export function createEmailService(options: {
         const details = { emailId: id, template, attempt };
 
         if (reason === null) {
-          await markEmailSent(db, id, attempt);
+          await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
           logger.info(details, 'email sent');
           return;
         }

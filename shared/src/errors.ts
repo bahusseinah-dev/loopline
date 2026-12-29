@@ -10,6 +10,9 @@ export const ERROR_CODES = [
   'VALIDATION',
   'PROJECT_ENDED',
   'STALE_STATE',
+  'CODE_INVALID',
+  'CODE_EXPIRED',
+  'RESEND_TOO_SOON',
   'EMAIL_FAILED',
   'INTERNAL',
 ] as const;
@@ -31,6 +34,8 @@ export const errorResponseSchema = z.object({
     code: errorCodeSchema,
     requestId: z.string(),
     fields: z.array(fieldErrorSchema).optional(),
+    /** How long to wait before trying again. Seconds, because the user's clock may be wrong. */
+    retryAfterSeconds: z.int().positive().optional(),
   }),
 });
 

@@ -1,8 +1,9 @@
-import { errorResponseSchema } from '@loopline/shared';
+import { errorResponseSchema, type ErrorCode } from '@loopline/shared';
 import { Router } from 'express';
 import request from 'supertest';
 import { describe, expect, it } from 'vitest';
 import { createApp } from './app.ts';
+import { AppError, type ErrorDetails } from './errors.ts';
 import { createMemoryLogger } from './test-utils.ts';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -12,6 +13,10 @@ function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
   const extraRouter = Router();
   extraRouter.get('/test/boom', () => {
     throw new Error('database password is hunter2 at /srv/internal/db.ts');
+  });
+  extraRouter.post('/test/fail', (req) => {
+    const { code, details } = req.body as { code: ErrorCode; details?: ErrorDetails };
+    throw new AppError(code, details);
   });
   // Mounted after the /api router, so a request must never get this far.
   extraRouter.get('/api/no-such-route', (_req, res) => {
@@ -72,6 +77,24 @@ describe('GET /health', () => {
 });
 
 describe('error shape', () => {
+  it.each([
+    [400, { code: 'CODE_INVALID' }],
+    [400, { code: 'CODE_EXPIRED' }],
+    [429, { code: 'RESEND_TOO_SOON', details: { retryAfterSeconds: 42 } }],
+    [503, { code: 'EMAIL_FAILED' }],
+  ] as const)('%i for %j', async (status, error) => {
+    const { app } = setup();
+
+    const res = await request(app).post('/test/fail').send(error);
+
+    expect(res.status).toBe(status);
+    const details = 'details' in error ? error.details : {};
+    expect(res.body).toEqual({
+      error: { code: error.code, requestId: res.headers['x-request-id'], ...details },
+    });
+    expect(errorResponseSchema.parse(res.body)).toEqual(res.body);
+  });
+
   it('unknown route: 404 NOT_FOUND', async () => {
     const { app } = setup();
 

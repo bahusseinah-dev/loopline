@@ -19,6 +19,8 @@ const emailSchema = z.object({
 
 const configSchema = databaseSchema.extend({
   ...emailSchema.shape,
+  // No default, so a server can never run with a secret that everybody can read in the code.
+  VERIFICATION_CODE_SECRET: z.string().min(32),
   NODE_ENV: z.enum(['development', 'test', 'production']),
   HOST: z.string().min(1).default('127.0.0.1'),
   // Environment variables are always strings, so coerce turns "3000" into 3000 before checking.
@@ -39,6 +41,8 @@ export type Config = EmailConfig & {
   logLevel: z.infer<typeof configSchema>['LOG_LEVEL'];
   /** Holds the password. Never log or print it. */
   databaseUrl: string;
+  /** Key for the hashes of verification codes. Never log or print it. */
+  verificationCodeSecret: string;
 };
 
 export class ConfigError extends Error {
@@ -78,6 +82,7 @@ export function loadConfig(env: Env): Config {
     port: values.PORT,
     logLevel: values.LOG_LEVEL,
     databaseUrl: values.DATABASE_URL,
+    verificationCodeSecret: values.VERIFICATION_CODE_SECRET,
     ...emailConfigOf(values),
   };
 }

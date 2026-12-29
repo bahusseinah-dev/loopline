@@ -90,6 +90,7 @@ erDiagram
     verification_codes {
         uuid id PK
         uuid user_id FK
+        uuid email_id FK
         text purpose
         text code_hash
         int failed_attempts
@@ -129,6 +130,7 @@ erDiagram
     users ||--o{ trusted_devices : user_id
     users ||--o{ sessions : user_id
     users ||--o{ verification_codes : user_id
+    emails ||--o{ verification_codes : email_id
     users ||--o{ guide_views : user_id
     users |o--o{ error_logs : user_id
 ```
@@ -206,12 +208,13 @@ erDiagram
 
 ### `verification_codes` — رموز التحقق
 
-المصدر: S1.3–S1.5، القرار 28
+المصدر: S1.3–S1.5، القراران 28 و138
 
 | العمود | النوع | القيود | ملاحظة |
 |---|---|---|---|
 | `id` | uuid | PK |  |
 | `user_id` | uuid | FK → `users`؛ إجباري |  |
+| `email_id` | uuid | FK → `emails`؛ إجباري | الإيميل الذي حمل الرمز؛ حالته تحدد متى يُسمح برمز جديد (القرار 138) |
 | `purpose` | text | إجباري؛ القيم: `sign_up`، `new_device`، `password_reset` |  |
 | `code_hash` | text | إجباري | الرمز لا يُخزَّن كما هو |
 | `failed_attempts` | int | إجباري؛ افتراضي `0` | 5 محاولات تُلغي الرمز |

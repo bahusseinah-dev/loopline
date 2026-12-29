@@ -81,6 +81,10 @@ export const verificationCodes = pgTable(
   {
     id: id(),
     userId: userId(),
+    /** The email that carried the code. Its status decides when a new code may be sent (D138). */
+    emailId: uuid('email_id')
+      .notNull()
+      .references(() => emails.id),
     purpose: text('purpose', { enum: ['sign_up', 'new_device', 'password_reset'] }).notNull(),
     codeHash: text('code_hash').notNull(),
     failedAttempts: integer('failed_attempts').notNull().default(0),

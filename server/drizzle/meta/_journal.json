@@ -15,6 +15,13 @@
       "when": 1798581399197,
       "tag": "0001_account_tables",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798582690620,
+      "tag": "0002_verification_code_email",
+      "breakpoints": true
     }
   ]
 }

@@ -176,12 +176,12 @@ These apply to every use case and are not repeated below.
 
 ### UC05 — Verify an emailed code · التحقق برمز على الإيميل
 - **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
-- **Flow:** invalidate older unused codes with the same purpose → create a code, store only its hash → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
-- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code.
-- **Errors:** `CODE_INVALID`: wrong code, increment `failed_attempts`. `CODE_EXPIRED`: past `expires_at`, already used, or 5 wrong attempts; a new code is needed. `RESEND_TOO_SOON`: under 60 seconds. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed.
+- **Flow:** lock the user's row → invalidate older unused codes with the same purpose by setting `expires_at` to now → create a code, store only its HMAC → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
+- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Registering or signing in again within the 60 seconds sends nothing: the last code still counts, and the screen shows the seconds that remain. The API returns `resendInSeconds` after sending (D138).
+- **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed.
 - **Writes:** `verification_codes`, `emails`
 - **Rule:** never write the code to `emails`, `error_logs` or any log.
-- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137
+- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user

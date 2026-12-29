@@ -1,11 +1,10 @@
 import { sql } from 'drizzle-orm';
 import type { Pool, PoolClient } from 'pg';
 import { inject } from 'vitest';
-import { createDatabase, type Database, type Db } from './client.ts';
+import { createDatabase, type Database, type Db, type Tx } from './client.ts';
 import { assertConnectedToTestDatabase } from './test-guard.ts';
 
-// The transaction object Drizzle hands to a callback. It has the same query methods as `db`.
-export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+export type { Tx };
 
 // Test files run at the same time against one database. Rollback tests share this lock; a test
 // that commits takes it alone, so its rows and its cleaning never meet another test.
