@@ -224,23 +224,27 @@ export function renderCodeEmail(options: {
 هذا من `email-service.ts`:
 
 ```ts
-    queue: async (tx, email) => ({ ...email, id: await insertPendingEmail(tx, email) }),
+    queue: async (tx, email) => ({
+      ...email,
+      id: await insertPendingEmail(tx, { ...email, createdAt: now() }),
+    }),
 ```
 
 - `tx` هي الـ transaction المفتوحة. نكتب من خلالها، فيُحفظ صف الإيميل مع باقي بيانات الطلب أو يُلغى معها.
 - `...email` تنسخ خصائص `email`، أي `to` و`template`، إلى كائن جديد.
 - ثم نضيف إليه `id`، وهو رقم الصف الجديد.
+- `createdAt` هو وقت الحفظ. منه يعرف الخادم كم إيميلًا أُرسل إلى العنوان نفسه، فلا يزيد على الحد (القرار 141).
 
 والكتابة نفسها في `email-repository.ts`:
 
 ```ts
 export async function insertPendingEmail(
   db: EmailDb,
-  values: { to: string; template: EmailTemplate },
+  values: { to: string; template: EmailTemplate; createdAt: Date },
 ): Promise<string> {
   const [row] = await db
     .insert(emails)
-    .values({ toEmail: values.to, template: values.template })
+    .values({ toEmail: values.to, template: values.template, createdAt: values.createdAt })
     .returning({ id: emails.id });
   if (row === undefined) throw new Error('the email row was not returned');
   return row.id;
@@ -248,7 +252,7 @@ export async function insertPendingEmail(
 ```
 
 - `insert(emails)` تضيف صفًا إلى جدول `emails`.
-- `values` فيها العنوان ونوع الرسالة فقط.
+- `values` فيها العنوان ونوع الرسالة ووقت الحفظ فقط.
 - لا نكتب `status` هنا، لأن قاعدة البيانات تضع `pending` تلقائيًا، وتضع `attempts` صفرًا.
 - `EmailTemplate` نوع يسمح بثلاثة أسماء فقط للرسالة: `sign_up_code` أو `new_device_code` أو `account_exists`.
 - `returning` تطلب من قاعدة البيانات أن تعيد رقم الصف.

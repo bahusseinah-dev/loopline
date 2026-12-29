@@ -12,6 +12,7 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   CODE_INVALID: 400,
   CODE_EXPIRED: 400,
   RESEND_TOO_SOON: 429,
+  TOO_MANY_ATTEMPTS: 429,
   // The mail server is the problem, not the request: trying again later can work.
   EMAIL_FAILED: 503,
   INTERNAL: 500,
@@ -53,6 +54,8 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) 
   const requestId = requestIdOf(req);
 
   if (err instanceof AppError) {
+    // For ip-limit.ts, which counts some errors only after the answer.
+    res.locals.errorCode = err.code;
     sendError(res, STATUS_BY_CODE[err.code], err.code, requestId, err.details);
     return;
   }

@@ -13,6 +13,7 @@ export const ERROR_CODES = [
   'CODE_INVALID',
   'CODE_EXPIRED',
   'RESEND_TOO_SOON',
+  'TOO_MANY_ATTEMPTS',
   'EMAIL_FAILED',
   'INTERNAL',
 ] as const;

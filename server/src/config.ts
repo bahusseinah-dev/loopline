@@ -25,6 +25,9 @@ const configSchema = databaseSchema.extend({
   HOST: z.string().min(1).default('127.0.0.1'),
   // Environment variables are always strings, so coerce turns "3000" into 3000 before checking.
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // How many proxies stand in front of the server. Each adds the address it saw to
+  // X-Forwarded-For. A number that is too high lets anybody invent their IP address.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
@@ -38,6 +41,7 @@ export type Config = EmailConfig & {
   nodeEnv: z.infer<typeof configSchema>['NODE_ENV'];
   host: string;
   port: number;
+  trustProxyHops: number;
   logLevel: z.infer<typeof configSchema>['LOG_LEVEL'];
   /** Holds the password. Never log or print it. */
   databaseUrl: string;
@@ -80,6 +84,7 @@ export function loadConfig(env: Env): Config {
     nodeEnv: values.NODE_ENV,
     host: values.HOST,
     port: values.PORT,
+    trustProxyHops: values.TRUST_PROXY_HOPS,
     logLevel: values.LOG_LEVEL,
     databaseUrl: values.DATABASE_URL,
     verificationCodeSecret: values.VERIFICATION_CODE_SECRET,

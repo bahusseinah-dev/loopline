@@ -53,6 +53,7 @@ const signUp = createSignUpService({ db, verificationCodes, sessions });
 const app = createApp({
   logger,
   checkDatabase: database.check,
+  trustProxyHops: config.trustProxyHops,
   authRouter: createAuthRouter({
     signUp,
     sessions,

@@ -84,6 +84,7 @@ describe('error shape', () => {
     [400, { code: 'CODE_INVALID' }],
     [400, { code: 'CODE_EXPIRED' }],
     [429, { code: 'RESEND_TOO_SOON', details: { retryAfterSeconds: 42 } }],
+    [429, { code: 'TOO_MANY_ATTEMPTS', details: { retryAfterSeconds: 3600 } }],
     [503, { code: 'EMAIL_FAILED' }],
   ] as const)('%i for %j', async (status, error) => {
     const { app } = setup();

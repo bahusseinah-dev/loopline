@@ -19,11 +19,14 @@ export function createApp(options: {
   logger: Logger;
   checkDatabase: () => Promise<void>;
   authRouter: Router;
+  /** TRUST_PROXY_HOPS. With 0, req.ip is the connection's address and X-Forwarded-For is ignored. */
+  trustProxyHops?: number;
   extraRouter?: Router;
 }): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', options.trustProxyHops ?? 0);
   app.use(helmet());
 
   app.use(

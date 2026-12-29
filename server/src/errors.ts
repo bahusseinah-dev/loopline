@@ -4,7 +4,7 @@ import type { ErrorCode, FieldError } from '@loopline/shared';
 // services know nothing about HTTP, and the error handler maps the code to a status.
 export type ErrorDetails = {
   fields?: FieldError[];
-  /** For errors that go away by waiting, such as RESEND_TOO_SOON. */
+  /** For errors that go away by waiting, such as RESEND_TOO_SOON and TOO_MANY_ATTEMPTS. */
   retryAfterSeconds?: number;
 };
 

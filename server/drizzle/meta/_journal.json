@@ -29,6 +29,13 @@
       "when": 1798584525464,
       "tag": "0003_sign_up_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798585753170,
+      "tag": "0004_email_address_limit",
+      "breakpoints": true
     }
   ]
 }

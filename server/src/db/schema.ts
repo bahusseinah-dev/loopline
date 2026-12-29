@@ -145,5 +145,12 @@ export const emails = pgTable(
     sentAt: time('sent_at'),
     createdAt: createdAt(),
   },
-  (table) => [check('emails_status_check', sql`${table.status} in ('pending', 'sent', 'failed')`)],
+  (table) => [
+    // For the limit per address, which ignores letter case and looks back one day (D141).
+    index('emails_to_email_lower_created_at_index').on(
+      sql`lower(${table.toEmail})`,
+      table.createdAt,
+    ),
+    check('emails_status_check', sql`${table.status} in ('pending', 'sent', 'failed')`),
+  ],
 );

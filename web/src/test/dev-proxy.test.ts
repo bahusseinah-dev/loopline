@@ -7,10 +7,11 @@ import { expect, it, vi } from 'vitest';
 
 // The server refuses a request whose Origin is not its Host (decision 140). In development Vite
 // stands between the two, so it has to pass on the Host that the browser used.
-it('passes the Host, Origin and Sec-Fetch-Site of the browser on to the API', async () => {
+// X-Forwarded-For is for the browser tests: each uses its own address there (decision 141).
+it('passes the headers that the API decides by on to it', async () => {
   const api = createHttpServer((req, res) => {
-    const { host, origin, 'sec-fetch-site': fetchSite } = req.headers;
-    res.end(JSON.stringify({ host, origin, fetchSite }));
+    const { host, origin, 'sec-fetch-site': site, 'x-forwarded-for': address } = req.headers;
+    res.end(JSON.stringify({ host, origin, site, address }));
   });
   await new Promise<void>((resolve) => api.listen(0, '127.0.0.1', resolve));
   // The real config reads the API's port from here.
@@ -30,11 +31,19 @@ it('passes the Host, Origin and Sec-Fetch-Site of the browser on to the API', as
 
     const res = await fetch(`${origin}/api/auth/sign-up`, {
       method: 'POST',
-      headers: { Origin: origin, 'Sec-Fetch-Site': 'same-origin' },
+      headers: {
+        Origin: origin,
+        'Sec-Fetch-Site': 'same-origin',
+        'X-Forwarded-For': '203.0.113.1',
+      },
     });
 
-    const seen = (await res.json()) as { host: string; origin: string };
-    expect(seen).toMatchObject({ origin, host: new URL(origin).host });
+    expect(await res.json()).toEqual({
+      host: new URL(origin).host,
+      origin,
+      site: 'same-origin',
+      address: '203.0.113.1',
+    });
   } finally {
     await vite.close();
     api.close();

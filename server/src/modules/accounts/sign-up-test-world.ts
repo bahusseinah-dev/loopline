@@ -6,6 +6,7 @@ import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
 import { createEmailService } from '../../email/email-service.ts';
 import { createMemoryLogger } from '../../test-utils.ts';
 import { createAuthRouter } from './auth-routes.ts';
+import { LIMITS, type Limits } from './limits.ts';
 import { createSessionService, type SessionService } from './session-service.ts';
 import { createSignUpService, type SignUpInput, type SignUpService } from './sign-up-service.ts';
 import { createVerificationCodeService } from './verification-code-service.ts';
@@ -20,6 +21,8 @@ export const OTHER: SignUpInput = { ...SARA, name: 'Somebody', password: 'anothe
 
 export type World = {
   app: Express;
+  /** A second server on the same database, as after a restart. */
+  restart: () => Express;
   service: SignUpService;
   sessions: SessionService;
   sent: EmailMessage[];
@@ -44,7 +47,7 @@ export function wrong(code: string, n = 1): string {
 export async function inSignUpWorld(
   database: Database,
   run: (world: World) => Promise<void>,
-  options: { secureCookies?: boolean } = {},
+  options: { secureCookies?: boolean; limits?: Partial<Limits>; trustProxyHops?: number } = {},
 ): Promise<void> {
   await withCommits(database.pool, async () => {
     let time = Date.parse('2030-01-01T00:00:00.000Z');
@@ -53,6 +56,7 @@ export async function inSignUpWorld(
     const sent: EmailMessage[] = [];
     const { logger, lines } = createMemoryLogger();
     const { db } = database;
+    const limits = { ...LIMITS, ...options.limits };
 
     const emailService = createEmailService({
       db,
@@ -72,22 +76,27 @@ export async function inSignUpWorld(
       emailService,
       // Made up for the tests.
       secret: 'fake-secret-for-tests-only-0123456789',
+      limits,
       now,
     });
     const sessions = createSessionService({ db, now });
     const service = createSignUpService({ db, verificationCodes, sessions, now });
-    const app = createApp({
-      logger,
-      checkDatabase: database.check,
-      authRouter: createAuthRouter({
-        signUp: service,
-        sessions,
-        secureCookies: options.secureCookies ?? false,
-      }),
-    });
+    const startServer = () =>
+      createApp({
+        logger,
+        checkDatabase: database.check,
+        trustProxyHops: options.trustProxyHops ?? 0,
+        authRouter: createAuthRouter({
+          signUp: service,
+          sessions,
+          secureCookies: options.secureCookies ?? false,
+          limits,
+        }),
+      });
 
     await run({
-      app,
+      app: startServer(),
+      restart: startServer,
       service,
       sessions,
       sent,

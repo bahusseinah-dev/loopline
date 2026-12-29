@@ -1,0 +1,1 @@
+CREATE INDEX "emails_to_email_lower_created_at_index" ON "emails" USING btree (lower("to_email"),"created_at");

@@ -61,7 +61,10 @@ export function createEmailService(options: {
   }
 
   return {
-    queue: async (tx, email) => ({ ...email, id: await insertPendingEmail(tx, email) }),
+    queue: async (tx, email) => ({
+      ...email,
+      id: await insertPendingEmail(tx, { ...email, createdAt: now() }),
+    }),
 
     deliver: async ({ id, to, template }, content) => {
       const lastAttempt = timing.waitsMs.length + 1;

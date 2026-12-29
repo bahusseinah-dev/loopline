@@ -291,6 +291,10 @@ describe('an email that already has an account', () => {
       see(await post(app, VERIFY, cookie, { code }));
     }
     see(await request(app).get(ME).set('Cookie', cookie));
+    // Two emails were sent so far. The limit per address lets three more through.
+    advance(MINUTE);
+    for (let n = 0; n < 5; n += 1) see(await signUp());
+    see(await post(app, RESEND, cookie));
     advance(HOUR);
     see(await request(app).get(SIGN_UP).set('Cookie', cookie));
     return seen;
@@ -319,7 +323,7 @@ describe('an email that already has an account', () => {
     expect(statuses).toEqual([
       ...[200, 200, 429, 503, 503, 200, 200],
       ...Array<number>(7).fill(400),
-      ...[401, 404],
+      ...[401, 200, 200, 200, 429, 429, 429, 404],
     ]);
     expect(fresh?.[0]).toMatchObject({ cookies: [{ name: 'loopline_sign_up', value: '<token>' }] });
   });

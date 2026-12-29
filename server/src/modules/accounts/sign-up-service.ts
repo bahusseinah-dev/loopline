@@ -29,12 +29,12 @@ export type SignUpService = {
   /**
    * Saves the attempt and its code, but no user (D139). `token` is for the browser's cookie.
    * `send` is a separate step because the browser needs the token even when it throws
-   * EMAIL_FAILED: "Try again" is a resend. Throws VALIDATION.
+   * EMAIL_FAILED: "Try again" is a resend. Throws VALIDATION or TOO_MANY_ATTEMPTS.
    */
   startSignUp: (input: SignUpInput) => Promise<{ token: string; send: () => Promise<CodeSent> }>;
   /** What the code page shows. Throws NOT_FOUND. */
   findOpenSignUp: (token: string) => Promise<{ email: string; resendInSeconds: number }>;
-  /** Throws NOT_FOUND, RESEND_TOO_SOON or EMAIL_FAILED. */
+  /** Throws NOT_FOUND, RESEND_TOO_SOON, TOO_MANY_ATTEMPTS or EMAIL_FAILED. */
   resendSignUpCode: (token: string) => Promise<CodeSent>;
   /** Creates the user and signs them in. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED. */
   confirmSignUp: (input: { token: string; code: string }) => Promise<ConfirmedSignUp>;

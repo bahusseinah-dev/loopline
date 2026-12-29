@@ -7,8 +7,10 @@ import {
 } from '@loopline/shared';
 import { Router, type Request } from 'express';
 import { AppError } from '../../errors.ts';
+import { createIpLimit } from '../../middleware/ip-limit.ts';
 import { parseBody } from '../../parse-body.ts';
 import { createAuthCookies, readAuthCookie } from './auth-cookies.ts';
+import { LIMITS, type Limits } from './limits.ts';
 import { createRequireUser, currentUser } from './require-user.ts';
 import type { SessionService, SignedInUser } from './session-service.ts';
 import type { SignUpService } from './sign-up-service.ts';
@@ -30,12 +32,19 @@ export function createAuthRouter(options: {
   signUp: SignUpService;
   sessions: SessionService;
   secureCookies: boolean;
+  limits?: Limits;
 }): Router {
-  const { signUp, sessions } = options;
+  const { signUp, sessions, limits = LIMITS } = options;
   const cookies = createAuthCookies({ secure: options.secureCookies });
   const router = Router();
 
-  router.post('/sign-up', async (req, res) => {
+  const limitSignUps = createIpLimit(limits.signUpsPerIp);
+  const limitResends = createIpLimit(limits.resendsPerIp);
+  const limitFailedChecks = createIpLimit(limits.failedCodeChecksPerIp, {
+    onlyErrors: ['CODE_INVALID', 'CODE_EXPIRED'],
+  });
+
+  router.post('/sign-up', limitSignUps, async (req, res) => {
     const { token, send } = await signUp.startSignUp(parseBody(signUpRequestSchema, req.body));
     // Before sending: after EMAIL_FAILED the browser needs the cookie to try again.
     cookies.set(res, 'loopline_sign_up', token);
@@ -47,7 +56,7 @@ export function createAuthRouter(options: {
     res.json((await signUp.findOpenSignUp(signUpToken(req))) satisfies OpenSignUpResponse);
   });
 
-  router.post('/sign-up/verify', async (req, res) => {
+  router.post('/sign-up/verify', limitFailedChecks, async (req, res) => {
     const token = signUpToken(req);
     const { code } = parseBody(verifySignUpRequestSchema, req.body);
     const { user, sessionToken, deviceToken } = await signUp.confirmSignUp({ token, code });
@@ -57,7 +66,7 @@ export function createAuthRouter(options: {
     res.json(userResponse(user));
   });
 
-  router.post('/sign-up/resend', async (req, res) => {
+  router.post('/sign-up/resend', limitResends, async (req, res) => {
     res.json((await signUp.resendSignUpCode(signUpToken(req))) satisfies CodeSentResponse);
   });
 

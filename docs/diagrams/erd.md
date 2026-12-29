@@ -269,7 +269,9 @@ erDiagram
 | `attempts` | int | إجباري؛ افتراضي `0` | حتى 3 محاولات (القرار 84) |
 | `last_error` | text |  |  |
 | `sent_at` | timestamptz |  |  |
-| `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+| `created_at` | timestamptz | إجباري؛ افتراضي `now()` | منه يُحسب حد الإيميلات لكل عنوان (القرار 141) |
+
+- `INDEX (lower(to_email), created_at)`
 
 ### `guide_views` — استخدام الدليل
 

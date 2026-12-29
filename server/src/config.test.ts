@@ -22,6 +22,7 @@ describe('loadConfig', () => {
       NODE_ENV: 'production',
       HOST: '0.0.0.0',
       PORT: '8080',
+      TRUST_PROXY_HOPS: '1',
       LOG_LEVEL: 'warn',
       ...REQUIRED,
     });
@@ -30,6 +31,7 @@ describe('loadConfig', () => {
       nodeEnv: 'production',
       host: '0.0.0.0',
       port: 8080,
+      trustProxyHops: 1,
       logLevel: 'warn',
       databaseUrl: DATABASE_URL,
       verificationCodeSecret: VERIFICATION_CODE_SECRET,
@@ -42,6 +44,7 @@ describe('loadConfig', () => {
       nodeEnv: 'development',
       host: '127.0.0.1',
       port: 3000,
+      trustProxyHops: 0,
       logLevel: 'info',
       databaseUrl: DATABASE_URL,
       verificationCodeSecret: VERIFICATION_CODE_SECRET,
@@ -103,6 +106,11 @@ describe('loadConfig', () => {
       expect(message).not.toContain('only-31');
     },
   );
+
+  it.each(['true', '-1', '1.5', '6'])('refuses %j as TRUST_PROXY_HOPS', (hops) => {
+    const env = { NODE_ENV: 'production', ...REQUIRED, TRUST_PROXY_HOPS: hops };
+    expect(() => loadConfig(env)).toThrow(/TRUST_PROXY_HOPS/);
+  });
 
   it('accepts a secret of exactly 32 characters', () => {
     const secret = 'x'.repeat(32);

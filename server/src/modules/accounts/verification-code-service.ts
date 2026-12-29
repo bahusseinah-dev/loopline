@@ -6,10 +6,15 @@ import {
   renderCodeEmail,
   type CodeEmailPurpose,
 } from '../../email/code-email.ts';
-import type { EmailTemplate } from '../../email/email-repository.ts';
+import {
+  findRecentEmailTimes,
+  lockAddress,
+  type EmailTemplate,
+} from '../../email/email-repository.ts';
 import type { EmailContent } from '../../email/email-sender.ts';
 import type { EmailService, QueuedEmail } from '../../email/email-service.ts';
 import { AppError } from '../../errors.ts';
+import { LIMITS, type Limits } from './limits.ts';
 import { codeMatches, generateCode, hashCode } from './verification-code-crypto.ts';
 import {
   expireOpenCodes,
@@ -25,12 +30,14 @@ import {
 } from './verification-code-repository.ts';
 
 export const RESEND_AFTER_SECONDS = 60;
-export const MAX_FAILED_ATTEMPTS = 5;
 
 const TEMPLATES: Record<CodeEmailPurpose, EmailTemplate> = {
   sign_up: 'sign_up_code',
   new_device: 'new_device_code',
 };
+
+// Both kinds of answer to a sign-up. With only one of them, the limit would say who has an account.
+const SIGN_UP_TEMPLATES: EmailTemplate[] = ['sign_up_code', 'account_exists'];
 
 export type { CodeOwner };
 
@@ -47,12 +54,13 @@ export type VerificationCodeService = {
   /**
    * Saves a new code and its email. Runs inside the use case's transaction, for example the one
    * that saves the sign-up attempt. Saves nothing when a code was sent in the last 60 seconds: that
-   * code still counts, and a form sent again and again cannot fill somebody's inbox.
+   * code still counts, and a form sent again and again cannot fill somebody's inbox. Throws
+   * TOO_MANY_ATTEMPTS when the address had too many sign-up emails.
    */
   prepareCode: (tx: Tx, owner: CodeOwner) => Promise<PreparedCode>;
   /** Call it after that transaction has committed. Throws EMAIL_FAILED. */
   sendPreparedCode: (prepared: PreparedCode) => Promise<CodeSent>;
-  /** Both steps, for the resend button. Throws RESEND_TOO_SOON or EMAIL_FAILED. */
+  /** Both steps, for the resend button. Throws RESEND_TOO_SOON, TOO_MANY_ATTEMPTS or EMAIL_FAILED. */
   resendCode: (owner: CodeOwner) => Promise<CodeSent>;
   /** How long until `resendCode` is allowed. 0 when it is allowed now. Changes nothing. */
   resendInSeconds: (owner: CodeOwner) => Promise<number>;
@@ -82,10 +90,11 @@ export function createVerificationCodeService(options: {
   emailService: EmailService;
   /** VERIFICATION_CODE_SECRET. */
   secret: string;
+  limits?: Limits;
   /** The clock, so tests can move it. */
   now?: () => Date;
 }): VerificationCodeService {
-  const { db, emailService, secret, now: clock = () => new Date() } = options;
+  const { db, emailService, secret, limits = LIMITS, now: clock = () => new Date() } = options;
 
   // Every function takes the owner's lock first and reads the clock after it. Requests for one
   // owner therefore go one by one, and one that had to wait does not decide with an old time.
@@ -118,13 +127,42 @@ export function createVerificationCodeService(options: {
     };
   }
 
+  /**
+   * Call it with the address locked, or two sign-ups at the same moment would both see the last
+   * free place. The windows slide: a place is free again when the oldest email leaves the window.
+   */
+  async function checkAddressLimits(tx: Tx, address: string, now: Date): Promise<void> {
+    const rules = limits.signUpEmailsPerAddress;
+    const longestMs = Math.max(...rules.map((rule) => rule.windowMs));
+    const times = await findRecentEmailTimes(tx, {
+      to: address,
+      templates: SIGN_UP_TEMPLATES,
+      after: new Date(now.getTime() - longestMs),
+      limit: Math.max(...rules.map((rule) => rule.max)),
+    });
+    const waits = rules.map(({ max, windowMs }) => {
+      // Newest first, so this is the email that has to leave the window.
+      const blocking = times[max - 1];
+      return blocking === undefined ? 0 : blocking.getTime() + windowMs - now.getTime();
+    });
+    const waitMs = Math.max(...waits);
+    if (waitMs > 0) {
+      const retryAfterSeconds = Math.ceil(waitMs / 1_000);
+      throw new AppError('TOO_MANY_ATTEMPTS', { retryAfterSeconds });
+    }
+  }
+
   const prepareCode: VerificationCodeService['prepareCode'] = async (tx, owner) => {
     const recipient = await lockOwner(tx, owner);
     if (recipient === undefined) throw new Error('the owner of the code does not exist');
+    // Always after the owner's lock, never before it, so two requests cannot block each other.
+    if (owner.purpose === 'sign_up') await lockAddress(tx, recipient.email);
     const now = clock();
 
     const resendInSeconds = resendWaitSeconds(await findNewestCode(tx, owner), now);
     if (resendInSeconds > 0) return { status: 'recently_sent', resendInSeconds };
+
+    if (owner.purpose === 'sign_up') await checkAddressLimits(tx, recipient.email, now);
 
     await expireOpenCodes(tx, owner, now);
 
@@ -179,7 +217,7 @@ export function createVerificationCodeService(options: {
           newest === undefined ||
           newest.usedAt !== null ||
           now >= newest.expiresAt ||
-          newest.failedAttempts >= MAX_FAILED_ATTEMPTS
+          newest.failedAttempts >= limits.wrongTriesPerCode
         ) {
           return { ok: false, error: 'CODE_EXPIRED' } as const;
         }
@@ -190,7 +228,7 @@ export function createVerificationCodeService(options: {
           const failedAttempts = newest.failedAttempts + 1;
           await saveFailedAttempts(tx, newest.id, failedAttempts);
           // After the last attempt "try again" would be false: only a new code helps.
-          const dead = failedAttempts >= MAX_FAILED_ATTEMPTS;
+          const dead = failedAttempts >= limits.wrongTriesPerCode;
           return { ok: false, error: dead ? 'CODE_EXPIRED' : 'CODE_INVALID' } as const;
         }
 
