@@ -1,0 +1,19 @@
+{
+  "signUp": {
+    "title": "Create your account",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "submit": "Create account",
+    "submitting": "Creating account…"
+  },
+  "errors": {
+    "nameRequired": "Enter your name.",
+    "nameTooLong": "Use 100 characters or fewer.",
+    "emailInvalid": "Enter a valid email, like name@example.com",
+    "passwordTooShort": "Use at least 8 characters.",
+    "passwordTooLong": "Use 128 characters or fewer.",
+    "passwordCommon": "This password is common and easy to guess. Choose another one."
+  }
+}

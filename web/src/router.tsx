@@ -1,10 +1,16 @@
 import type { RouteObject } from 'react-router';
 import { AppLayout } from '@/components/app-layout.tsx';
+import { AuthLayout } from '@/components/auth-layout.tsx';
+import { SignUpPage } from '@/features/accounts/sign-up-page.tsx';
 import { HomePage } from '@/features/home/home-page.tsx';
 import { NotFoundPage } from '@/features/not-found/not-found-page.tsx';
 
 // Never add a page under /api: that prefix belongs to the server (decision 130).
 export const routes: RouteObject[] = [
+  {
+    Component: AuthLayout,
+    children: [{ path: '/sign-up', Component: SignUpPage }],
+  },
   {
     // No path: this only wraps every page below in the layout.
     Component: AppLayout,
