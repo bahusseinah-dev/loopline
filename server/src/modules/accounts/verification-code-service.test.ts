@@ -1,9 +1,8 @@
-import { eq, sql } from 'drizzle-orm';
+import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../db/client.ts';
-import { users, verificationCodes } from '../../db/schema.ts';
-import { openTestDatabase, withCommits } from '../../db/test-database.ts';
-import type { CodeEmailPurpose } from '../../email/code-email.ts';
+import { emails, signUpAttempts, users, verificationCodes } from '../../db/schema.ts';
+import { meetAtLock, openTestDatabase, withCommits } from '../../db/test-database.ts';
 import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
 import { createEmailService } from '../../email/email-service.ts';
 import { AppError } from '../../errors.ts';
@@ -29,9 +28,11 @@ afterAll(async () => {
   await database.close();
 });
 
+type SignUpOwner = Extract<CodeOwner, { purpose: 'sign_up' }>;
+
 type World = {
   service: VerificationCodeService;
-  owner: CodeOwner;
+  owner: SignUpOwner;
   sent: EmailMessage[];
   log: () => string;
   advance: (ms: number) => void;
@@ -58,6 +59,22 @@ async function addUser(email = 'sara@example.com'): Promise<string> {
     .returning({ id: users.id });
   if (user === undefined) throw new Error('no user was returned');
   return user.id;
+}
+
+async function addAttempt(email = 'sara@example.com'): Promise<SignUpOwner> {
+  const [attempt] = await database.db
+    .insert(signUpAttempts)
+    .values({
+      tokenHash: `hash of ${email}`,
+      email,
+      name: 'Sara',
+      passwordHash: 'hash',
+      locale: 'en',
+      expiresAt: new Date('2030-01-01T01:00:00.000Z'),
+    })
+    .returning({ id: signUpAttempts.id });
+  if (attempt === undefined) throw new Error('no attempt was returned');
+  return { purpose: 'sign_up', signUpAttemptId: attempt.id };
 }
 
 /** Real commits, because the service opens its own transactions. The clock only moves by hand. */
@@ -88,7 +105,7 @@ async function inWorld(run: (world: World) => Promise<void>): Promise<void> {
       secret: SECRET,
       now,
     });
-    const owner: CodeOwner = { userId: await addUser(), purpose: 'sign_up' };
+    const owner = await addAttempt();
 
     await run({
       service,
@@ -122,11 +139,11 @@ async function errorOf(call: Promise<unknown>): Promise<Record<string, unknown>>
   throw new Error('the call succeeded, but it should fail');
 }
 
-async function readCodes(owner: CodeOwner): Promise<(typeof verificationCodes.$inferSelect)[]> {
+async function readCodes(owner: SignUpOwner): Promise<(typeof verificationCodes.$inferSelect)[]> {
   return database.db
     .select()
     .from(verificationCodes)
-    .where(eq(verificationCodes.userId, owner.userId))
+    .where(eq(verificationCodes.signUpAttemptId, owner.signUpAttemptId))
     .orderBy(verificationCodes.createdAt, verificationCodes.id);
 }
 
@@ -135,12 +152,12 @@ describe('verifyCode', () => {
     await inWorld(async ({ service, owner, firstCode }) => {
       const code = await firstCode();
       const name = await service.verifyCode({ ...owner, code }, async (tx) => {
-        const [user] = await tx
-          .update(users)
+        const [attempt] = await tx
+          .update(signUpAttempts)
           .set({ name: 'Confirmed' })
-          .where(eq(users.id, owner.userId))
-          .returning({ name: users.name });
-        return user?.name;
+          .where(eq(signUpAttempts.id, owner.signUpAttemptId))
+          .returning({ name: signUpAttempts.name });
+        return attempt?.name;
       });
 
       expect(name).toBe('Confirmed');
@@ -239,13 +256,16 @@ describe('verifyCode', () => {
     });
   });
 
-  it('does not accept the code of another purpose or another user', async () => {
+  it('does not accept the code of another attempt or another purpose', async () => {
     await inWorld(async ({ service, owner, firstCode }) => {
       const code = await firstCode();
-      const otherUser = { ...owner, userId: await addUser('omar@example.com') };
-      const otherPurpose = { ...owner, purpose: 'new_device' as const };
+      // The same email in both, because that is when mixing them up would do harm.
+      const others: CodeOwner[] = [
+        await addAttempt('SARA@example.com'),
+        { purpose: 'new_device', userId: await addUser() },
+      ];
 
-      for (const other of [otherUser, otherPurpose]) {
+      for (const other of others) {
         expect(await errorOf(service.verifyCode({ ...other, code }, done))).toEqual({
           code: 'CODE_EXPIRED',
         });
@@ -330,20 +350,45 @@ describe('resendCode', () => {
     });
   });
 
-  it('keeps the limits of two purposes apart', async () => {
-    await inWorld(async ({ service, owner, sent, firstCode }) => {
+  it('sends a new device code to a user, and keeps its limit apart from sign-up', async () => {
+    await inWorld(async ({ service, sent, firstCode }) => {
       await firstCode();
-      const purpose: CodeEmailPurpose = 'new_device';
-      expect(await service.resendCode({ ...owner, purpose })).toEqual({ resendInSeconds: 60 });
+      const device: CodeOwner = { purpose: 'new_device', userId: await addUser() };
+      expect(await service.resendCode(device)).toEqual({ resendInSeconds: 60 });
       expect(sent.map((message) => message.subject)).toEqual([
         'Your Loopline verification code',
         'Sign-in from a new device',
       ]);
+      const code = codeIn(sent[1]);
+      expect(await service.verifyCode({ ...device, code }, done)).toBe('done');
     });
   });
 });
 
 describe('prepareCode', () => {
+  it('writes to the owner of an account, in their language, instead of sending a code', async () => {
+    await inWorld(async ({ service, sent }) => {
+      await database.db
+        .insert(users)
+        .values({ email: 'Omar@example.com', name: 'Omar', locale: 'ar' });
+      const owner = await addAttempt('omar@EXAMPLE.com');
+      expect(await service.resendCode(owner)).toEqual({ resendInSeconds: 60 });
+
+      expect(sent.map(({ to, subject }) => [to, subject])).toEqual([
+        ['Omar@example.com', 'لديك حساب في Loopline بالفعل'],
+      ]);
+      expect(sent[0]?.text).not.toMatch(/[0-9]/);
+      const templates = await database.db
+        .select({ template: emails.template })
+        .from(emails)
+        .orderBy(asc(emails.id));
+      expect(templates).toEqual([{ template: 'account_exists' }]);
+      // There is a code all the same, so wrong attempts behave as for a new email.
+      expect(await readCodes(owner)).toHaveLength(1);
+      expect(await errorOf(service.resendCode(owner))).toMatchObject({ code: 'RESEND_TOO_SOON' });
+    });
+  });
+
   it('sends nothing within 60 seconds, and the last code still works', async () => {
     await inWorld(async ({ service, owner, sent, firstCode, advance }) => {
       const code = await firstCode();
@@ -380,39 +425,19 @@ describe('prepareCode', () => {
 });
 
 describe('requests at the same time', () => {
-  /**
-   * Holds the user's row, starts the calls, and lets go only when PostgreSQL shows that all of
-   * them are waiting. So they really do meet, and the test does not depend on luck.
-   */
-  async function together<T>(
-    owner: CodeOwner,
+  /** The calls meet at the attempt's row. */
+  function together<T>(
+    owner: SignUpOwner,
     calls: (() => Promise<T>)[],
   ): Promise<PromiseSettledResult<T>[]> {
-    const holder = await database.pool.connect();
-    try {
-      await holder.query('begin');
-      await holder.query('select 1 from users where id = $1 for update', [owner.userId]);
-      const results = Promise.allSettled(calls.map((call) => call()));
-
-      const deadline = Date.now() + 4_000;
-      for (;;) {
-        const waiting = await database.pool.query<{ count: number }>(
-          `select count(*)::int as count from pg_stat_activity
-            where datname = current_database() and wait_event_type = 'Lock'
-              and query like '%from "users"%for update%'`,
-        );
-        if (waiting.rows[0]?.count === calls.length) break;
-        if (Date.now() > deadline) throw new Error('the calls did not wait for the user lock');
-        await new Promise((resolve) => setTimeout(resolve, 5));
-      }
-
-      await holder.query('commit');
-      return await results;
-    } finally {
-      // Does nothing after the commit. Frees the waiting calls if something went wrong.
-      await holder.query('rollback');
-      holder.release();
-    }
+    return meetAtLock(database.pool, {
+      hold: (client) =>
+        client.query('select 1 from sign_up_attempts where id = $1 for update', [
+          owner.signUpAttemptId,
+        ]),
+      waiting: '%from "sign_up_attempts"%for update%',
+      calls,
+    });
   }
 
   function summary(results: PromiseSettledResult<unknown>[]): unknown[] {

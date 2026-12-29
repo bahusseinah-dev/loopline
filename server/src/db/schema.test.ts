@@ -3,7 +3,14 @@ import { eq, sql, type SQL } from 'drizzle-orm';
 import { DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from './client.ts';
-import { emails, sessions, trustedDevices, users, verificationCodes } from './schema.ts';
+import {
+  emails,
+  sessions,
+  signUpAttempts,
+  trustedDevices,
+  users,
+  verificationCodes,
+} from './schema.ts';
 import { openTestDatabase, withRollback, type Tx } from './test-database.ts';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -38,10 +45,30 @@ async function addEmail(tx: Tx): Promise<string> {
   return email.id;
 }
 
-type Refs = { userId: string; emailId: string };
+async function addAttempt(tx: Tx): Promise<string> {
+  const [attempt] = await tx
+    .insert(signUpAttempts)
+    .values({
+      tokenHash: 'hash of another attempt',
+      email: 'sara@example.com',
+      name: 'Sara',
+      passwordHash: 'hash',
+      locale: 'ar',
+      expiresAt: LATER,
+    })
+    .returning({ id: signUpAttempts.id });
+  if (attempt === undefined) throw new Error('no attempt was returned');
+  return attempt.id;
+}
+
+type Refs = { userId: string; emailId: string; attemptId: string };
 
 async function addRefs(tx: Tx): Promise<Refs> {
-  return { userId: await addUser(tx), emailId: await addEmail(tx) };
+  return {
+    userId: await addUser(tx),
+    emailId: await addEmail(tx),
+    attemptId: await addAttempt(tx),
+  };
 }
 
 type Row = Record<string, unknown>;
@@ -78,11 +105,20 @@ const validRows: Record<string, (refs: Refs) => Row> = {
     expires_at: LATER.toISOString(),
   }),
   trusted_devices: ({ userId }) => ({ id: randomUUID(), user_id: userId, token_hash: 'hash' }),
+  sign_up_attempts: () => ({
+    id: randomUUID(),
+    token_hash: 'hash',
+    email: 'sara@example.com',
+    name: 'Sara',
+    password_hash: 'hash',
+    locale: 'ar',
+    expires_at: LATER.toISOString(),
+  }),
   verification_codes: ({ userId, emailId }) => ({
     id: randomUUID(),
     user_id: userId,
     email_id: emailId,
-    purpose: 'sign_up',
+    purpose: 'new_device',
     code_hash: 'hash',
     expires_at: LATER.toISOString(),
   }),
@@ -90,7 +126,7 @@ const validRows: Record<string, (refs: Refs) => Row> = {
 };
 
 // For tables without references, and for reading only the column names.
-const NO_REFS: Refs = { userId: '', emailId: '' };
+const NO_REFS: Refs = { userId: '', emailId: '', attemptId: '' };
 
 function validRow(table: string, refs: Refs): Row {
   const make = validRows[table];
@@ -158,17 +194,45 @@ describe('valid rows', () => {
     });
   });
 
+  it('sign_up_attempts: two people may try the same email', async () => {
+    await withRollback(database.db, async (tx) => {
+      await addAttempt(tx);
+      const values = {
+        tokenHash: 'hash',
+        email: 'sara@example.com',
+        name: 'Somebody',
+        passwordHash: 'password hash',
+        locale: 'en' as const,
+        expiresAt: LATER,
+      };
+      const [attempt] = await tx.insert(signUpAttempts).values(values).returning();
+
+      expect(attempt).toEqual({
+        ...values,
+        id: expect.stringMatching(UUID_V7) as string,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
   it('verification_codes', async () => {
     await withRollback(database.db, async (tx) => {
-      const { userId, emailId } = await addRefs(tx);
+      const { attemptId, emailId } = await addRefs(tx);
       const [code] = await tx
         .insert(verificationCodes)
-        .values({ userId, emailId, purpose: 'sign_up', codeHash: 'hash', expiresAt: LATER })
+        .values({
+          signUpAttemptId: attemptId,
+          emailId,
+          purpose: 'sign_up',
+          codeHash: 'hash',
+          expiresAt: LATER,
+        })
         .returning();
 
       expect(code).toEqual({
         id: expect.stringMatching(UUID_V7) as string,
-        userId,
+        userId: null,
+        signUpAttemptId: attemptId,
         emailId,
         purpose: 'sign_up',
         codeHash: 'hash',
@@ -210,7 +274,8 @@ describe('valid rows', () => {
 
   it.each([
     ['users', 'locale', ['ar', 'en']],
-    ['verification_codes', 'purpose', ['sign_up', 'new_device', 'password_reset']],
+    ['sign_up_attempts', 'locale', ['ar', 'en']],
+    ['verification_codes', 'purpose', ['new_device', 'password_reset', 'sign_up']],
     ['emails', 'status', ['pending', 'sent', 'failed']],
   ])('%s.%s accepts every value in the ERD', async (table, column, values) => {
     await withRollback(database.db, async (tx) => {
@@ -218,6 +283,10 @@ describe('valid rows', () => {
       for (const [n, value] of values.entries()) {
         const row = { ...validRow(table, refs), [column]: value };
         if (table === 'users') Object.assign(row, { email: `user${String(n)}@example.com` });
+        if (table === 'sign_up_attempts') Object.assign(row, { token_hash: `hash ${String(n)}` });
+        if (value === 'sign_up') {
+          Object.assign(row, { user_id: null, sign_up_attempt_id: refs.attemptId });
+        }
         const result = await tx.execute(insertRow(table, row));
         expect(result.rowCount).toBe(1);
       }
@@ -238,20 +307,24 @@ describe('PostgreSQL refuses', () => {
     });
   });
 
-  it.each(['sessions', 'trusted_devices'])('%s: a repeated token_hash', async (table) => {
-    await withRollback(database.db, async (tx) => {
-      const refs = await addRefs(tx);
-      await tx.execute(insertRow(table, validRow(table, refs)));
+  it.each(['sessions', 'trusted_devices', 'sign_up_attempts'])(
+    '%s: a repeated token_hash',
+    async (table) => {
+      await withRollback(database.db, async (tx) => {
+        const refs = await addRefs(tx);
+        await tx.execute(insertRow(table, validRow(table, refs)));
 
-      expect(await refusal(tx, insertRow(table, validRow(table, refs)))).toMatchObject({
-        code: '23505',
-        constraint: `${table}_token_hash_unique`,
+        expect(await refusal(tx, insertRow(table, validRow(table, refs)))).toMatchObject({
+          code: '23505',
+          constraint: `${table}_token_hash_unique`,
+        });
       });
-    });
-  });
+    },
+  );
 
   it.each([
     ['users', 'locale', 'fr'],
+    ['sign_up_attempts', 'locale', 'fr'],
     ['verification_codes', 'purpose', 'other'],
     ['emails', 'status', 'lost'],
   ])('%s.%s = %j', async (table, column, value) => {
@@ -265,11 +338,37 @@ describe('PostgreSQL refuses', () => {
     });
   });
 
+  it.each([
+    ['a sign-up code of a user', { purpose: 'sign_up' }, []],
+    ['a sign-up code of nobody', { purpose: 'sign_up' }, ['user_id']],
+    ['a sign-up code of an attempt and a user', { purpose: 'sign_up' }, ['+attempt']],
+    ['another code of an attempt', {}, ['user_id', '+attempt']],
+    ['another code of nobody', {}, ['user_id']],
+    ['another code of a user and an attempt', {}, ['+attempt']],
+  ] as const)('verification_codes: %s', async (_name, values, changes) => {
+    await withRollback(database.db, async (tx) => {
+      const refs = await addRefs(tx);
+      const row: Row = { ...validRow('verification_codes', refs), ...values };
+      for (const change of changes) {
+        if (change === '+attempt') row.sign_up_attempt_id = refs.attemptId;
+        else row[change] = null;
+      }
+
+      expect(await refusal(tx, insertRow('verification_codes', row))).toMatchObject({
+        code: '23514',
+        constraint: 'verification_codes_owner_check',
+      });
+    });
+  });
+
   // The columns of a valid row are exactly the required ones without a default. `id` is among
   // them, which also shows that the database does not create ids itself.
-  const required = Object.entries(validRows).flatMap(([table, make]) =>
-    Object.keys(make(NO_REFS)).map((column) => [table, column] as const),
-  );
+  // Except verification_codes.user_id, which the owner check above covers.
+  const required = Object.entries(validRows)
+    .flatMap(([table, make]) =>
+      Object.keys(make(NO_REFS)).map((column) => [table, column] as const),
+    )
+    .filter(([table, column]) => table !== 'verification_codes' || column !== 'user_id');
   it.each(required)('%s without %s', async (table, column) => {
     await withRollback(database.db, async (tx) => {
       const row = validRow(table, await addRefs(tx));
@@ -304,6 +403,29 @@ describe('PostgreSQL refuses', () => {
         code: '23503',
         constraint: 'verification_codes_email_id_emails_id_fk',
       });
+    });
+  });
+
+  it('verification_codes: an unknown sign_up_attempt_id, and deleting one with a code', async () => {
+    await withRollback(database.db, async (tx) => {
+      const refs = await addRefs(tx);
+      const row = {
+        ...validRow('verification_codes', refs),
+        purpose: 'sign_up',
+        user_id: null,
+        sign_up_attempt_id: refs.attemptId,
+      };
+      const expected = {
+        code: '23503',
+        constraint: 'verification_codes_sign_up_attempt_id_sign_up_attempts_id_fk',
+      };
+
+      const unknown = { ...row, sign_up_attempt_id: randomUUID() };
+      expect(await refusal(tx, insertRow('verification_codes', unknown))).toMatchObject(expected);
+
+      await tx.execute(insertRow('verification_codes', row));
+      const deletion = sql`delete from sign_up_attempts where id = ${refs.attemptId}`;
+      expect(await refusal(tx, deletion)).toMatchObject(expected);
     });
   });
 

@@ -75,7 +75,9 @@ These apply to every use case and are not repeated below.
 
 | Name | Value | Source |
 |---|---|---|
-| Password length | at least 8 characters, not a common password | S1.3 |
+| Password length | 8 to 128 characters, not a common password | S1.3, D139 |
+| Sign-up attempt validity | 1 hour | D139 |
+| Session validity | 30 days, fixed | D139 |
 | Verification code | 6 digits, valid 10 minutes, 5 wrong attempts, resend after 60 seconds | S1.3 |
 | Invitation validity | 7 days | S2.2 |
 | Points | 1, 2, 3, 5, 8, 13 | S5.4 |
@@ -150,18 +152,22 @@ These apply to every use case and are not repeated below.
 - **Actor:** visitor
 - **Flow:**
   1. User enters name, email and password.
-  2. Create `users` with `email_verified_at` null and a hashed password.
-  3. Include UC05 with purpose `sign_up`.
-  4. On success set `email_verified_at`, create `sessions` and a `trusted_devices` row. Continue as in UC01 step 5.
-- **Alt:** the email belongs to an unverified user → replace the password hash and name, send a new code. The email belongs to a verified user → show the same "code sent" screen, but email them that an account already exists, so the form does not reveal registered emails.
-- **Errors:** `VALIDATION`: empty name, weak or common password, bad email.
-- **Writes:** `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
-- **Refs:** S1.3, D28, D29
+  2. Save a `sign_up_attempts` row with a hashed password, valid for 1 hour. The browser gets a random token in a cookie; the row stores only its hash. No user exists yet (D139).
+  3. Include UC05 with purpose `sign_up`. A code works only with the attempt it was sent for.
+  4. On success create `users` from the attempt, with `email_verified_at` set, `sessions` and a `trusted_devices` row. Continue as in UC01 step 5.
+- **Alt:**
+  - The same email signs up again → a new attempt with its own code and password. The first correct code creates the account; any later correct code gives `CODE_EXPIRED`.
+  - The email already has an account → every step and answer is the same, so the form does not reveal registered emails. Only the email differs: it goes to the account's owner, in their language, and says that an account already exists. The code is sent to nobody.
+  - The person stops before the code → nothing to continue later; they sign up again.
+- **Cleanup:** each sign-up also deletes attempts that expired more than a day ago, with their codes and emails.
+- **Errors:** `VALIDATION`: empty name, weak or common password, bad email. `NOT_FOUND`: no open attempt for this browser, so sign up again.
+- **Writes:** `sign_up_attempts`, `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
+- **Refs:** S1.3, D28, D29, D139
 
 ### UC03 — Sign in with email and password · الدخول بإيميل وكلمة مرور
 - **Actor:** visitor
 - **Flow:** check the credentials → the device token matches a `trusted_devices` row → create a session, update `last_used_at`.
-- **Alt:** unknown device → UC05 with purpose `new_device`, then store the device. Email not verified yet → UC05 with purpose `sign_up`.
+- **Alt:** unknown device → UC05 with purpose `new_device`, then store the device.
 - **Errors:** `INVALID_CREDENTIALS`: the same message whether the email is unknown, the password is wrong, or the account has no password.
 - **Writes:** `sessions`, `trusted_devices`
 - **Refs:** S1.4, D28
@@ -176,12 +182,12 @@ These apply to every use case and are not repeated below.
 
 ### UC05 — Verify an emailed code · التحقق برمز على الإيميل
 - **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
-- **Flow:** lock the user's row → invalidate older unused codes with the same purpose by setting `expires_at` to now → create a code, store only its HMAC → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
-- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Registering or signing in again within the 60 seconds sends nothing: the last code still counts, and the screen shows the seconds that remain. The API returns `resendInSeconds` after sending (D138).
+- **Flow:** lock the owner's row (the attempt for `sign_up`, otherwise the user) → invalidate older unused codes with the same purpose by setting `expires_at` to now → create a code, store only its HMAC → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
+- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Signing in again within the 60 seconds sends nothing: the last code still counts, and the screen shows the seconds that remain. Registering again is a new attempt with its own code (D139). The API returns `resendInSeconds` after sending (D138).
 - **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed.
 - **Writes:** `verification_codes`, `emails`
 - **Rule:** never write the code to `emails`, `error_logs` or any log.
-- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138
+- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138, D139
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user

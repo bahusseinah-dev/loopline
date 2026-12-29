@@ -49,6 +49,48 @@ async function cleanTestDatabase(client: PoolClient): Promise<void> {
 }
 
 /**
+ * Makes calls really meet, so a test does not depend on luck: `hold` takes a lock, the calls
+ * start, and the lock is let go only when PostgreSQL shows that all of them are waiting.
+ * `waiting` is a LIKE pattern for the query they wait in. What `hold` wrote is rolled back.
+ */
+export async function meetAtLock<T>(
+  pool: Pool,
+  options: {
+    hold: (client: PoolClient) => Promise<unknown>;
+    waiting: string;
+    calls: (() => Promise<T>)[];
+  },
+): Promise<PromiseSettledResult<T>[]> {
+  const holder = await pool.connect();
+  let released = false;
+  try {
+    await holder.query('begin');
+    await options.hold(holder);
+    const results = Promise.allSettled(options.calls.map((call) => call()));
+
+    const deadline = Date.now() + 4_000;
+    for (;;) {
+      const found = await pool.query<{ count: number }>(
+        `select count(*)::int as count from pg_stat_activity
+          where datname = current_database() and wait_event_type = 'Lock' and query like $1`,
+        [options.waiting],
+      );
+      if (found.rows[0]?.count === options.calls.length) break;
+      if (Date.now() > deadline) throw new Error('the calls did not all wait for the lock');
+      await new Promise((resolve) => setTimeout(resolve, 5));
+    }
+
+    await holder.query('rollback');
+    released = true;
+    return await results;
+  } finally {
+    // Frees the waiting calls if something went wrong.
+    if (!released) await holder.query('rollback');
+    holder.release();
+  }
+}
+
+/**
  * For tests that need real commits, such as two connections racing for one row (G13).
  * Cleans the database before and after `run`, and keeps other database tests out meanwhile.
  *

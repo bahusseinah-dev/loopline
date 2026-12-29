@@ -1,5 +1,6 @@
 import { randomUUIDv7 } from 'node:crypto';
 import type { Db, Tx } from '../../db/client.ts';
+import { renderAccountExistsEmail } from '../../email/account-exists-email.ts';
 import {
   CODE_VALID_MINUTES,
   renderCodeEmail,
@@ -12,12 +13,15 @@ import { AppError } from '../../errors.ts';
 import { codeMatches, generateCode, hashCode } from './verification-code-crypto.ts';
 import {
   expireOpenCodes,
+  findAccountByEmail,
   findNewestCode,
   insertCode,
-  lockUser,
+  lockOwner,
   markCodeUsed,
   saveFailedAttempts,
+  type CodeOwner,
   type NewestCode,
+  type Recipient,
 } from './verification-code-repository.ts';
 
 export const RESEND_AFTER_SECONDS = 60;
@@ -28,7 +32,9 @@ const TEMPLATES: Record<CodeEmailPurpose, EmailTemplate> = {
   new_device: 'new_device_code',
 };
 
-export type CodeOwner = { userId: string; purpose: CodeEmailPurpose };
+export type { CodeOwner };
+
+type CodeMessage = { to: string; template: EmailTemplate; content: EmailContent };
 
 /** `ready` holds the code inside `content`. Never log it or return it to the client. */
 export type PreparedCode =
@@ -40,7 +46,7 @@ export type CodeSent = { resendInSeconds: number };
 export type VerificationCodeService = {
   /**
    * Saves a new code and its email. Runs inside the use case's transaction, for example the one
-   * that creates the account. Saves nothing when a code was sent in the last 60 seconds: that
+   * that saves the sign-up attempt. Saves nothing when a code was sent in the last 60 seconds: that
    * code still counts, and a form sent again and again cannot fill somebody's inbox.
    */
   prepareCode: (tx: Tx, owner: CodeOwner) => Promise<PreparedCode>;
@@ -77,14 +83,40 @@ export function createVerificationCodeService(options: {
 }): VerificationCodeService {
   const { db, emailService, secret, now: clock = () => new Date() } = options;
 
-  // Every function takes the user's lock first and reads the clock after it. Requests for one
-  // user therefore go one by one, and one that had to wait does not decide with an old time.
-  // The user's row and not the code's, because before the first code there is no code to lock.
+  // Every function takes the owner's lock first and reads the clock after it. Requests for one
+  // owner therefore go one by one, and one that had to wait does not decide with an old time.
+  // The owner's row and not the code's, because before the first code there is no code to lock.
+
+  /**
+   * Somebody signs up with an email that has an account: the owner of the account is told, and
+   * the code is sent to nobody. All the rest is the same as for a new email, so the person who
+   * signs up cannot see the difference (D139).
+   */
+  async function writeMessage(
+    tx: Tx,
+    { purpose }: CodeOwner,
+    recipient: Recipient,
+    code: string,
+  ): Promise<CodeMessage> {
+    const account =
+      purpose === 'sign_up' ? await findAccountByEmail(tx, recipient.email) : undefined;
+    if (account !== undefined) {
+      return {
+        to: account.email,
+        template: 'account_exists',
+        content: renderAccountExistsEmail({ locale: account.locale }),
+      };
+    }
+    return {
+      to: recipient.email,
+      template: TEMPLATES[purpose],
+      content: renderCodeEmail({ purpose, locale: recipient.locale, code }),
+    };
+  }
 
   const prepareCode: VerificationCodeService['prepareCode'] = async (tx, owner) => {
-    const { userId, purpose } = owner;
-    const user = await lockUser(tx, userId);
-    if (user === undefined) throw new Error('cannot create a code for a user that does not exist');
+    const recipient = await lockOwner(tx, owner);
+    if (recipient === undefined) throw new Error('the owner of the code does not exist');
     const now = clock();
 
     const newest = await findNewestCode(tx, owner);
@@ -98,22 +130,18 @@ export function createVerificationCodeService(options: {
     const code = generateCode();
     // Made here and not by the table's default, because the hash needs it.
     const id = randomUUIDv7();
-    const email = await emailService.queue(tx, { to: user.email, template: TEMPLATES[purpose] });
+    const { to, template, content } = await writeMessage(tx, owner, recipient, code);
+    const email = await emailService.queue(tx, { to, template });
     await insertCode(tx, {
+      ...owner,
       id,
-      userId,
-      purpose,
       emailId: email.id,
-      codeHash: hashCode({ secret, codeId: id, purpose, code }),
+      codeHash: hashCode({ secret, codeId: id, purpose: owner.purpose, code }),
       createdAt: now,
       expiresAt: new Date(now.getTime() + CODE_VALID_MINUTES * 60_000),
     });
 
-    return {
-      status: 'ready',
-      email,
-      content: renderCodeEmail({ purpose, locale: user.locale, code }),
-    };
+    return { status: 'ready', email, content };
   };
 
   const sendPreparedCode: VerificationCodeService['sendPreparedCode'] = async (prepared) => {
@@ -136,14 +164,14 @@ export function createVerificationCodeService(options: {
       return sendPreparedCode(prepared);
     },
 
-    verifyCode: async ({ userId, purpose, code }, onSuccess) => {
+    verifyCode: async ({ code, ...owner }, onSuccess) => {
       // Failures are returned from the transaction, not thrown inside it: throwing would roll
       // back the count of failed attempts, and guessing would be free.
       const result = await db.transaction(async (tx) => {
-        await lockUser(tx, userId);
+        await lockOwner(tx, owner);
         const now = clock();
 
-        const newest = await findNewestCode(tx, { userId, purpose });
+        const newest = await findNewestCode(tx, owner);
         if (
           newest === undefined ||
           newest.usedAt !== null ||
@@ -153,7 +181,9 @@ export function createVerificationCodeService(options: {
           return { ok: false, error: 'CODE_EXPIRED' } as const;
         }
 
-        if (!codeMatches(newest.codeHash, { secret, codeId: newest.id, purpose, code })) {
+        if (
+          !codeMatches(newest.codeHash, { secret, codeId: newest.id, purpose: owner.purpose, code })
+        ) {
           const failedAttempts = newest.failedAttempts + 1;
           await saveFailedAttempts(tx, newest.id, failedAttempts);
           // After the last attempt "try again" would be false: only a new code helps.

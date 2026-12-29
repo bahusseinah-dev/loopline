@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { renderCodeEmail, type CodeEmailPurpose, type EmailLocale } from './code-email.ts';
+import { renderCodeEmail, type CodeEmailPurpose } from './code-email.ts';
+import type { EmailLocale } from './email-layout.ts';
 
 const CODE = '048213';
 

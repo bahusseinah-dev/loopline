@@ -76,11 +76,32 @@ export const trustedDevices = pgTable('trusted_devices', {
   createdAt: createdAt(),
 });
 
+/** Someone who filled in the sign-up form. The user is created after the correct code (D139). */
+export const signUpAttempts = pgTable(
+  'sign_up_attempts',
+  {
+    id: id(),
+    /** Hash of the token in the browser's cookie. The token itself is never stored. */
+    tokenHash: text('token_hash').notNull().unique('sign_up_attempts_token_hash_unique'),
+    /** Not unique: two people may try the same email, and each has their own attempt. */
+    email: text('email').notNull(),
+    name: text('name').notNull(),
+    passwordHash: text('password_hash').notNull(),
+    locale: text('locale', { enum: ['ar', 'en'] }).notNull(),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [check('sign_up_attempts_locale_check', sql`${table.locale} in ('ar', 'en')`)],
+);
+
 export const verificationCodes = pgTable(
   'verification_codes',
   {
     id: id(),
-    userId: userId(),
+    /** Null for sign-up codes: there is no user yet. */
+    userId: uuid('user_id').references(() => users.id),
+    /** Only for sign-up codes. */
+    signUpAttemptId: uuid('sign_up_attempt_id').references(() => signUpAttempts.id),
     /** The email that carried the code. Its status decides when a new code may be sent (D138). */
     emailId: uuid('email_id')
       .notNull()
@@ -94,9 +115,17 @@ export const verificationCodes = pgTable(
   },
   (table) => [
     index('verification_codes_user_id_purpose_index').on(table.userId, table.purpose),
+    index('verification_codes_sign_up_attempt_id_index').on(table.signUpAttemptId),
     check(
       'verification_codes_purpose_check',
       sql`${table.purpose} in ('sign_up', 'new_device', 'password_reset')`,
+    ),
+    // A sign-up code belongs to an attempt, and every other code to a user. Never both or none.
+    check(
+      'verification_codes_owner_check',
+      sql`case when ${table.purpose} = 'sign_up'
+        then ${table.signUpAttemptId} is not null and ${table.userId} is null
+        else ${table.userId} is not null and ${table.signUpAttemptId} is null end`,
     ),
   ],
 );
