@@ -58,6 +58,7 @@ erDiagram
         text locale
         boolean is_system_admin
         uuid last_company_id FK
+        timestamptz profile_completed_at
         timestamptz created_at
     }
     user_identities {
@@ -147,6 +148,7 @@ erDiagram
 | `locale` | text | إجباري؛ القيم: `ar`، `en` | لغة الواجهة والإشعارات والإيميلات (القرار 90) |
 | `is_system_admin` | boolean | إجباري؛ افتراضي `false` | مدير النظام (القرار 90) |
 | `last_company_id` | uuid | FK → `companies` | آخر شركة استُخدمت (S2.8) |
+| `profile_completed_at` | timestamptz |  | فارغ = لم يحفظ الاسم والتخصصات بعد (القرار 133) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `UNIQUE INDEX (lower(email))`
@@ -173,7 +175,7 @@ erDiagram
 | العمود | النوع | القيود | ملاحظة |
 |---|---|---|---|
 | `user_id` | uuid | PK؛ FK → `users` |  |
-| `specialty` | text | PK؛ القيم: `frontend`، `backend`، `database`، `mobile` | شارة Full-stack تُحسب ولا تُخزَّن |
+| `specialty` | text | PK؛ القيم: `frontend`، `backend`، `database`، `mobile` | شارة Full-stack تُحسب ولا تُخزَّن؛ ولا صفوف لمن اختار «لا أبرمج» (القرار 134) |
 
 ### `trusted_devices` — الأجهزة المعروفة
 

@@ -140,7 +140,7 @@ These apply to every use case and are not repeated below.
   2. Provider returns `provider_user_id`, name, avatar and emails. For GitHub, read the verified emails from the emails API, even if hidden on the public profile.
   3. If a `user_identities` row matches, sign that user in.
   4. Otherwise create a user with a verified email, plus the identity.
-  5. Create a session. A new user goes to UC06 to pick specialties, then to company choice (UC08 or UC09).
+  5. Create a session. Then open the first page that applies: no active membership → company choice (UC08 or UC09); `users.profile_completed_at` is null → UC06; otherwise → the company's welcome page (D133, D135).
 - **Alt:** an existing user has the same email, and it is verified on both sides → link the identity to that user, do not create another (D33).
 - **Errors:** `PROVIDER_CANCELLED`: user cancelled at the provider, return to sign-in with a friendly message. `EMAIL_NOT_VERIFIED`: the email is unverified at the provider or on the existing account, ask the user to sign in the original way.
 - **Writes:** `users`, `user_identities`, `sessions`
@@ -154,7 +154,7 @@ These apply to every use case and are not repeated below.
   3. Include UC05 with purpose `sign_up`.
   4. On success set `email_verified_at`, create `sessions` and a `trusted_devices` row. Continue as in UC01 step 5.
 - **Alt:** the email belongs to an unverified user → replace the password hash and name, send a new code. The email belongs to a verified user → show the same "code sent" screen, but email them that an account already exists, so the form does not reveal registered emails.
-- **Errors:** `VALIDATION`: weak or common password, bad email.
+- **Errors:** `VALIDATION`: empty name, weak or common password, bad email.
 - **Writes:** `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
 - **Refs:** S1.3, D28, D29
 
@@ -185,11 +185,11 @@ These apply to every use case and are not repeated below.
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user
-- **Flow:** edit the name; pick one or more of `frontend`, `backend`, `database`, `mobile`.
-- **Alt:** the "Full-stack" option in the UI selects `frontend` and `backend`. The badge shows whenever both are present. It is never stored.
-- **Errors:** `VALIDATION`: empty name, or no specialty.
-- **Writes:** `users.name`, `user_specialties`
-- **Refs:** S1.7, D35
+- **Flow:** edit the name; pick one or more of `frontend`, `backend`, `database`, `mobile` → save, and set `profile_completed_at` if it is null. A new user does this right after creating or joining a company, then sees the welcome page (D133).
+- **Alt:** the "Full-stack" option in the UI selects `frontend` and `backend`. The badge shows whenever both are present. It is never stored. "I don't code" cannot be combined with a specialty: the client sends an empty `specialties` list and no `user_specialties` rows remain (D134).
+- **Errors:** `VALIDATION`: empty name, an unknown specialty, or `specialties` missing from the request. If nothing is chosen, not even "I don't code", the client shows the error and does not send.
+- **Writes:** `users.name`, `users.profile_completed_at`, `user_specialties`
+- **Refs:** S1.7, D35, D133, D134
 
 ### UC07 — Sign out · تسجيل الخروج
 - **Actor:** registered user
@@ -203,16 +203,16 @@ These apply to every use case and are not repeated below.
 
 ### UC08 — Create a company · إنشاء شركة
 - **Actor:** registered user
-- **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open the new company.
+- **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open UC06 if `profile_completed_at` is null, then the welcome page of the new company (D133, D135).
 - **Alt:** a user with no company and no pending invitation sees the choice "Create a company" or "I have an invitation". A pending invitation for their email is shown first (D34).
 - **Errors:** `VALIDATION`: empty name.
 - **Writes:** `companies`, `memberships`, `users.last_company_id`
-- **Refs:** S2.1, D34
+- **Refs:** S2.1, D34, D133, D135
 
 ### UC09 — Respond to an invitation · الرد على دعوة: قبول أو رفض
 - **Actor:** registered user whose email is the invited email
 - **Pre:** `invitations.status = 'pending'` and `expires_at` is in the future; the user's verified email equals `invitations.email`, ignoring case (D38)
-- **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer`.
+- **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer` → open UC06 if `profile_completed_at` is null (D133).
 - **Alt:** decline → status `declined`, the inviter sees it in the invitations list. The team was archived meanwhile → join the company without a team.
 - **Errors:** `INVITATION_EMAIL_MISMATCH`: signed in with another email. `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_ALREADY_ANSWERED`: a clear message for each. `ALREADY_MEMBER`: an active membership exists.
 - **Writes:** `invitations.status`, `responded_at`; on accept `memberships`, `team_members`, `users.last_company_id`
