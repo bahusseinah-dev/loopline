@@ -27,6 +27,7 @@ If two documents conflict, or a case is not covered: **stop and ask**. Do not gu
 3. Run the checks below. Show failures as they are.
 4. **Explain, then stop.** In English, short and clear: what changed, why this way, and each new concept in simple words with where it appears in the code. Do not start the next task until the owner says so.
 5. One branch per story (`s1.3-register-email`), one commit per task. Project setup tasks share the branch `setup-project`. **Never push, open a PR or merge until the owner says so.** The owner merges.
+6. **Learning notes.** Every finished feature gets one Arabic explanation in `docs/learn/`, in the same style as `docs/learn/email.md`, without comparisons to other tools. It goes in its own commit, after the owner approves the feature. When code shown in one of these files changes, update that file in the same commit.
 
 Talk to the owner in English, short and clear: plans, explanations and questions (D129). Code, comments, commits and PRs are in English. The docs in `docs/` stay in Arabic.
 
