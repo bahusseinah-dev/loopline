@@ -1,0 +1,289 @@
+import { randomUUID } from 'node:crypto';
+import { eq, sql, type SQL } from 'drizzle-orm';
+import { DatabaseError } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Database } from './client.ts';
+import { emails, sessions, trustedDevices, users, verificationCodes } from './schema.ts';
+import { openTestDatabase, withRollback, type Tx } from './test-database.ts';
+
+const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
+const LATER = new Date('2030-01-01T00:00:00.000Z');
+
+let database: Database;
+
+beforeAll(() => {
+  database = openTestDatabase();
+});
+
+afterAll(async () => {
+  await database.close();
+});
+
+async function addUser(tx: Tx, email = 'sara@example.com'): Promise<string> {
+  const [user] = await tx
+    .insert(users)
+    .values({ email, name: 'Sara', locale: 'ar' })
+    .returning({ id: users.id });
+  if (user === undefined) throw new Error('no user was returned');
+  return user.id;
+}
+
+type Row = Record<string, unknown>;
+
+/** Plain SQL on purpose: it skips Drizzle's types and defaults, so only PostgreSQL can refuse. */
+function insertRow(table: string, row: Row): SQL {
+  const columns = Object.keys(row).map((name) => sql.identifier(name));
+  const values = Object.values(row).map((value) => sql`${value}`);
+  return sql`insert into ${sql.identifier(table)} (${sql.join(columns, sql`, `)})
+    values (${sql.join(values, sql`, `)})`;
+}
+
+/** Runs a statement that must fail, and returns what PostgreSQL said about it. */
+async function refusal(tx: Tx, statement: SQL): Promise<DatabaseError> {
+  try {
+    // A nested transaction, so the failure does not end the outer one.
+    await tx.transaction((nested) => nested.execute(statement));
+  } catch (error) {
+    const cause = error instanceof Error ? error.cause : undefined;
+    if (cause instanceof DatabaseError) return cause;
+    throw error;
+  }
+  throw new Error('PostgreSQL accepted a statement that it should refuse');
+}
+
+// One valid row per table, with only the columns that have no default. Each test below breaks
+// exactly one value, so nothing else can be the reason for the refusal.
+const validRows: Record<string, (userId: string) => Row> = {
+  users: () => ({ id: randomUUID(), email: 'other@example.com', name: 'Omar', locale: 'en' }),
+  sessions: (userId) => ({
+    id: randomUUID(),
+    user_id: userId,
+    token_hash: 'hash',
+    expires_at: LATER.toISOString(),
+  }),
+  trusted_devices: (userId) => ({ id: randomUUID(), user_id: userId, token_hash: 'hash' }),
+  verification_codes: (userId) => ({
+    id: randomUUID(),
+    user_id: userId,
+    purpose: 'sign_up',
+    code_hash: 'hash',
+    expires_at: LATER.toISOString(),
+  }),
+  emails: () => ({ id: randomUUID(), to_email: 'sara@example.com', template: 'sign_up_code' }),
+};
+
+function validRow(table: string, userId: string): Row {
+  const make = validRows[table];
+  if (make === undefined) throw new Error(`no valid row for ${table}`);
+  return make(userId);
+}
+
+describe('valid rows', () => {
+  it('users: fills in the id and the defaults', async () => {
+    await withRollback(database.db, async (tx) => {
+      const [user] = await tx
+        .insert(users)
+        .values({ email: 'Sara@Example.com', name: 'Sara', locale: 'ar' })
+        .returning();
+
+      expect(user).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        email: 'Sara@Example.com',
+        emailVerifiedAt: null,
+        passwordHash: null,
+        name: 'Sara',
+        avatarUrl: null,
+        locale: 'ar',
+        isSystemAdmin: false,
+        profileCompletedAt: null,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
+  it('sessions', async () => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      const [session] = await tx
+        .insert(sessions)
+        .values({ userId, tokenHash: 'hash', expiresAt: LATER })
+        .returning();
+
+      expect(session).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        userId,
+        tokenHash: 'hash',
+        expiresAt: LATER,
+        revokedAt: null,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
+  it('trusted_devices', async () => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      const [device] = await tx
+        .insert(trustedDevices)
+        .values({ userId, tokenHash: 'hash' })
+        .returning();
+
+      expect(device).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        userId,
+        tokenHash: 'hash',
+        lastUsedAt: expect.any(Date) as Date,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
+  it('verification_codes', async () => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      const [code] = await tx
+        .insert(verificationCodes)
+        .values({ userId, purpose: 'sign_up', codeHash: 'hash', expiresAt: LATER })
+        .returning();
+
+      expect(code).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        userId,
+        purpose: 'sign_up',
+        codeHash: 'hash',
+        failedAttempts: 0,
+        expiresAt: LATER,
+        usedAt: null,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
+  it('emails', async () => {
+    await withRollback(database.db, async (tx) => {
+      const [email] = await tx
+        .insert(emails)
+        .values({ toEmail: 'sara@example.com', template: 'sign_up_code' })
+        .returning();
+
+      expect(email).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        toEmail: 'sara@example.com',
+        template: 'sign_up_code',
+        status: 'pending',
+        attempts: 0,
+        lastError: null,
+        sentAt: null,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
+  // Proves that the rows the tests below start from are fine before one value is broken.
+  it.each(Object.keys(validRows))('%s: the plain SQL row is accepted', async (table) => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      const result = await tx.execute(insertRow(table, validRow(table, userId)));
+      expect(result.rowCount).toBe(1);
+    });
+  });
+
+  it.each([
+    ['users', 'locale', ['ar', 'en']],
+    ['verification_codes', 'purpose', ['sign_up', 'new_device', 'password_reset']],
+    ['emails', 'status', ['pending', 'sent', 'failed']],
+  ])('%s.%s accepts every value in the ERD', async (table, column, values) => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      for (const [n, value] of values.entries()) {
+        const row = { ...validRow(table, userId), [column]: value };
+        if (table === 'users') Object.assign(row, { email: `user${String(n)}@example.com` });
+        const result = await tx.execute(insertRow(table, row));
+        expect(result.rowCount).toBe(1);
+      }
+    });
+  });
+});
+
+describe('PostgreSQL refuses', () => {
+  it('the same email in another letter case', async () => {
+    await withRollback(database.db, async (tx) => {
+      await addUser(tx, 'sara@example.com');
+      const row = { ...validRow('users', ''), email: 'SARA@Example.com' };
+
+      expect(await refusal(tx, insertRow('users', row))).toMatchObject({
+        code: '23505',
+        constraint: 'users_email_lower_unique',
+      });
+    });
+  });
+
+  it.each(['sessions', 'trusted_devices'])('%s: a repeated token_hash', async (table) => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      await tx.execute(insertRow(table, validRow(table, userId)));
+
+      expect(await refusal(tx, insertRow(table, validRow(table, userId)))).toMatchObject({
+        code: '23505',
+        constraint: `${table}_token_hash_unique`,
+      });
+    });
+  });
+
+  it.each([
+    ['users', 'locale', 'fr'],
+    ['verification_codes', 'purpose', 'other'],
+    ['emails', 'status', 'lost'],
+  ])('%s.%s = %j', async (table, column, value) => {
+    await withRollback(database.db, async (tx) => {
+      const row = { ...validRow(table, await addUser(tx)), [column]: value };
+
+      expect(await refusal(tx, insertRow(table, row))).toMatchObject({
+        code: '23514',
+        constraint: `${table}_${column}_check`,
+      });
+    });
+  });
+
+  // The columns of a valid row are exactly the required ones without a default. `id` is among
+  // them, which also shows that the database does not create ids itself.
+  const required = Object.entries(validRows).flatMap(([table, make]) =>
+    Object.keys(make('')).map((column) => [table, column] as const),
+  );
+  it.each(required)('%s without %s', async (table, column) => {
+    await withRollback(database.db, async (tx) => {
+      const row = validRow(table, await addUser(tx));
+      const others = Object.fromEntries(Object.entries(row).filter(([name]) => name !== column));
+
+      expect(await refusal(tx, insertRow(table, others))).toMatchObject({
+        code: '23502',
+        table,
+        column,
+      });
+    });
+  });
+
+  const children = ['sessions', 'trusted_devices', 'verification_codes'];
+
+  it.each(children)('%s: an unknown user_id', async (table) => {
+    await withRollback(database.db, async (tx) => {
+      expect(await refusal(tx, insertRow(table, validRow(table, randomUUID())))).toMatchObject({
+        code: '23503',
+        constraint: `${table}_user_id_users_id_fk`,
+      });
+    });
+  });
+
+  it.each(children)('deleting a user who still has a row in %s', async (table) => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      await tx.execute(insertRow(table, validRow(table, userId)));
+
+      expect(await refusal(tx, sql`delete from users where id = ${userId}`)).toMatchObject({
+        code: '23503',
+        constraint: `${table}_user_id_users_id_fk`,
+      });
+      expect(await tx.select().from(users).where(eq(users.id, userId))).toHaveLength(1);
+    });
+  });
+});

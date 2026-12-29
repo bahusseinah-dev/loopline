@@ -1,3 +1,116 @@
+import { randomUUIDv7 } from 'node:crypto';
+import { sql } from 'drizzle-orm';
+import {
+  boolean,
+  check,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+
 // Table definitions, as in docs/diagrams/erd.md. `npm run db:generate` compares this file with
-// the last migration and writes the difference as a new one. The first tables come in task 7.
-export {};
+// the last migration and writes the difference as a new one.
+//
+// `text({ enum })` only narrows the TypeScript type. The check() next to it is what makes
+// PostgreSQL refuse other values, so the two lists must stay the same.
+
+// The server creates the ids, not the database (D136). Version 7 ids sort by creation time.
+const id = () => uuid('id').primaryKey().$defaultFn(randomUUIDv7);
+const time = (name: string) => timestamp(name, { withTimezone: true });
+const createdAt = () => time('created_at').notNull().defaultNow();
+
+export const users = pgTable(
+  'users',
+  {
+    id: id(),
+    email: text('email').notNull(),
+    /** Null until the email is verified. */
+    emailVerifiedAt: time('email_verified_at'),
+    /** Null for people who only sign in with Google or GitHub. */
+    passwordHash: text('password_hash'),
+    name: text('name').notNull(),
+    avatarUrl: text('avatar_url'),
+    locale: text('locale', { enum: ['ar', 'en'] }).notNull(),
+    isSystemAdmin: boolean('is_system_admin').notNull().default(false),
+    // last_company_id comes with the companies table, in task 18.
+    /** Null until the name and specialties step is saved (D133). */
+    profileCompletedAt: time('profile_completed_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    // Same email in another letter case = same account (D33).
+    uniqueIndex('users_email_lower_unique').on(sql`lower(${table.email})`),
+    check('users_locale_check', sql`${table.locale} in ('ar', 'en')`),
+  ],
+);
+
+// No onDelete on the user_id columns below: PostgreSQL then refuses to delete a user who still
+// has rows here (D136).
+const userId = () =>
+  uuid('user_id')
+    .notNull()
+    .references(() => users.id);
+
+export const sessions = pgTable(
+  'sessions',
+  {
+    id: id(),
+    userId: userId(),
+    tokenHash: text('token_hash').notNull().unique('sessions_token_hash_unique'),
+    expiresAt: time('expires_at').notNull(),
+    revokedAt: time('revoked_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [index('sessions_user_id_index').on(table.userId)],
+);
+
+export const trustedDevices = pgTable('trusted_devices', {
+  id: id(),
+  userId: userId(),
+  tokenHash: text('token_hash').notNull().unique('trusted_devices_token_hash_unique'),
+  lastUsedAt: time('last_used_at').notNull().defaultNow(),
+  createdAt: createdAt(),
+});
+
+export const verificationCodes = pgTable(
+  'verification_codes',
+  {
+    id: id(),
+    userId: userId(),
+    purpose: text('purpose', { enum: ['sign_up', 'new_device', 'password_reset'] }).notNull(),
+    codeHash: text('code_hash').notNull(),
+    failedAttempts: integer('failed_attempts').notNull().default(0),
+    expiresAt: time('expires_at').notNull(),
+    usedAt: time('used_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('verification_codes_user_id_purpose_index').on(table.userId, table.purpose),
+    check(
+      'verification_codes_purpose_check',
+      sql`${table.purpose} in ('sign_up', 'new_device', 'password_reset')`,
+    ),
+  ],
+);
+
+export const emails = pgTable(
+  'emails',
+  {
+    id: id(),
+    toEmail: text('to_email').notNull(),
+    /** The kind of email. The verification code itself is never stored in this table. */
+    template: text('template').notNull(),
+    status: text('status', { enum: ['pending', 'sent', 'failed'] })
+      .notNull()
+      .default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    sentAt: time('sent_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [check('emails_status_check', sql`${table.status} in ('pending', 'sent', 'failed')`)],
+);
