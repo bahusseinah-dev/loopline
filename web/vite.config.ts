@@ -16,7 +16,13 @@ export default defineConfig(({ mode }) => {
     resolve: { tsconfigPaths: true },
     server: {
       // The browser only talks to Vite, which passes these addresses on to the Express server.
-      proxy: { '/api': api, '/health': api },
+      // changeOrigin stays off, so that Express sees the address the browser used. Its check for
+      // requests from other sites compares that with Origin (decision 140). The short form
+      // ('/api': api) would turn it on.
+      proxy: {
+        '/api': { target: api, changeOrigin: false },
+        '/health': { target: api, changeOrigin: false },
+      },
     },
     test: {
       name: 'web',

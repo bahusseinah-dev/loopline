@@ -1,0 +1,108 @@
+import type { Express } from 'express';
+import { createApp } from '../../app.ts';
+import type { Database } from '../../db/client.ts';
+import { withCommits } from '../../db/test-database.ts';
+import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
+import { createEmailService } from '../../email/email-service.ts';
+import { createMemoryLogger } from '../../test-utils.ts';
+import { createAuthRouter } from './auth-routes.ts';
+import { createSessionService, type SessionService } from './session-service.ts';
+import { createSignUpService, type SignUpInput, type SignUpService } from './sign-up-service.ts';
+import { createVerificationCodeService } from './verification-code-service.ts';
+
+export const SARA: SignUpInput = {
+  name: 'Sara',
+  email: 'sara@example.com',
+  password: 'camel under the moon',
+  locale: 'en',
+};
+export const OTHER: SignUpInput = { ...SARA, name: 'Somebody', password: 'another long secret' };
+
+export type World = {
+  app: Express;
+  service: SignUpService;
+  sessions: SessionService;
+  sent: EmailMessage[];
+  log: () => string;
+  advance: (ms: number) => void;
+  breakMail: (broken: boolean) => void;
+  /** Signs up and returns the token and the emailed code. */
+  signUp: (input?: SignUpInput) => Promise<{ token: string; code: string }>;
+};
+
+export function codeIn(message: EmailMessage | undefined): string {
+  const code = /^[0-9]{6}$/m.exec(message?.text ?? '')?.[0];
+  if (code === undefined) throw new Error('there is no code in the email');
+  return code;
+}
+
+export function wrong(code: string, n = 1): string {
+  return String((Number(code) + n) % 1_000_000).padStart(6, '0');
+}
+
+/** Everything real except the mail server and the clock, on an empty test database. */
+export async function inSignUpWorld(
+  database: Database,
+  run: (world: World) => Promise<void>,
+  options: { secureCookies?: boolean } = {},
+): Promise<void> {
+  await withCommits(database.pool, async () => {
+    let time = Date.parse('2030-01-01T00:00:00.000Z');
+    let broken = false;
+    const now = () => new Date(time);
+    const sent: EmailMessage[] = [];
+    const { logger, lines } = createMemoryLogger();
+    const { db } = database;
+
+    const emailService = createEmailService({
+      db,
+      sender: {
+        send: (message) => {
+          if (broken) return Promise.reject(new EmailSendError('ECONNREFUSED'));
+          sent.push(message);
+          return Promise.resolve();
+        },
+      },
+      logger,
+      timing: { attemptMs: 1_000, waitsMs: [1, 1] },
+      now,
+    });
+    const verificationCodes = createVerificationCodeService({
+      db,
+      emailService,
+      // Made up for the tests.
+      secret: 'fake-secret-for-tests-only-0123456789',
+      now,
+    });
+    const sessions = createSessionService({ db, now });
+    const service = createSignUpService({ db, verificationCodes, sessions, now });
+    const app = createApp({
+      logger,
+      checkDatabase: database.check,
+      authRouter: createAuthRouter({
+        signUp: service,
+        sessions,
+        secureCookies: options.secureCookies ?? false,
+      }),
+    });
+
+    await run({
+      app,
+      service,
+      sessions,
+      sent,
+      log: () => JSON.stringify(lines()),
+      advance: (ms) => {
+        time += ms;
+      },
+      breakMail: (value) => {
+        broken = value;
+      },
+      signUp: async (input = SARA) => {
+        const { token, send } = await service.startSignUp(input);
+        await send();
+        return { token, code: codeIn(sent.at(-1)) };
+      },
+    });
+  });
+}

@@ -11,6 +11,7 @@ import {
   type SignUpAttempt,
   type User,
 } from './sign-up-repository.ts';
+import type { SessionService } from './session-service.ts';
 import { createToken, hashToken } from './token-crypto.ts';
 import type { CodeSent, VerificationCodeService } from './verification-code-service.ts';
 
@@ -21,6 +22,9 @@ const DELETE_AFTER_MS = 24 * HOUR_MS;
 
 export type SignUpInput = { name: string; email: string; password: string; locale: Locale };
 
+/** The tokens are for the browser's cookies. Never log them. */
+export type ConfirmedSignUp = { user: User; sessionToken: string; deviceToken: string };
+
 export type SignUpService = {
   /**
    * Saves the attempt and its code, but no user (D139). `token` is for the browser's cookie.
@@ -28,19 +32,22 @@ export type SignUpService = {
    * EMAIL_FAILED: "Try again" is a resend. Throws VALIDATION.
    */
   startSignUp: (input: SignUpInput) => Promise<{ token: string; send: () => Promise<CodeSent> }>;
+  /** What the code page shows. Throws NOT_FOUND. */
+  findOpenSignUp: (token: string) => Promise<{ email: string; resendInSeconds: number }>;
   /** Throws NOT_FOUND, RESEND_TOO_SOON or EMAIL_FAILED. */
   resendSignUpCode: (token: string) => Promise<CodeSent>;
-  /** Creates the user. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED. */
-  confirmSignUp: (input: { token: string; code: string }) => Promise<User>;
+  /** Creates the user and signs them in. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED. */
+  confirmSignUp: (input: { token: string; code: string }) => Promise<ConfirmedSignUp>;
 };
 
 export function createSignUpService(options: {
   db: Db;
   verificationCodes: VerificationCodeService;
+  sessions: SessionService;
   /** The clock, so tests can move it. */
   now?: () => Date;
 }): SignUpService {
-  const { db, verificationCodes, now: clock = () => new Date() } = options;
+  const { db, verificationCodes, sessions, now: clock = () => new Date() } = options;
 
   async function openAttempt(token: string): Promise<SignUpAttempt> {
     const attempt = await findOpenAttempt(db, hashToken(token), clock());
@@ -77,6 +84,12 @@ export function createSignUpService(options: {
       return { token, send: () => verificationCodes.sendPreparedCode(prepared) };
     },
 
+    findOpenSignUp: async (token) => {
+      const { id, email } = await openAttempt(token);
+      const owner = { purpose: 'sign_up', signUpAttemptId: id } as const;
+      return { email, resendInSeconds: await verificationCodes.resendInSeconds(owner) };
+    },
+
     resendSignUpCode: async (token) => {
       const { id } = await openAttempt(token);
       return verificationCodes.resendCode({ purpose: 'sign_up', signUpAttemptId: id });
@@ -84,14 +97,22 @@ export function createSignUpService(options: {
 
     confirmSignUp: async ({ token, code }) => {
       const attempt = await openAttempt(token);
-      const user = await verificationCodes.verifyCode(
+      const confirmed = await verificationCodes.verifyCode(
         { purpose: 'sign_up', signUpAttemptId: attempt.id, code },
-        (tx) => insertConfirmedUser(tx, attempt, clock()),
+        async (tx) => {
+          const user = await insertConfirmedUser(tx, attempt, clock());
+          if (user === undefined) return undefined;
+          return {
+            user,
+            sessionToken: await sessions.createSession(tx, user.id),
+            deviceToken: await sessions.trustDevice(tx, user.id),
+          };
+        },
       );
       // Somebody confirmed this email first. The code stays used, because this throws only after
       // the transaction, and the answer does not say that the account exists.
-      if (user === undefined) throw new AppError('CODE_EXPIRED');
-      return user;
+      if (confirmed === undefined) throw new AppError('CODE_EXPIRED');
+      return confirmed;
     },
   };
 }

@@ -35,7 +35,7 @@ flowchart LR
 | `/health` | فحص الخادم وقاعدة البيانات |
 | كل ما عدا ذلك | صفحات الواجهة، ولا تبدأ أي صفحة بـ `/api` |
 
-في التطوير يتصل المتصفح بـ Vite فقط، وهو يمرّر `/api` و`/health` إلى الخادم.
+في التطوير يتصل المتصفح بـ Vite فقط، وهو يمرّر `/api` و`/health` إلى الخادم. ويمرّر `Host` كما أرسله المتصفح، وكذلك يجب أن يفعل أي وسيط أمام الخادم في النشر، لأن فحص الطلبات القادمة من موقع آخر يعتمد عليه (القرار 140).
 
 ## الاختيارات الأساسية (القرارات 117–124)
 
@@ -74,12 +74,13 @@ flowchart LR
 | Google وGitHub | openid-client 6 | مكتبة مجرّبة لـ OAuth؛ البديل `arctic` أوقف أصحابه دعمه |
 | الإيميل | Nodemailer 11 محليًا | خلف واجهة واحدة (القرار 29)؛ ويأتي مع أنواع TypeScript ودون أي مكتبة أخرى |
 | الحماية | helmet، express-rate-limit | رؤوس أمان، وحد للمحاولات على الدخول والرموز |
+| قراءة الـ cookies | cookie-parser | Express يكتب الـ cookies لكنه لا يقرؤها |
 | السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
 | الاختبار | Vitest، Supertest، Playwright | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة (القرار 97) |
 | اختبار مكونات الواجهة | Testing Library (`react`، `dom`، `user-event`)، jsdom | تختبر الصفحة كما يستخدمها الناس، بالدور والاسم، دون متصفح حقيقي |
 | أسلوب الكود | ESLint مع `eslint-plugin-react-hooks`، Prettier | الأشيع؛ والإضافة تكشف أخطاء React الشائعة |
 | أمر التطوير | concurrently | يشغّل الخادم والواجهة بأمر واحد ويوقفهما معًا |
-| أنواع TypeScript | `@types/express`، `@types/supertest`، `@types/pg`، `@types/react`، `@types/react-dom` | أنواع فقط للتطوير، لا تدخل في التشغيل |
+| أنواع TypeScript | `@types/express`، `@types/cookie-parser`، `@types/supertest`، `@types/pg`، `@types/react`، `@types/react-dom` | أنواع فقط للتطوير، لا تدخل في التشغيل |
 
 ## يُؤجَّل
 

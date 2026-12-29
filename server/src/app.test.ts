@@ -25,7 +25,10 @@ function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
   extraRouter.post('/test/echo', (req, res) => {
     res.json({ received: true, body: req.body as unknown });
   });
-  return { app: createApp({ logger: memory.logger, checkDatabase, extraRouter }), ...memory };
+  // These tests are about what surrounds the routes. auth-routes.test.ts has the real ones.
+  const authRouter = Router();
+  const app = createApp({ logger: memory.logger, checkDatabase, authRouter, extraRouter });
+  return { app, ...memory };
 }
 
 describe('GET /health', () => {

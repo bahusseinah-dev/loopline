@@ -1,5 +1,5 @@
 import { and, desc, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
-import type { Tx } from '../../db/client.ts';
+import type { Db, Tx } from '../../db/client.ts';
 import { emails, signUpAttempts, users, verificationCodes } from '../../db/schema.ts';
 import type { EmailLocale } from '../../email/email-layout.ts';
 
@@ -55,8 +55,12 @@ export type NewestCode = {
   emailSentAt: Date | null;
 };
 
-export async function findNewestCode(tx: Tx, owner: CodeOwner): Promise<NewestCode | undefined> {
-  const [code] = await tx
+// Works with `db` too, for a request that only reads.
+export async function findNewestCode(
+  db: Pick<Db, 'select'>,
+  owner: CodeOwner,
+): Promise<NewestCode | undefined> {
+  const [code] = await db
     .select({
       id: verificationCodes.id,
       codeHash: verificationCodes.codeHash,

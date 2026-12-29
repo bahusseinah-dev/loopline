@@ -2,7 +2,13 @@ import { createApp } from './app.ts';
 import { ConfigError, loadConfig, type Config } from './config.ts';
 import { createDatabase } from './db/client.ts';
 import { databaseErrorReason } from './db/errors.ts';
+import { createEmailService } from './email/email-service.ts';
+import { createSmtpSender } from './email/smtp-sender.ts';
 import { createLogger } from './logger.ts';
+import { createAuthRouter } from './modules/accounts/auth-routes.ts';
+import { createSessionService } from './modules/accounts/session-service.ts';
+import { createSignUpService } from './modules/accounts/sign-up-service.ts';
+import { createVerificationCodeService } from './modules/accounts/verification-code-service.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -27,7 +33,32 @@ const database = createDatabase({
     logger.error({ reason: databaseErrorReason(error) }, 'database connection lost');
   },
 });
-const app = createApp({ logger, checkDatabase: database.check });
+const { db } = database;
+const emailService = createEmailService({
+  db,
+  sender: createSmtpSender({
+    host: config.smtpHost,
+    port: config.smtpPort,
+    from: config.emailFrom,
+  }),
+  logger,
+});
+const verificationCodes = createVerificationCodeService({
+  db,
+  emailService,
+  secret: config.verificationCodeSecret,
+});
+const sessions = createSessionService({ db });
+const signUp = createSignUpService({ db, verificationCodes, sessions });
+const app = createApp({
+  logger,
+  checkDatabase: database.check,
+  authRouter: createAuthRouter({
+    signUp,
+    sessions,
+    secureCookies: config.nodeEnv === 'production',
+  }),
+});
 
 const server = app.listen(config.port, config.host, (error) => {
   if (error) {

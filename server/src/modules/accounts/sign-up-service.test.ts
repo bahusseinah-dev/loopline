@@ -9,15 +9,12 @@ import {
   users,
   verificationCodes,
 } from '../../db/schema.ts';
-import { meetAtLock, openTestDatabase, withCommits } from '../../db/test-database.ts';
-import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
-import { createEmailService } from '../../email/email-service.ts';
+import { meetAtLock, openTestDatabase } from '../../db/test-database.ts';
 import { AppError } from '../../errors.ts';
-import { createMemoryLogger } from '../../test-utils.ts';
 import { hashPassword, passwordMatches } from './password-crypto.ts';
-import { createSignUpService, type SignUpInput, type SignUpService } from './sign-up-service.ts';
+import type { SignUpInput } from './sign-up-service.ts';
+import { codeIn, inSignUpWorld, OTHER, SARA, wrong, type World } from './sign-up-test-world.ts';
 import { hashToken } from './token-crypto.ts';
-import { createVerificationCodeService } from './verification-code-service.ts';
 
 // The real functions, but the tests can count the calls.
 vi.mock('./password-crypto.ts', { spy: true });
@@ -25,14 +22,6 @@ vi.mock('./password-crypto.ts', { spy: true });
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
-
-const SARA: SignUpInput = {
-  name: 'Sara',
-  email: 'sara@example.com',
-  password: 'camel under the moon',
-  locale: 'en',
-};
-const OTHER: SignUpInput = { ...SARA, name: 'Somebody', password: 'another long secret' };
 
 let database: Database;
 
@@ -48,75 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-type World = {
-  service: SignUpService;
-  sent: EmailMessage[];
-  log: () => string;
-  advance: (ms: number) => void;
-  breakMail: (broken: boolean) => void;
-  /** Signs up and returns the token and the emailed code. */
-  signUp: (input?: SignUpInput) => Promise<{ token: string; code: string }>;
-};
-
-function codeIn(message: EmailMessage | undefined): string {
-  const code = /^[0-9]{6}$/m.exec(message?.text ?? '')?.[0];
-  if (code === undefined) throw new Error('there is no code in the email');
-  return code;
-}
-
-function wrong(code: string, n = 1): string {
-  return String((Number(code) + n) % 1_000_000).padStart(6, '0');
-}
-
-async function inWorld(run: (world: World) => Promise<void>): Promise<void> {
-  await withCommits(database.pool, async () => {
-    let time = Date.parse('2030-01-01T00:00:00.000Z');
-    let broken = false;
-    const now = () => new Date(time);
-    const sent: EmailMessage[] = [];
-    const { logger, lines } = createMemoryLogger();
-    const { db } = database;
-
-    const emailService = createEmailService({
-      db,
-      sender: {
-        send: (message) => {
-          if (broken) return Promise.reject(new EmailSendError('ECONNREFUSED'));
-          sent.push(message);
-          return Promise.resolve();
-        },
-      },
-      logger,
-      timing: { attemptMs: 1_000, waitsMs: [1, 1] },
-      now,
-    });
-    const verificationCodes = createVerificationCodeService({
-      db,
-      emailService,
-      // Made up for this file.
-      secret: 'fake-secret-for-tests-only-0123456789',
-      now,
-    });
-    const service = createSignUpService({ db, verificationCodes, now });
-
-    await run({
-      service,
-      sent,
-      log: () => JSON.stringify(lines()),
-      advance: (ms) => {
-        time += ms;
-      },
-      breakMail: (value) => {
-        broken = value;
-      },
-      signUp: async (input = SARA) => {
-        const { token, send } = await service.startSignUp(input);
-        await send();
-        return { token, code: codeIn(sent.at(-1)) };
-      },
-    });
-  });
-}
+const inWorld = (run: (world: World) => Promise<void>) => inSignUpWorld(database, run);
 
 /** What the browser would learn from a call: the result, or the error code and its details. */
 async function outcome(call: Promise<unknown>): Promise<unknown> {
@@ -149,7 +70,7 @@ describe('sign-up', () => {
       });
       for (const table of [users, sessions, trustedDevices]) expect(await count(table)).toBe(0);
 
-      const user = await service.confirmSignUp({ token, code });
+      const { user } = await service.confirmSignUp({ token, code });
       expect(user).toMatchObject({
         name: 'Sara',
         email: 'sara@example.com',
@@ -158,7 +79,19 @@ describe('sign-up', () => {
       });
       expect(user.emailVerifiedAt).toBeInstanceOf(Date);
       expect(await passwordMatches(user.passwordHash ?? '', SARA.password)).toBe(true);
-      expect(await count(users)).toBe(1);
+      for (const table of [users, sessions, trustedDevices]) expect(await count(table)).toBe(1);
+    });
+  });
+
+  it('keeps nothing when one of the writes fails, and the code still works', async () => {
+    await inWorld(async ({ service, sessions: sessionService, signUp }) => {
+      const attempt = await signUp();
+      // The last write of the transaction.
+      vi.spyOn(sessionService, 'trustDevice').mockRejectedValueOnce(new Error('disk full'));
+      await expect(service.confirmSignUp(attempt)).rejects.toThrow('disk full');
+      for (const table of [users, sessions, trustedDevices]) expect(await count(table)).toBe(0);
+
+      expect((await service.confirmSignUp(attempt)).user.name).toBe('Sara');
     });
   });
 
@@ -197,7 +130,9 @@ describe('sign-up', () => {
 
       breakMail(false);
       expect(await service.resendSignUpCode(token)).toEqual({ resendInSeconds: 60 });
-      expect((await service.confirmSignUp({ token, code: codeIn(sent[0]) })).name).toBe('Sara');
+      expect((await service.confirmSignUp({ token, code: codeIn(sent[0]) })).user.name).toBe(
+        'Sara',
+      );
     });
   });
 
@@ -234,7 +169,7 @@ describe('two attempts for one email', () => {
         const mixed = service.confirmSignUp({ token: theirs.token, code: mine.code });
         expect(await outcome(mixed)).toEqual({ code: 'CODE_INVALID' });
       }
-      const user = await service.confirmSignUp(mine);
+      const { user } = await service.confirmSignUp(mine);
       expect(user.name).toBe('Sara');
       expect(await passwordMatches(user.passwordHash ?? '', SARA.password)).toBe(true);
       expect(await passwordMatches(user.passwordHash ?? '', OTHER.password)).toBe(false);
@@ -245,7 +180,7 @@ describe('two attempts for one email', () => {
     await inWorld(async ({ service, signUp }) => {
       const mine = await signUp(SARA);
       const theirs = await signUp({ ...OTHER, email: 'SARA@example.com' });
-      const user = await service.confirmSignUp(mine);
+      const { user } = await service.confirmSignUp(mine);
 
       for (let n = 0; n < 2; n += 1) {
         expect(await outcome(service.confirmSignUp(theirs))).toEqual({ code: 'CODE_EXPIRED' });
@@ -339,7 +274,7 @@ describe('cleanup', () => {
     await inWorld(async ({ service, signUp, advance }) => {
       await signUp(SARA);
       const confirmed = await signUp({ ...OTHER, email: 'omar@example.com' });
-      const omar = await service.confirmSignUp(confirmed);
+      const { user: omar } = await service.confirmSignUp(confirmed);
 
       advance(HOUR + DAY);
       await signUp({ ...SARA, email: 'first@example.com' });
@@ -390,9 +325,10 @@ describe('sign-ups at the same time', () => {
 
       expect(summary(results)).toEqual(['CODE_EXPIRED', 'ok']);
       const created = results.flatMap((result) =>
-        result.status === 'fulfilled' ? [result.value] : [],
+        result.status === 'fulfilled' ? [result.value.user] : [],
       );
       expect(await database.db.select().from(users)).toEqual(created);
+      for (const table of [sessions, trustedDevices]) expect(await count(table)).toBe(1);
     });
   });
 
@@ -407,7 +343,7 @@ describe('sign-ups at the same time', () => {
       });
 
       expect(summary(results)).toEqual(['CODE_EXPIRED', 'ok']);
-      expect(await count(users)).toBe(1);
+      for (const table of [users, sessions, trustedDevices]) expect(await count(table)).toBe(1);
     });
   });
 

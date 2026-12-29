@@ -54,6 +54,8 @@ export type VerificationCodeService = {
   sendPreparedCode: (prepared: PreparedCode) => Promise<CodeSent>;
   /** Both steps, for the resend button. Throws RESEND_TOO_SOON or EMAIL_FAILED. */
   resendCode: (owner: CodeOwner) => Promise<CodeSent>;
+  /** How long until `resendCode` is allowed. 0 when it is allowed now. Changes nothing. */
+  resendInSeconds: (owner: CodeOwner) => Promise<number>;
   /**
    * Checks a code and, if it is right, runs `onSuccess` in the same transaction: the code counts
    * as used only if those writes succeed too. Throws CODE_INVALID or CODE_EXPIRED.
@@ -64,13 +66,15 @@ export type VerificationCodeService = {
   ) => Promise<T>;
 };
 
-/** How long until a new code may be sent. 0 when it is allowed now. */
-function resendWaitMs(newest: NewestCode, now: Date): number {
+/** Whole seconds until a new code may be sent, rounded up. 0 when it is allowed now. */
+function resendWaitSeconds(newest: NewestCode | undefined, now: Date): number {
+  if (newest === undefined) return 0;
   // A used code is finished, and a failed email never arrived: neither makes the user wait.
   if (newest.usedAt !== null || newest.emailStatus === 'failed') return 0;
   // Not sent yet: another request is sending it now, or the server stopped in the middle.
   const sentAt = newest.emailSentAt ?? newest.createdAt;
-  return Math.max(0, sentAt.getTime() + RESEND_AFTER_SECONDS * 1_000 - now.getTime());
+  const waitMs = sentAt.getTime() + RESEND_AFTER_SECONDS * 1_000 - now.getTime();
+  return Math.max(0, Math.ceil(waitMs / 1_000));
 }
 
 export function createVerificationCodeService(options: {
@@ -119,11 +123,8 @@ export function createVerificationCodeService(options: {
     if (recipient === undefined) throw new Error('the owner of the code does not exist');
     const now = clock();
 
-    const newest = await findNewestCode(tx, owner);
-    const waitMs = newest === undefined ? 0 : resendWaitMs(newest, now);
-    if (waitMs > 0) {
-      return { status: 'recently_sent', resendInSeconds: Math.ceil(waitMs / 1_000) };
-    }
+    const resendInSeconds = resendWaitSeconds(await findNewestCode(tx, owner), now);
+    if (resendInSeconds > 0) return { status: 'recently_sent', resendInSeconds };
 
     await expireOpenCodes(tx, owner, now);
 
@@ -163,6 +164,8 @@ export function createVerificationCodeService(options: {
       }
       return sendPreparedCode(prepared);
     },
+
+    resendInSeconds: async (owner) => resendWaitSeconds(await findNewestCode(db, owner), clock()),
 
     verifyCode: async ({ code, ...owner }, onSuccess) => {
       // Failures are returned from the transaction, not thrown inside it: throwing would roll
