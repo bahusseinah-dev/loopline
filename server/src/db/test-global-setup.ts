@@ -10,15 +10,23 @@ import { testDatabaseName } from './test-guard.ts';
 declare module 'vitest' {
   export interface ProvidedContext {
     testDatabaseUrl: string;
+    /** Where the tests reach Mailpit. Used by smtp-sender.test.ts only. */
+    mailpit: { host: string; smtpPort: number; uiPort: number };
   }
 }
 
 const ENV_FILE = fileURLToPath(new URL('../../../.env', import.meta.url));
 
-// Takes this one variable only, so the tests never even see DATABASE_URL from the file.
-function readTestUrl(): string {
+// Takes only the names listed here, so the tests never even see DATABASE_URL from the file.
+function readSetting(
+  name: 'TEST_DATABASE_URL' | 'SMTP_PORT' | 'MAILPIT_UI_PORT',
+): string | undefined {
   const fromFile = existsSync(ENV_FILE) ? parseEnv(readFileSync(ENV_FILE, 'utf8')) : {};
-  const url = process.env.TEST_DATABASE_URL ?? fromFile.TEST_DATABASE_URL;
+  return process.env[name] ?? fromFile[name];
+}
+
+function readTestUrl(): string {
+  const url = readSetting('TEST_DATABASE_URL');
   if (url === undefined || url === '') {
     throw new Error('TEST_DATABASE_URL is not set. Copy it from .env.example to .env.');
   }
@@ -78,4 +86,11 @@ export default async function setup(project: TestProject): Promise<void> {
   }
 
   project.provide('testDatabaseUrl', url);
+  project.provide('mailpit', {
+    // Always this machine. SMTP_HOST is ignored, so a test can never reach a real mail server.
+    host: '127.0.0.1',
+    // The same defaults as compose.yaml.
+    smtpPort: Number(readSetting('SMTP_PORT') ?? 1025),
+    uiPort: Number(readSetting('MAILPIT_UI_PORT') ?? 8025),
+  });
 }

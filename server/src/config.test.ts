@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { ConfigError, loadConfig, loadDatabaseUrl } from './config.ts';
+import { ConfigError, loadConfig, loadDatabaseUrl, loadEmailConfig } from './config.ts';
 
 const DATABASE_URL = 'postgres://user:pass@localhost:5433/app';
+const EMAIL = {
+  SMTP_HOST: '127.0.0.1',
+  SMTP_PORT: '1025',
+  EMAIL_FROM: 'Loopline <no-reply@loopline.test>',
+};
+const emailConfig = {
+  smtpHost: '127.0.0.1',
+  smtpPort: 1025,
+  emailFrom: 'Loopline <no-reply@loopline.test>',
+};
 
 describe('loadConfig', () => {
   it('reads valid values and converts the port to a number', () => {
@@ -11,6 +21,7 @@ describe('loadConfig', () => {
       PORT: '8080',
       LOG_LEVEL: 'warn',
       DATABASE_URL,
+      ...EMAIL,
     });
 
     expect(config).toEqual({
@@ -19,16 +30,18 @@ describe('loadConfig', () => {
       port: 8080,
       logLevel: 'warn',
       databaseUrl: DATABASE_URL,
+      ...emailConfig,
     });
   });
 
   it('uses defaults for the optional values', () => {
-    expect(loadConfig({ NODE_ENV: 'development', DATABASE_URL })).toEqual({
+    expect(loadConfig({ NODE_ENV: 'development', DATABASE_URL, ...EMAIL })).toEqual({
       nodeEnv: 'development',
       host: '127.0.0.1',
       port: 3000,
       logLevel: 'info',
       databaseUrl: DATABASE_URL,
+      ...emailConfig,
     });
   });
 
@@ -55,6 +68,17 @@ describe('loadConfig', () => {
       expect(message).toContain('DATABASE_URL');
       expect(message).not.toContain('hunter2');
       expect(message).not.toContain('not a url');
+    },
+  );
+
+  it.each(['SMTP_HOST', 'SMTP_PORT', 'EMAIL_FROM'])('requires %s', (name) => {
+    expect(() => loadEmailConfig({ ...EMAIL, [name]: undefined })).toThrow(new RegExp(name));
+  });
+
+  it.each(['Loopline', 'Loopline <no-at-sign>', 'a@example.com, b@example.com', 'A\nB <a@b.c>'])(
+    'rejects %j as EMAIL_FROM',
+    (from) => {
+      expect(() => loadEmailConfig({ ...EMAIL, EMAIL_FROM: from })).toThrow(/EMAIL_FROM/);
     },
   );
 

@@ -14,6 +14,7 @@
     "dev": "concurrently --kill-others --names server,web \"npm run dev -w server\" \"npm run dev -w web\"",
     "db:generate": "npm run db:generate -w server --",
     "db:migrate": "npm run db:migrate -w server",
+    "email:test": "npm run email:test -w server --",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",

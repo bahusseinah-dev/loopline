@@ -8,6 +8,7 @@
     "start": "node src/index.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "node --env-file-if-exists=../.env src/db/migrate.ts",
+    "email:test": "node --env-file-if-exists=../.env src/email/send-test-email.ts",
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
@@ -15,6 +16,7 @@
     "drizzle-orm": "^0.45.4",
     "express": "^5.3.0",
     "helmet": "^9.0.0",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "pino": "^10.4.0",
     "pino-http": "^11.0.0",

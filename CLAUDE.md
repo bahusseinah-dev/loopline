@@ -76,6 +76,7 @@ docker compose up -d     # PostgreSQL and Mailpit
 npm run dev              # server and web
 npm run db:generate      # write a migration from the changes in server/src/db/schema.ts
 npm run db:migrate       # apply migrations
-npm run check            # lint, types and tests; run before every commit. Needs PostgreSQL up
+npm run check            # lint, types and tests; run before every commit. Needs PostgreSQL and Mailpit up
+npm run email:test -- ar  # send a test email to Mailpit (ar or en)
 npm run test:e2e         # Playwright
 ```

@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
-// The common codes from docs/diagrams/use-case-descriptions.md. The server only ever sends a
+// The codes from docs/diagrams/use-case-descriptions.md: the common ones, then those of the use
+// cases built so far. The server only ever sends a
 // code; the client turns it into text in the reader's language (G12).
 export const ERROR_CODES = [
   'UNAUTHENTICATED',
@@ -9,6 +10,7 @@ export const ERROR_CODES = [
   'VALIDATION',
   'PROJECT_ENDED',
   'STALE_STATE',
+  'EMAIL_FAILED',
   'INTERNAL',
 ] as const;
 

@@ -33,7 +33,7 @@ These apply to every use case and are not repeated below.
 
 **G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
 
-**G3. Atomic.** All writes of a use case, including its log rows and notifications, are one transaction. If logging fails, the action fails (D95). Emails are queued in `emails` inside the transaction and sent after commit.
+**G3. Atomic.** All writes of a use case, including its log rows and notifications, are one transaction. If logging fails, the action fails (D95). Emails are saved in `emails` as `pending` inside the transaction and sent after commit, in the same request, never while a transaction is open (D137).
 
 **G4. Roles are per scope.** Company: `memberships.role`. Team: `team_members.role` where `left_at IS NULL`. Project lead: `projects.lead_id`. One person can hold several.
 
@@ -176,12 +176,12 @@ These apply to every use case and are not repeated below.
 
 ### UC05 — Verify an emailed code · التحقق برمز على الإيميل
 - **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
-- **Flow:** invalidate older unused codes with the same purpose → create a code, store only its hash → queue the email → user enters the code → set `used_at`.
+- **Flow:** invalidate older unused codes with the same purpose → create a code, store only its hash → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
 - **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code.
-- **Errors:** `CODE_INVALID`: wrong code, increment `failed_attempts`. `CODE_EXPIRED`: past `expires_at`, already used, or 5 wrong attempts; a new code is needed. `RESEND_TOO_SOON`: under 60 seconds. `EMAIL_FAILED`: the email failed 3 times.
+- **Errors:** `CODE_INVALID`: wrong code, increment `failed_attempts`. `CODE_EXPIRED`: past `expires_at`, already used, or 5 wrong attempts; a new code is needed. `RESEND_TOO_SOON`: under 60 seconds. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed.
 - **Writes:** `verification_codes`, `emails`
 - **Rule:** never write the code to `emails`, `error_logs` or any log.
-- **Refs:** S1.3, S1.4, S1.5, S9.3
+- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user

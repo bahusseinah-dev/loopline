@@ -38,6 +38,17 @@ jobs:
           --health-interval 2s
           --health-timeout 3s
           --health-retries 15
+      mailpit:
+        # Keep the same version as compose.yaml.
+        image: axllent/mailpit:v1.35.1
+        ports:
+          - 1025:1025
+          - 8025:8025
+        options: >-
+          --health-cmd "/mailpit readyz"
+          --health-interval 2s
+          --health-timeout 3s
+          --health-retries 15
 
     steps:
       - uses: actions/checkout@v7

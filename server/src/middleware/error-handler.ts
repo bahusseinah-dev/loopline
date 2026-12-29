@@ -9,6 +9,8 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION: 400,
   PROJECT_ENDED: 409,
   STALE_STATE: 409,
+  // The mail server is the problem, not the request: trying again later can work.
+  EMAIL_FAILED: 503,
   INTERNAL: 500,
 };
 

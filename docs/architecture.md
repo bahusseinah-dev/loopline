@@ -72,7 +72,7 @@ flowchart LR
 | محتوى الدليل | react-markdown | يعرض ملفات الدليل (القرار 85) |
 | كلمات المرور | Argon2 (`@node-rs/argon2`) | خوارزمية موصى بها لتخزين كلمات المرور |
 | Google وGitHub | openid-client 6 | مكتبة مجرّبة لـ OAuth؛ البديل `arctic` أوقف أصحابه دعمه |
-| الإيميل | Nodemailer محليًا | خلف واجهة واحدة (القرار 29) |
+| الإيميل | Nodemailer 11 محليًا | خلف واجهة واحدة (القرار 29)؛ ويأتي مع أنواع TypeScript ودون أي مكتبة أخرى |
 | الحماية | helmet، express-rate-limit | رؤوس أمان، وحد للمحاولات على الدخول والرموز |
 | السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
 | الاختبار | Vitest، Supertest، Playwright | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة (القرار 97) |
