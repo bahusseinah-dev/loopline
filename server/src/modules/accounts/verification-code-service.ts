@@ -50,6 +50,9 @@ export type PreparedCode =
 
 export type CodeSent = { resendInSeconds: number };
 
+/** `emailFailed` is about the newest code: true when its email could not be sent. */
+export type SendingState = CodeSent & { emailFailed: boolean };
+
 export type VerificationCodeService = {
   /**
    * Saves a new code and its email. Runs inside the use case's transaction, for example the one
@@ -62,8 +65,8 @@ export type VerificationCodeService = {
   sendPreparedCode: (prepared: PreparedCode) => Promise<CodeSent>;
   /** Both steps, for the resend button. Throws RESEND_TOO_SOON, TOO_MANY_ATTEMPTS or EMAIL_FAILED. */
   resendCode: (owner: CodeOwner) => Promise<CodeSent>;
-  /** How long until `resendCode` is allowed. 0 when it is allowed now. Changes nothing. */
-  resendInSeconds: (owner: CodeOwner) => Promise<number>;
+  /** For the code page. `resendInSeconds` is 0 when `resendCode` is allowed now. Changes nothing. */
+  readSendingState: (owner: CodeOwner) => Promise<SendingState>;
   /**
    * Checks a code and, if it is right, runs `onSuccess` in the same transaction: the code counts
    * as used only if those writes succeed too. Throws CODE_INVALID or CODE_EXPIRED.
@@ -203,7 +206,13 @@ export function createVerificationCodeService(options: {
       return sendPreparedCode(prepared);
     },
 
-    resendInSeconds: async (owner) => resendWaitSeconds(await findNewestCode(db, owner), clock()),
+    readSendingState: async (owner) => {
+      const newest = await findNewestCode(db, owner);
+      return {
+        resendInSeconds: resendWaitSeconds(newest, clock()),
+        emailFailed: newest?.emailStatus === 'failed',
+      };
+    },
 
     verifyCode: async ({ code, ...owner }, onSuccess) => {
       // Failures are returned from the transaction, not thrown inside it: throwing would roll

@@ -9,5 +9,18 @@
     "title": "Page not found",
     "description": "This address does not match any page.",
     "backHome": "Back to the home page"
+  },
+  "password": {
+    "show": "Show",
+    "hide": "Hide",
+    "showLabel": "Show password",
+    "hideLabel": "Hide password"
+  },
+  "errors": {
+    "generic": "Something went wrong. Try again.",
+    "waitMinutes_one": "Too many attempts. Try again in a minute.",
+    "waitMinutes_other": "Too many attempts. Try again in {{count}} minutes.",
+    "waitHours_one": "Too many attempts. Try again in an hour.",
+    "waitHours_other": "Too many attempts. Try again in {{count}} hours."
   }
 }

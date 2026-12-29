@@ -123,7 +123,11 @@ describe('sign-up through the API', () => {
       const read = () => request(app).get(SIGN_UP).set('Cookie', cookie);
 
       const first = await read();
-      expect(first.body).toEqual({ email: 'sara@example.com', resendInSeconds: 60 });
+      expect(first.body).toEqual({
+        email: 'sara@example.com',
+        resendInSeconds: 60,
+        emailFailed: false,
+      });
       expect(openSignUpResponseSchema.parse(first.body)).toEqual(first.body);
       advance(20_500);
       expect((await read()).body).toMatchObject({ resendInSeconds: 40 });
@@ -156,9 +160,12 @@ describe('sign-up through the API', () => {
       const failed = await request(app).post(SIGN_UP).send(SARA);
       expect(errorOf(failed)).toEqual({ status: 503, code: 'EMAIL_FAILED' });
       const cookie = cookieFrom(failed, 'loopline_sign_up');
+      const read = () => request(app).get(SIGN_UP).set('Cookie', cookie);
+      expect((await read()).body).toMatchObject({ resendInSeconds: 0, emailFailed: true });
 
       breakMail(false);
       expect((await post(app, RESEND, cookie)).status).toBe(200);
+      expect((await read()).body).toMatchObject({ resendInSeconds: 60, emailFailed: false });
       expect((await post(app, VERIFY, cookie, { code: codeIn(sent[0]) })).status).toBe(200);
     });
   });

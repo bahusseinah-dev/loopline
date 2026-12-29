@@ -13,7 +13,11 @@ import {
 } from './sign-up-repository.ts';
 import type { SessionService } from './session-service.ts';
 import { createToken, hashToken } from './token-crypto.ts';
-import type { CodeSent, VerificationCodeService } from './verification-code-service.ts';
+import type {
+  CodeSent,
+  SendingState,
+  VerificationCodeService,
+} from './verification-code-service.ts';
 
 const HOUR_MS = 60 * 60_000;
 export const ATTEMPT_VALID_MS = HOUR_MS;
@@ -33,7 +37,7 @@ export type SignUpService = {
    */
   startSignUp: (input: SignUpInput) => Promise<{ token: string; send: () => Promise<CodeSent> }>;
   /** What the code page shows. Throws NOT_FOUND. */
-  findOpenSignUp: (token: string) => Promise<{ email: string; resendInSeconds: number }>;
+  findOpenSignUp: (token: string) => Promise<{ email: string } & SendingState>;
   /** Throws NOT_FOUND, RESEND_TOO_SOON, TOO_MANY_ATTEMPTS or EMAIL_FAILED. */
   resendSignUpCode: (token: string) => Promise<CodeSent>;
   /** Creates the user and signs them in. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED. */
@@ -87,7 +91,7 @@ export function createSignUpService(options: {
     findOpenSignUp: async (token) => {
       const { id, email } = await openAttempt(token);
       const owner = { purpose: 'sign_up', signUpAttemptId: id } as const;
-      return { email, resendInSeconds: await verificationCodes.resendInSeconds(owner) };
+      return { email, ...(await verificationCodes.readSendingState(owner)) };
     },
 
     resendSignUpCode: async (token) => {

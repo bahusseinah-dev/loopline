@@ -41,7 +41,11 @@ export const codeSentResponseSchema = z.object({
 export type CodeSentResponse = z.infer<typeof codeSentResponseSchema>;
 
 /** GET /api/auth/sign-up: the open sign-up of this browser. */
-export const openSignUpResponseSchema = codeSentResponseSchema.extend({ email: z.string() });
+export const openSignUpResponseSchema = codeSentResponseSchema.extend({
+  email: z.string(),
+  /** The last email could not be sent, so the page must not say "We sent a code" (D142). */
+  emailFailed: z.boolean(),
+});
 
 export type OpenSignUpResponse = z.infer<typeof openSignUpResponseSchema>;
 
