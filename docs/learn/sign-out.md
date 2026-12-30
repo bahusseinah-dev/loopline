@@ -27,7 +27,7 @@
 
 لها عنوان API واحد: `POST /api/auth/sign-out`. لا يأخذ بيانات، وجوابه `{}`.
 
-> **الوضع الآن:** في القائمة زر واحد. صفحة الملف الشخصي تأتي في المهمة 17.
+> **الوضع الآن:** في القائمة عنصران: «الملف الشخصي»، وهو رابط إلى `/profile`، ثم «تسجيل الخروج». هذا الملف عن الثاني فقط.
 
 ---
 
@@ -98,7 +98,8 @@ sequenceDiagram
 ### 4.2 الطلب: `use-sign-out.ts`
 
 ```ts
-    mutationFn: () => apiRequest(signOutResponseSchema, '/api/auth/sign-out', { method: 'POST' }),
+    mutationFn: () =>
+      apiRequest(signOutResponseSchema, '/api/auth/sign-out', { method: 'POST', userId: null }),
     onSuccess: async (_answer, user) => {
       tellOtherTabs(user.id);
       await leaveSession(queryClient, user.id);
@@ -107,7 +108,7 @@ sequenceDiagram
     },
 ```
 
-- لا نرسل من هو المستخدم. الخادم يعرفه من الـ cookie.
+- لا نرسل من هو المستخدم. الخادم يعرفه من الـ cookie. لذلك `userId` هنا `null`.
 - كل شيء مهم داخل `onSuccess`، أي بعد جواب الخادم.
 - `tellOtherTabs` و`leaveSession` نشرحهما في القسمين 4.4 و4.5.
 

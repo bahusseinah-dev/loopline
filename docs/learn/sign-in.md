@@ -432,13 +432,16 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 
 ### 4.10 الصفحة المحمية: `RequireUser`
 
-في `router.tsx` نضع الصفحة الرئيسية داخل `RequireUser`:
+في `router.tsx` نضع الصفحة الرئيسية وصفحة الملف الشخصي داخل `RequireUser`:
 
 ```tsx
       {
         // No path either: every page in it needs a signed-in user.
         Component: RequireUser,
-        children: [{ path: '/', Component: HomePage }],
+        children: [
+          { path: '/', Component: HomePage },
+          { path: '/profile', Component: ProfilePage },
+        ],
       },
 ```
 

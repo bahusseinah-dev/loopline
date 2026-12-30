@@ -42,6 +42,7 @@ export function useOpenCode(flow: CodeFlow) {
       apiRequest(userResponseSchema, `/api/auth/${flow}/verify`, {
         method: 'POST',
         body: { code },
+        userId: null,
       }),
     onSuccess: ({ user }) => saveCurrentUser(queryClient, user),
     gcTime: 0,
@@ -51,7 +52,10 @@ export function useOpenCode(flow: CodeFlow) {
   const resend = useMutation({
     mutationKey: sendingKey,
     mutationFn: () =>
-      apiRequest(codeSentResponseSchema, `/api/auth/${flow}/resend`, { method: 'POST' }),
+      apiRequest(codeSentResponseSchema, `/api/auth/${flow}/resend`, {
+        method: 'POST',
+        userId: null,
+      }),
     onSuccess: ({ resendInSeconds }) => {
       saveSendingState({ resendInSeconds, emailFailed: false });
     },

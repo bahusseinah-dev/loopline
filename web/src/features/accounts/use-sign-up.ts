@@ -9,7 +9,11 @@ export function useSignUp() {
   const mutation = useMutation({
     mutationKey: SIGN_UP_KEY,
     mutationFn: (body: SignUpRequest) =>
-      apiRequest(codeSentResponseSchema, '/api/auth/sign-up', { method: 'POST', body }),
+      apiRequest(codeSentResponseSchema, '/api/auth/sign-up', {
+        method: 'POST',
+        body,
+        userId: null,
+      }),
     // React Query remembers what was sent, and here that is a password. Forget it when the page
     // closes, and not five minutes later.
     gcTime: 0,

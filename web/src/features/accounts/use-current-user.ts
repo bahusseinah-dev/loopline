@@ -4,8 +4,10 @@ import { apiRequest } from '@/lib/api.ts';
 import type { User } from './first-page.ts';
 import {
   CURRENT_USER_KEY,
+  endSession,
   forgetPreviousUser,
   isUnauthenticated,
+  replaceUser,
   signedInUser,
 } from './session.ts';
 
@@ -42,4 +44,26 @@ export async function saveCurrentUser(queryClient: QueryClient, user: User): Pro
   await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
   forgetPreviousUser(queryClient, user);
   queryClient.setQueryData(CURRENT_USER_KEY, user);
+}
+
+/** Call it after the user changed their own data, so the top bar shows it at once. */
+export async function updateCurrentUser(queryClient: QueryClient, user: User): Promise<void> {
+  // Somebody else can be signed in by now, or nobody. A late answer must not bring the user back.
+  if (signedInUser(queryClient)?.id !== user.id) return;
+  // A "who am I?" that was sent before would answer with the old data.
+  await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
+  if (signedInUser(queryClient)?.id !== user.id) return;
+  queryClient.setQueryData(CURRENT_USER_KEY, user);
+}
+
+/** Call it after USER_CHANGED: asks who is signed in now, and opens the page again for them. */
+export async function loadChangedUser(queryClient: QueryClient): Promise<void> {
+  await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
+  try {
+    const { user } = await apiRequest(userResponseSchema, '/api/auth/me');
+    replaceUser(queryClient, user);
+  } catch (error) {
+    if (isUnauthenticated(error)) endSession(queryClient);
+    // Any other error: the form stays open with an error, and sending it again is still safe.
+  }
 }

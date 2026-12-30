@@ -22,7 +22,11 @@ async function errorOf(call: Promise<unknown>): Promise<ApiError> {
 describe('apiRequest', () => {
   it('sends JSON and returns the checked answer', async () => {
     fetchMock.mockResolvedValue(Response.json({ seconds: 60, extra: true }));
-    const answer = await apiRequest(schema, '/api/x', { method: 'POST', body: { a: 1 } });
+    const answer = await apiRequest(schema, '/api/x', {
+      method: 'POST',
+      body: { a: 1 },
+      userId: null,
+    });
 
     expect(answer).toEqual({ seconds: 60 });
     expect(fetchMock).toHaveBeenCalledWith('/api/x', {
@@ -30,6 +34,15 @@ describe('apiRequest', () => {
       headers: { 'Content-Type': 'application/json' },
       body: '{"a":1}',
     });
+  });
+
+  it('says whom the page was opened for when it changes data', async () => {
+    fetchMock.mockImplementation(() => Promise.resolve(Response.json({ seconds: 60 })));
+    await apiRequest(schema, '/api/x', { method: 'PUT', body: {}, userId: 'sara' });
+    await apiRequest(schema, '/api/x', { method: 'POST', userId: null });
+    await apiRequest(schema, '/api/x');
+    const sent = fetchMock.mock.calls.map(([, init]) => new Headers(init?.headers));
+    expect(sent.map((headers) => headers.get('X-User-Id'))).toEqual(['sara', null, null]);
   });
 
   it('throws the code and the details of our errors', async () => {

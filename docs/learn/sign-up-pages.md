@@ -217,10 +217,11 @@ type FormValues = z.infer<typeof formSchema>;
     const response = await fetch(path, {
       method,
       ...(signal && { signal }),
-      ...(body !== undefined && {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(userId !== null && { [USER_ID_HEADER]: userId }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     ok = response.ok;
     json = await response.json();
@@ -229,6 +230,7 @@ type FormValues = z.infer<typeof formSchema>;
 - `fetch` دالة من المتصفح ترسل طلبًا.
 - `JSON.stringify` تحوّل الكائن إلى نص، لأن الطلب ينقل نصًا.
 - الكتابة `...(شرط && { ... })` تضيف الخصائص إذا تحقق الشرط فقط.
+- `userId` هو الشخص الذي فُتحت له الصفحة، ويُرسل في الـ header `X-User-Id` (القرار 147). في التسجيل لا يوجد مستخدم بعد، فهو `null` ولا يُرسل شيء.
 - `response.ok` صحيحة إذا كانت الحالة من 200 إلى 299.
 
 ثم تفحص الجواب:
@@ -267,7 +269,11 @@ export function useSignUp() {
   const mutation = useMutation({
     mutationKey: SIGN_UP_KEY,
     mutationFn: (body: SignUpRequest) =>
-      apiRequest(codeSentResponseSchema, '/api/auth/sign-up', { method: 'POST', body }),
+      apiRequest(codeSentResponseSchema, '/api/auth/sign-up', {
+        method: 'POST',
+        body,
+        userId: null,
+      }),
     // React Query remembers what was sent, and here that is a password. Forget it when the page
     // closes, and not five minutes later.
     gcTime: 0,
