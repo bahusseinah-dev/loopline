@@ -106,6 +106,7 @@ describe('sign-up through the API', () => {
           email: 'sara@example.com',
           locale: 'en',
           profileCompleted: false,
+          companyId: null,
         },
       });
       expect(userResponseSchema.parse(verified.body)).toEqual(verified.body);

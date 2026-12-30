@@ -16,6 +16,7 @@ const USER: UserResponse['user'] = {
   email: SARA.email,
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 const GENERIC = 'Something went wrong. Try again.';
 const ENDED = 'This sign-in has ended. Sign in again.';

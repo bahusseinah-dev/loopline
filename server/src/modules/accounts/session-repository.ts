@@ -1,6 +1,7 @@
 import { and, eq, gt, isNull } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
-import { sessions, trustedDevices, users } from '../../db/schema.ts';
+import { sessions, trustedDevices, users, type TenantId } from '../../db/schema.ts';
+import { companyToOpen } from '../companies/across-companies.ts';
 
 export async function insertSession(
   tx: Tx,
@@ -31,9 +32,14 @@ export const signedInUser = {
   email: users.email,
   locale: users.locale,
   profileCompletedAt: users.profileCompletedAt,
+  /** Null for somebody without a company. */
+  companyId: companyToOpen,
 };
 
-export type SignedInUser = Pick<typeof users.$inferSelect, keyof typeof signedInUser>;
+export type SignedInUser = Pick<
+  typeof users.$inferSelect,
+  Exclude<keyof typeof signedInUser, 'companyId'>
+> & { companyId: TenantId | null };
 
 /** The user of a session that is not expired and not revoked. */
 export async function findSessionUser(

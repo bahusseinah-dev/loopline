@@ -81,6 +81,7 @@ describe('reading and saving the profile', () => {
           email: 'sara@example.com',
           locale: 'en',
           profileCompleted: false,
+          companyId: null,
         },
         specialties: [],
       });

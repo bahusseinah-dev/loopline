@@ -15,6 +15,7 @@ const USER: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 const STATE = { name: 'Sara', email: 'sara@example.com' };
 const GENERIC = 'Something went wrong. Try again.';

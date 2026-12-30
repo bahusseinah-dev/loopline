@@ -1,9 +1,10 @@
-import { and, eq, gt, inArray, lt } from 'drizzle-orm';
+import { and, eq, getTableColumns, gt, inArray, lt } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
 import { emails, signUpAttempts, users, verificationCodes } from '../../db/schema.ts';
+import { signedInUser, type SignedInUser } from './session-repository.ts';
 
 export type SignUpAttempt = typeof signUpAttempts.$inferSelect;
-export type User = typeof users.$inferSelect;
+export type User = typeof users.$inferSelect & SignedInUser;
 
 // Only so that one sign-up never has to clean up a very long list. The next one continues.
 const MAX_DELETED_AT_ONCE = 500;
@@ -68,6 +69,6 @@ export async function insertConfirmedUser(
     .insert(users)
     .values({ email, name, passwordHash, locale, emailVerifiedAt: now })
     .onConflictDoNothing()
-    .returning();
+    .returning({ ...getTableColumns(users), ...signedInUser });
   return user;
 }

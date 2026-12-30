@@ -69,7 +69,7 @@ describe('creating a company', () => {
       expect(res.status).toBe(201);
       const company = companyOf(res);
       expect(res.body).toMatchObject({
-        user: { id: zain.id, name: 'Zain' },
+        user: { id: zain.id, name: 'Zain', companyId: company.id },
         company: { name: 'Zain Soft', role: 'ceo' },
       });
       expect(await membershipsIn(company.id)).toMatchObject([

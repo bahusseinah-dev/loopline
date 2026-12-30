@@ -1,9 +1,24 @@
-import { and, desc, eq, gt } from 'drizzle-orm';
+import { and, desc, eq, gt, sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.ts';
-import { companies, memberships, type TenantId } from '../../db/schema.ts';
+import { companies, memberships, users, type TenantId } from '../../db/schema.ts';
 
 // The only queries that look into more than one company. They have no tenant filter, so each one
 // is about one person's own memberships and nothing else.
+
+/**
+ * The company to open for a user, as a column of a query on `users`: the last one they used if
+ * they are still a member, otherwise the active membership that started last, otherwise null.
+ *
+ * The outer sql`` is needed. Drizzle leaves the table name out of columns directly inside a
+ * selected sql``, when the query has one table, and `id` would then be the one of `memberships`.
+ */
+export const companyToOpen = sql<TenantId | null>`${sql`(
+  select ${memberships.tenantId} from ${memberships}
+  where ${memberships.userId} = ${users.id} and ${memberships.endedAt} is null
+  order by ${memberships.tenantId} is not distinct from ${users.lastCompanyId} desc,
+    ${memberships.startedAt} desc, ${memberships.id} desc
+  limit 1
+)`}`;
 
 export type CreatedCompany = {
   tenantId: TenantId;

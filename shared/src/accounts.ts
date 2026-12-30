@@ -58,6 +58,8 @@ export const userResponseSchema = z.object({
     email: z.string(),
     locale: localeSchema,
     profileCompleted: z.boolean(),
+    /** The company to open first, or null for somebody without one (UC08). */
+    companyId: z.uuid().nullable(),
   }),
 });
 

@@ -14,6 +14,7 @@ const USER: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 
 /** The answers of /health. Who is signed in is always Sara: features/accounts tests the rest. */

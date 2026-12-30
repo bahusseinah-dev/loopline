@@ -15,6 +15,7 @@ const USER: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 
 type ErrorBody = Omit<ErrorResponse['error'], 'requestId'>;

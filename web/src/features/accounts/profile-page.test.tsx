@@ -43,7 +43,8 @@ let nextGet: Answer | undefined;
 
 function account(id: string, name: string): Account {
   const email = `${name.toLowerCase()}@example.com`;
-  return { user: { id, name, email, locale: 'en', profileCompleted: false }, specialties: [] };
+  const user = { id, name, email, locale: 'en' as const, profileCompleted: false, companyId: null };
+  return { user, specialties: [] };
 }
 
 function savedBefore(who: Account, specialties: Specialty[]) {

@@ -61,6 +61,12 @@ async function count(
   return database.db.$count(table);
 }
 
+/** The rows, as the service returns a user. Nobody here has a company. */
+async function savedUsers() {
+  const rows = await database.db.select().from(users);
+  return rows.map((row) => ({ ...row, companyId: null }));
+}
+
 describe('sign-up', () => {
   it('creates the user only after the correct code', async () => {
     await inWorld(async ({ service, signUp }) => {
@@ -185,7 +191,7 @@ describe('two attempts for one email', () => {
       for (let n = 0; n < 2; n += 1) {
         expect(await outcome(service.confirmSignUp(theirs))).toEqual({ code: 'CODE_EXPIRED' });
       }
-      expect(await database.db.select().from(users)).toEqual([user]);
+      expect(await savedUsers()).toEqual([user]);
     });
   });
 });
@@ -291,7 +297,7 @@ describe('cleanup', () => {
         'second@example.com',
       ]);
       // The account itself stays.
-      expect(await database.db.select().from(users)).toEqual([omar]);
+      expect(await savedUsers()).toEqual([omar]);
     });
   });
 });
@@ -327,7 +333,7 @@ describe('sign-ups at the same time', () => {
       const created = results.flatMap((result) =>
         result.status === 'fulfilled' ? [result.value.user] : [],
       );
-      expect(await database.db.select().from(users)).toEqual(created);
+      expect(await savedUsers()).toEqual(created);
       for (const table of [sessions, trustedDevices]) expect(await count(table)).toBe(1);
     });
   });

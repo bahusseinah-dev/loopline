@@ -16,6 +16,7 @@ const SARA: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 const OMAR = { ...SARA, id: '01a2c3cb-f5a2-798a-93b0-b48ae2ee0deb', name: 'Omar' };
 const FAILED = 'We could not sign you out. You may still be signed in. Try again.';
