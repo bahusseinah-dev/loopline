@@ -83,7 +83,7 @@ export async function inAuthWorld(
     });
     const sessions = createSessionService({ db, now });
     const service = createSignUpService({ db, verificationCodes, sessions, now });
-    const signInService = createSignInService({ db, verificationCodes, sessions, now });
+    const signInService = createSignInService({ db, verificationCodes, sessions, limits, now });
     const startServer = () =>
       createApp({
         logger,

@@ -82,8 +82,12 @@ These apply to every use case and are not repeated below.
 | Session validity | 30 days, fixed | D139 |
 | Sign-up emails per address | 5 per hour and 10 per day, in any letter case; failed emails do not count | D141 |
 | Sign-ups per IP | 20 per hour | D141 |
-| Code resends per IP | 20 per hour | D141 |
-| Failed code checks per IP | 30 per hour; correct codes do not count | D141 |
+| New-device emails per account | 5 per hour and 10 per day, apart from sign-up emails; failed emails do not count | D144 |
+| Code resends per IP | 20 per hour, sign-up and sign-in together | D141, D144 |
+| Failed code checks per IP | 30 per hour, sign-up and sign-in together; correct codes do not count | D141, D144 |
+| Wrong passwords per IP | 20 per hour; correct ones do not count | D144 |
+| Wrong passwords per email, from unknown devices | 30 per 15 minutes, in any letter case, with or without an account | D144 |
+| Wrong passwords per known device | 30 per 15 minutes, counted apart | D144 |
 | Known device | 1 year since the last sign-in on it, in the cookie and on the server | D140, D144 |
 | People remembered in one browser | 5 | D144 |
 | Name length | 1 to 100 characters | D140 |
@@ -177,11 +181,11 @@ These apply to every use case and are not repeated below.
 - **Actor:** visitor
 - **Flow:**
   1. User enters email and password. The rules for a new password are not used here, only 1 to 128 characters.
-  2. Check them. The password check does the same work when there is no account or no password, so the time says nothing either.
+  2. Take a place in the limits for wrong passwords, then check. A place is given back unless the password was wrong. The password check does the same work when there is no account or no password, so the time says nothing either.
   3. The browser's device cookie holds a token that matches a `trusted_devices` row **of this user, used within the last year** → create a session and set `last_used_at` to now. The device cookie starts a new year with the same token.
   4. The session that this browser had before, if any, gets `revoked_at` in the same transaction, whoever it belongs to. Other browsers keep theirs (D144). Continue as in UC01 step 5.
 - **Alt:** unknown device → save a `sign_in_attempts` row, valid for 1 hour, and delete this user's expired ones. The browser gets a random token in a cookie; the row stores only its hash. There is no session yet, and an old one stays open. Then UC05 with purpose `new_device`. The correct code deletes the attempt, stores the device and creates the session, all in the transaction that marks the code as used.
-- **Errors:** `INVALID_CREDENTIALS` (HTTP 401): the same answer whether the email is unknown, the password is wrong, or the account has no password. `VALIDATION`: bad email, or an empty or too long password; the account is not looked up. `NOT_FOUND`: no open attempt for this browser, so sign in again.
+- **Errors:** `INVALID_CREDENTIALS` (HTTP 401): the same answer whether the email is unknown, the password is wrong, or the account has no password. `VALIDATION`: bad email, or an empty or too long password; the account is not looked up. `TOO_MANY_ATTEMPTS`: too many wrong passwords from this IP, for this email or on this known device. The password is then not checked, so a correct one gets the same answer, and it is the same for every email. A known device keeps working while the email is blocked for unknown devices. Also, only after a correct password on an unknown device: too many new-device emails; nothing is saved or sent. `NOT_FOUND`: no open attempt for this browser, so sign in again.
 - **Writes:** `sessions`, `trusted_devices`, `sign_in_attempts`, `verification_codes`, `emails`
 - **Refs:** S1.4, D28, D138, D144
 
@@ -197,10 +201,10 @@ These apply to every use case and are not repeated below.
 - **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
 - **Flow:** lock the owner's row (the attempt for `sign_up`, otherwise the user) → invalidate older unused codes with the same purpose by setting `expires_at` to now → create a code, store only its HMAC → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
 - **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Signing in again within the 60 seconds sends nothing: the last code still counts, in any browser where this user passed the password step, and the screen shows the seconds that remain. Registering again is a new attempt with its own code (D139). The API returns `resendInSeconds` after sending (D138). For a refreshed code page, `GET /sign-up` and `GET /sign-in` also return `emailFailed`: the newest code's email could not be sent (D142).
-- **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed. `TOO_MANY_ATTEMPTS` (HTTP 429): too many resends or failed checks from this IP, or, for `sign_up`, too many emails to this address.
+- **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed. `TOO_MANY_ATTEMPTS` (HTTP 429): too many resends or failed checks from this IP, counted for sign-up and sign-in together, or too many emails to this address. Sign-up emails and `new_device` emails are counted apart, so a stranger's sign-ups cannot use up the owner's codes.
 - **Writes:** `verification_codes`, `emails`
 - **Rule:** never write the code to `emails`, `error_logs` or any log.
-- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138, D139, D141
+- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138, D139, D141, D144
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user

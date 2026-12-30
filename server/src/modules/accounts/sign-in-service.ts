@@ -1,5 +1,7 @@
 import type { Db } from '../../db/client.ts';
 import { AppError } from '../../errors.ts';
+import { createAttemptCounter } from './attempt-counter.ts';
+import { LIMITS, type Limits } from './limits.ts';
 import { passwordMatches } from './password-crypto.ts';
 import { DEVICE_VALID_MS, type SessionService, type SignedInUser } from './session-service.ts';
 import {
@@ -10,6 +12,7 @@ import {
   insertSignInAttempt,
   lockUser,
   markDeviceUsed,
+  type SignInAccount,
 } from './sign-in-repository.ts';
 import { createToken, hashToken } from './token-crypto.ts';
 import type {
@@ -40,12 +43,13 @@ export type SignInService = {
   /**
    * Checks the password. A known device is signed in; for a new one it saves an attempt and a
    * code, but no session (D144). Throws INVALID_CREDENTIALS, the same for an unknown email, a
-   * wrong password and an account without a password.
+   * wrong password and an account without a password. Throws TOO_MANY_ATTEMPTS after too many
+   * wrong passwords, even if this one is correct, or too many new-device emails.
    */
   startSignIn: (input: SignInInput) => Promise<SignInStart>;
   /** What the code page shows. Throws NOT_FOUND. */
   findOpenSignIn: (token: string) => Promise<{ email: string } & SendingState>;
-  /** Throws NOT_FOUND, RESEND_TOO_SOON or EMAIL_FAILED. */
+  /** Throws NOT_FOUND, RESEND_TOO_SOON, TOO_MANY_ATTEMPTS or EMAIL_FAILED. */
   resendSignInCode: (token: string) => Promise<CodeSent>;
   /** Signs in and remembers the device. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED. */
   confirmSignIn: (input: {
@@ -59,10 +63,39 @@ export function createSignInService(options: {
   db: Db;
   verificationCodes: VerificationCodeService;
   sessions: SessionService;
+  limits?: Limits;
   /** The clock, so tests can move it. */
   now?: () => Date;
 }): SignInService {
-  const { db, verificationCodes, sessions, now: clock = () => new Date() } = options;
+  const { db, verificationCodes, sessions, limits = LIMITS } = options;
+  const { now: clock = () => new Date() } = options;
+
+  const wrongByEmail = createAttemptCounter(limits.wrongPasswordsPerEmail, { now: clock });
+  const wrongByDevice = createAttemptCounter(limits.wrongPasswordsPerKnownDevice, { now: clock });
+
+  /**
+   * Throws INVALID_CREDENTIALS or TOO_MANY_ATTEMPTS. The place is taken before the slow check and
+   * given back only when the password did not turn out to be wrong.
+   */
+  async function checkPassword(
+    email: string,
+    account: SignInAccount | undefined,
+    password: string,
+  ): Promise<SignInAccount> {
+    // Decided by the browser's device token, never by whether the email has an account.
+    const device = account?.device ?? null;
+    const giveBack =
+      device === null ? wrongByEmail.take(email.toLowerCase()) : wrongByDevice.take(device.id);
+    let wrong = false;
+    try {
+      // Always checked, even without an account, so every failure does the same work.
+      wrong = !(await passwordMatches(account?.passwordHash ?? null, password));
+      if (account === undefined || wrong) throw new AppError('INVALID_CREDENTIALS');
+      return account;
+    } finally {
+      if (!wrong) giveBack();
+    }
+  }
 
   async function openAttempt(token: string): Promise<{ id: string; user: SignedInUser }> {
     const attempt = await findOpenSignInAttempt(db, hashToken(token), clock());
@@ -77,11 +110,8 @@ export function createSignInService(options: {
         deviceTokenHashes: deviceTokens.map(hashToken),
         deviceUsedAfter: new Date(clock().getTime() - DEVICE_VALID_MS),
       });
-      // Always checked, even without an account, so every failure does the same work. Before the
-      // transaction, because it is slow on purpose.
-      const matches = await passwordMatches(account?.passwordHash ?? null, password);
-      if (account === undefined || !matches) throw new AppError('INVALID_CREDENTIALS');
-      const { userId, passwordHash, device } = account;
+      // Before the transaction, because it is slow on purpose.
+      const { userId, passwordHash, device } = await checkPassword(email, account, password);
 
       return db.transaction(async (tx): Promise<SignInStart> => {
         const locked = await lockUser(tx, userId);

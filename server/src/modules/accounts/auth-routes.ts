@@ -59,10 +59,14 @@ export function createAuthRouter(options: {
     cookies.set(res, 'loopline_device', device);
   }
 
+  // Sign-up and sign-in share the two limits for codes: another form gives no new guesses.
   const limitSignUps = createIpLimit(limits.signUpsPerIp);
   const limitResends = createIpLimit(limits.resendsPerIp);
   const limitFailedChecks = createIpLimit(limits.failedCodeChecksPerIp, {
     onlyErrors: ['CODE_INVALID', 'CODE_EXPIRED'],
+  });
+  const limitWrongPasswords = createIpLimit(limits.wrongPasswordsPerIp, {
+    onlyErrors: ['INVALID_CREDENTIALS'],
   });
 
   router.post('/sign-up', limitSignUps, async (req, res) => {
@@ -102,7 +106,7 @@ export function createAuthRouter(options: {
     );
   });
 
-  router.post('/sign-in', async (req, res) => {
+  router.post('/sign-in', limitWrongPasswords, async (req, res) => {
     const result = await signIn.startSignIn({
       ...parseBody(signInRequestSchema, req.body),
       deviceTokens: readDeviceTokens(req),
@@ -125,7 +129,7 @@ export function createAuthRouter(options: {
     res.json((await signIn.findOpenSignIn(token)) satisfies OpenCodeResponse);
   });
 
-  router.post('/sign-in/verify', async (req, res) => {
+  router.post('/sign-in/verify', limitFailedChecks, async (req, res) => {
     const token = attemptToken(req, 'loopline_sign_in');
     const { code } = parseBody(verifyCodeRequestSchema, req.body);
     const { user, ...tokens } = await signIn.confirmSignIn({
@@ -138,7 +142,7 @@ export function createAuthRouter(options: {
     res.json(userResponse(user));
   });
 
-  router.post('/sign-in/resend', async (req, res) => {
+  router.post('/sign-in/resend', limitResends, async (req, res) => {
     const token = attemptToken(req, 'loopline_sign_in');
     res.json((await signIn.resendSignInCode(token)) satisfies CodeSentResponse);
   });

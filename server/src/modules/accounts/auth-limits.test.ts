@@ -3,7 +3,7 @@ import type { Express } from 'express';
 import request, { type Response } from 'supertest';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { Database } from '../../db/client.ts';
-import { emails, signUpAttempts, users } from '../../db/schema.ts';
+import { emails, sessions, signInAttempts, signUpAttempts, users } from '../../db/schema.ts';
 import { meetAtLock, openTestDatabase } from '../../db/test-database.ts';
 import { AppError } from '../../errors.ts';
 import { LIMITS } from './limits.ts';
@@ -15,6 +15,7 @@ const HOUR = 60 * MINUTE;
 const SIGN_UP = '/api/auth/sign-up';
 const VERIFY = '/api/auth/sign-up/verify';
 const RESEND = '/api/auth/sign-up/resend';
+const SIGN_IN = '/api/auth/sign-in';
 
 let database: Database;
 
@@ -69,7 +70,7 @@ function stopIpClock(): (ms: number) => void {
   return (ms) => vi.setSystemTime(Date.now() + ms);
 }
 
-it('has the numbers of decision 141', () => {
+it('has the numbers of decisions 141 and 144', () => {
   expect(LIMITS).toEqual({
     wrongTriesPerCode: 5,
     codeEmailsPerAddress: [
@@ -79,6 +80,9 @@ it('has the numbers of decision 141', () => {
     signUpsPerIp: { max: 20, windowMs: HOUR },
     resendsPerIp: { max: 20, windowMs: HOUR },
     failedCodeChecksPerIp: { max: 30, windowMs: HOUR },
+    wrongPasswordsPerIp: { max: 20, windowMs: HOUR },
+    wrongPasswordsPerEmail: { max: 30, windowMs: 15 * MINUTE },
+    wrongPasswordsPerKnownDevice: { max: 30, windowMs: 15 * MINUTE },
   });
 });
 
@@ -286,6 +290,298 @@ describe('limits per IP', () => {
         expect((await signUp(app, SARA.email)).status).toBe(200);
       },
       { limits: { signUpsPerIp: { max: 1, windowMs: HOUR } } },
+    );
+  });
+});
+
+describe('wrong passwords', () => {
+  const WRONG = 'not the password';
+  // Every request can come from another address, so the limit per IP stays out of the way.
+  const manyIps = { trustProxyHops: 1 };
+  let lastIp = 0;
+  const newIp = () => {
+    lastIp += 1;
+    return `10.0.${String(Math.floor(lastIp / 250))}.${String((lastIp % 250) + 1)}`;
+  };
+
+  function signIn(
+    app: Express,
+    password: string,
+    { email = SARA.email, ip = newIp(), cookie = '' } = {},
+  ) {
+    return request(app)
+      .post(SIGN_IN)
+      .set({ 'X-Forwarded-For': ip, Cookie: cookie })
+      .send({ email, password });
+  }
+
+  /** Creates Sara's account and returns the cookies of the browser that it knows. */
+  async function knownBrowser({ app, sent }: World): Promise<string> {
+    const cookie = cookieFrom(await signUp(app, SARA.email));
+    const res = await post(app, VERIFY, cookie, { code: codeIn(sent.at(-1)) });
+    expect(res.status).toBe(200);
+    const lines = res.headers['set-cookie'] as unknown as string[];
+    return lines.map((line) => line.slice(0, line.indexOf(';'))).join('; ');
+  }
+
+  const statusesOf = (all: Response[]) => all.map((res) => res.status).sort();
+
+  it('20 per hour from one IP, whatever the email; correct ones do not count', async () => {
+    const advanceIpClock = stopIpClock();
+    await inWorld(async (world) => {
+      const { app } = world;
+      const cookie = await knownBrowser(world);
+      const ip = newIp();
+      for (let n = 0; n < 20; n += 1) {
+        const email = n % 2 === 0 ? SARA.email : `person${String(n)}@example.com`;
+        expect((await signIn(app, SARA.password, { ip, cookie })).status).toBe(200);
+        expect((await signIn(app, '', { ip })).status).toBe(400);
+        expect((await signIn(app, WRONG, { email, ip })).status).toBe(401);
+      }
+      // Everybody at this address, with the correct password and on a known device too.
+      for (const email of [SARA.email, 'nobody@example.com']) {
+        expectBlocked(await signIn(app, WRONG, { email, ip }), 60 * 60);
+      }
+      expectBlocked(await signIn(app, SARA.password, { ip, cookie }), 60 * 60);
+      expect((await signIn(app, SARA.password, { cookie })).status).toBe(200);
+
+      advanceIpClock(HOUR);
+      expect((await signIn(app, SARA.password, { ip, cookie })).status).toBe(200);
+    }, manyIps);
+  });
+
+  it('30 in 15 minutes for one email, the same with and without an account', async () => {
+    const answers: unknown[][] = [];
+    for (const registered of [true, false]) {
+      await inWorld(async (world) => {
+        const { app, advance } = world;
+        if (registered) await knownBrowser(world);
+        const seen: unknown[] = [];
+        for (let n = 0; n < 33; n += 1) {
+          const email = n % 2 === 0 ? SARA.email : 'SARA@Example.com';
+          const res = await signIn(app, WRONG, { email });
+          const { requestId, ...error } = (res.body as { error: Record<string, unknown> }).error;
+          expect(requestId).toBe(res.headers['x-request-id']);
+          seen.push([res.status, error, Object.keys(res.headers).sort()]);
+          advance(1_000);
+        }
+        answers.push(seen);
+
+        // Even the correct password: otherwise guessing could simply go on.
+        expectBlocked(await signIn(app, SARA.password), 15 * 60 - 33);
+        expect((await signIn(app, WRONG, { email: 'omar@example.com' })).status).toBe(401);
+
+        // The refused tries did not make the wait longer.
+        advance(15 * MINUTE - 33_000 - 1);
+        expectBlocked(await signIn(app, SARA.password), 1);
+        advance(1);
+        expect((await signIn(app, SARA.password)).status).toBe(registered ? 200 : 401);
+      }, manyIps);
+    }
+    const [withAccount, without] = answers;
+    expect(withAccount).toEqual(without);
+    expect(withAccount?.map((one) => (one as unknown[])[0])).toEqual([
+      ...Array<number>(30).fill(401),
+      ...Array<number>(3).fill(429),
+    ]);
+  });
+
+  it('a known device keeps working while the account is blocked for new ones', async () => {
+    await inWorld(async (world) => {
+      const { app } = world;
+      const cookie = await knownBrowser(world);
+      for (let n = 0; n < 30; n += 1) await signIn(app, WRONG);
+      expectBlocked(await signIn(app, SARA.password), 15 * 60);
+
+      const res = await signIn(app, SARA.password, { cookie });
+      expect([res.status, res.body]).toMatchObject([200, { status: 'signed_in' }]);
+      // Its owner may also mistype.
+      expect((await signIn(app, WRONG, { cookie })).status).toBe(401);
+      expect((await signIn(app, SARA.password, { cookie })).status).toBe(200);
+
+      // It is known for Sara only: for another email it is like any browser.
+      const omar = { email: 'omar@example.com', cookie };
+      for (let n = 0; n < 30; n += 1) await signIn(app, WRONG, { email: omar.email });
+      expectBlocked(await signIn(app, WRONG, omar), 15 * 60);
+    }, manyIps);
+  });
+
+  it('30 in 15 minutes on a known device, which leave new devices alone', async () => {
+    await inWorld(async (world) => {
+      const { app, advance } = world;
+      const cookie = await knownBrowser(world);
+      for (let n = 0; n < 30; n += 1) {
+        expect((await signIn(app, WRONG, { cookie })).status).toBe(401);
+      }
+      expectBlocked(await signIn(app, SARA.password, { cookie }), 15 * 60);
+      expect((await signIn(app, SARA.password)).body).toMatchObject({ status: 'code_required' });
+      advance(15 * MINUTE);
+      expect((await signIn(app, SARA.password, { cookie })).status).toBe(200);
+    }, manyIps);
+  });
+
+  it('a correct password gives its place back', async () => {
+    const two = { max: 2, windowMs: HOUR };
+    await inWorld(
+      async (world) => {
+        const { app } = world;
+        const known = await knownBrowser(world);
+        for (const cookie of ['', known]) {
+          expect((await signIn(app, WRONG, { cookie })).status).toBe(401);
+          for (let n = 0; n < 4; n += 1) {
+            expect((await signIn(app, SARA.password, { cookie })).status).toBe(200);
+          }
+          expect((await signIn(app, WRONG, { cookie })).status).toBe(401);
+          expectBlocked(await signIn(app, SARA.password, { cookie }), 60 * 60);
+        }
+      },
+      { ...manyIps, limits: { wrongPasswordsPerEmail: two, wrongPasswordsPerKnownDevice: two } },
+    );
+  });
+
+  it('gives the place back when the correct password ends in another error', async () => {
+    await inWorld(
+      async (world) => {
+        const { app, breakMail } = world;
+        await knownBrowser(world);
+        breakMail(true);
+        for (let n = 0; n < 3; n += 1) {
+          expect((await signIn(app, SARA.password)).status).toBe(503);
+        }
+      },
+      { ...manyIps, limits: { wrongPasswordsPerEmail: { max: 1, windowMs: HOUR } } },
+    );
+  });
+
+  it('guesses at the same time cannot pass a limit together', async () => {
+    const two = { max: 2, windowMs: HOUR };
+    const expected = [401, 401, 429, 429, 429, 429];
+    const together = (guess: () => PromiseLike<Response>) =>
+      Promise.all(Array.from({ length: 6 }, guess));
+
+    await inWorld(
+      async (world) => {
+        const { app } = world;
+        const cookie = await knownBrowser(world);
+        // On a new device, on a known one, and for an email without an account.
+        const nobody = { email: 'nobody@example.com' };
+        for (const options of [{}, { cookie }, nobody]) {
+          expect(statusesOf(await together(() => signIn(app, WRONG, options)))).toEqual(expected);
+        }
+      },
+      { ...manyIps, limits: { wrongPasswordsPerEmail: two, wrongPasswordsPerKnownDevice: two } },
+    );
+    await inWorld(
+      async ({ app }) => {
+        const ip = newIp();
+        expect(statusesOf(await together(() => signIn(app, WRONG, { ip })))).toEqual(expected);
+      },
+      { ...manyIps, limits: { wrongPasswordsPerIp: two } },
+    );
+  });
+
+  describe('new-device emails', () => {
+    const signInResend = '/api/auth/sign-in/resend';
+
+    it('5 per hour, sign-ins and resends together', async () => {
+      await inWorld(async (world) => {
+        const { app, sent, advance } = world;
+        const known = await knownBrowser(world);
+        sent.length = 0;
+        let cookie = '';
+        for (let n = 0; n < 4; n += 1) {
+          const res = await signIn(app, SARA.password);
+          expect(res.status).toBe(200);
+          cookie = cookieFrom(res);
+          advance(MINUTE);
+        }
+        expect((await post(app, signInResend, cookie)).status).toBe(200);
+        const code = codeIn(sent.at(-1));
+        // Within the 60 seconds nothing is sent, so there is nothing to refuse.
+        expect((await signIn(app, SARA.password)).status).toBe(200);
+        advance(MINUTE);
+        const attempts = await database.db.$count(signInAttempts);
+
+        expectBlocked(await signIn(app, SARA.password), 55 * 60);
+        expectBlocked(await post(app, signInResend, cookie), 55 * 60);
+        expect(sent).toHaveLength(5);
+        expect(await database.db.$count(signInAttempts)).toBe(attempts);
+        // Somebody without the password sees nothing of it.
+        expect((await signIn(app, WRONG)).status).toBe(401);
+        // The last code, and a device that needs none, still work.
+        expect((await signIn(app, SARA.password, { cookie: known })).status).toBe(200);
+        expect((await post(app, `${SIGN_IN}/verify`, cookie, { code })).status).toBe(200);
+
+        advance(55 * MINUTE);
+        expect((await signIn(app, SARA.password)).status).toBe(200);
+      }, manyIps);
+    });
+
+    it('10 per day', async () => {
+      await inWorld(async (world) => {
+        const { app, advance } = world;
+        await knownBrowser(world);
+        for (let n = 0; n < 10; n += 1) {
+          if (n === 5) advance(HOUR);
+          expect((await signIn(app, SARA.password)).status).toBe(200);
+          advance(MINUTE);
+        }
+        // 70 minutes after the first one.
+        expectBlocked(await signIn(app, SARA.password), 24 * 60 * 60 - 70 * 60);
+      }, manyIps);
+    });
+
+    it('a stranger’s sign-ups do not use them up, and they do not use up sign-ups', async () => {
+      await inWorld(async (world) => {
+        const { app, advance } = world;
+        await knownBrowser(world);
+        // The sign-up of the account was the first of the five.
+        for (let n = 0; n < 4; n += 1) expect((await signUp(app, SARA.email)).status).toBe(200);
+        expect((await signUp(app, SARA.email)).status).toBe(429);
+        for (let n = 0; n < 5; n += 1) {
+          expect((await signIn(app, SARA.password)).status).toBe(200);
+          advance(MINUTE);
+        }
+        expect((await signIn(app, SARA.password)).status).toBe(429);
+        // 60 minutes after the sign-ups, but only 55 after the last new-device email.
+        advance(55 * MINUTE - 1);
+        expect((await signUp(app, SARA.email)).status).toBe(429);
+        advance(1);
+        expect((await signUp(app, SARA.email)).status).toBe(200);
+      }, manyIps);
+    });
+  });
+
+  it('resends and failed codes per IP are shared with sign-up', async () => {
+    const two = { max: 2, windowMs: HOUR };
+    await inWorld(
+      async (world) => {
+        const { app, sent } = world;
+        await knownBrowser(world);
+        const ours = cookieFrom(await signIn(app, SARA.password));
+        const code = codeIn(sent.at(-1));
+        const theirs = cookieFrom(await signUp(app, 'omar@example.com'));
+        const theirCode = codeIn(sent.at(-1));
+
+        const resendOurs = () => post(app, `${SIGN_IN}/resend`, ours);
+        expect((await resendOurs()).body).toMatchObject({ error: { code: 'RESEND_TOO_SOON' } });
+        expect((await post(app, RESEND, theirs)).body).toMatchObject({
+          error: { code: 'RESEND_TOO_SOON' },
+        });
+        expect((await resendOurs()).body).toMatchObject({ error: { code: 'TOO_MANY_ATTEMPTS' } });
+        expect((await post(app, RESEND, theirs)).body).toMatchObject({
+          error: { code: 'TOO_MANY_ATTEMPTS' },
+        });
+
+        const verifyOurs = (value: string) => post(app, `${SIGN_IN}/verify`, ours, { code: value });
+        expect((await verifyOurs(wrong(code))).status).toBe(400);
+        expect((await post(app, VERIFY, theirs, { code: wrong(theirCode) })).status).toBe(400);
+        const before = await database.db.$count(sessions);
+        expect((await verifyOurs(code)).status).toBe(429);
+        expect((await post(app, VERIFY, theirs, { code: theirCode })).status).toBe(429);
+        expect(await database.db.$count(sessions)).toBe(before);
+      },
+      { limits: { resendsPerIp: two, failedCodeChecksPerIp: two } },
     );
   });
 });

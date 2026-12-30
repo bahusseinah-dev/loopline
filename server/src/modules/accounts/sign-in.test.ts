@@ -194,6 +194,29 @@ describe('INVALID_CREDENTIALS', () => {
   });
 });
 
+it('TOO_MANY_ATTEMPTS: over the limit the slow check does not even start', async () => {
+  const limits = { wrongPasswordsPerEmail: { max: 1, windowMs: HOUR } };
+  await inAuthWorld(
+    database,
+    async (world) => {
+      await signedUp(world);
+      for (const email of [SARA.email, 'nobody@example.com']) {
+        const login = { email, password: 'not the password' };
+        const browser = new Browser(world.app);
+        expect(errorOf(await browser.post(SIGN_IN, login))).toEqual(INVALID);
+        vi.mocked(verify).mockClear();
+        expect(errorOf(await browser.post(SIGN_IN, { ...LOGIN, email }))).toEqual({
+          status: 429,
+          code: 'TOO_MANY_ATTEMPTS',
+          retryAfterSeconds: 60 * 60,
+        });
+        expect(verify).not.toHaveBeenCalled();
+      }
+    },
+    { limits },
+  );
+});
+
 describe('VALIDATION', () => {
   it.each([
     ['email', 'not-an-email', 'invalid_format'],

@@ -210,13 +210,13 @@ function resendWaitSeconds(newest: NewestCode | undefined, now: Date): number {
     const resendInSeconds = resendWaitSeconds(await findNewestCode(tx, owner), now);
     if (resendInSeconds > 0) return { status: 'recently_sent', resendInSeconds };
 
-    if (owner.purpose === 'sign_up') await checkAddressLimits(tx, recipient.email, now);
+    await checkAddressLimits(tx, owner.purpose, recipient.email, now);
 
     await expireOpenCodes(tx, owner, now);
 ```
 
 - إذا أُرسل رمز منذ أقل من 60 ثانية، نتوقف ولا نحفظ شيئًا. الرمز السابق ما زال يعمل.
-- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. شرحها في [`sign-up.md`](sign-up.md).
+- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. رسائل التسجيل لها عدد، ورموز الجهاز الجديد لها عدد آخر. شرحها في [`sign-up.md`](sign-up.md).
 - `expireOpenCodes` تنهي الرموز القديمة.
 
 وهكذا تنتهي الرموز القديمة:
