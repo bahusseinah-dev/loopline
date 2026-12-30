@@ -5,7 +5,7 @@
 
 ## How to use this file
 
-- One section per use case, `UC01`–`UC63`, with the same IDs as `use-case.md`.
+- One section per use case, `UC01`–`UC64`, with the same IDs as `use-case.md`.
 - Table, column and status names are the real ones from `erd.md` and `state-machines.md`. Use them as written. Do not invent synonyms.
 - `S7.1` points to a story in `../01-backlog.md` (acceptance criteria). `D74` points to decision 74 in `../decisions.md` (the reason).
 - **If this file conflicts with a decision or a story, stop and ask.** Do not pick one silently.
@@ -224,6 +224,15 @@ These apply to every use case and are not repeated below.
 - **Errors:** `INTERNAL`: nothing was saved, and the cookies stay, so that trying again works. The client must not say that the user is signed out, also when there is no connection.
 - **Writes:** `sessions`
 - **Refs:** S1.6, D146
+
+### UC64 — Change password while signed in · تغيير كلمة المرور داخل الموقع
+Planned, not built yet.
+- **Actor:** registered user
+- **Flow:** on the profile page, enter the current password and a new one, with no emailed code → save the new password → set `revoked_at` on this user's other sessions; this browser stays signed in → after the commit, send the "password changed" email of UC04.
+- **Errors:** `VALIDATION`: weak or common new password. `INVALID_CREDENTIALS`: the current password is wrong. `TOO_MANY_ATTEMPTS`: too many wrong passwords.
+- **Writes:** `users.password_hash`, `sessions.revoked_at`, `sign_in_attempts`, `emails`
+- **Open, to decide before building:** an account without a password, and whether the other known devices are forgotten as in UC04.
+- **Refs:** S1.8, D28, D152
 
 ---
 
