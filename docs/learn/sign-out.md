@@ -163,6 +163,7 @@ export async function leaveSession(queryClient: QueryClient, userId: string): Pr
   await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
   if (signedInUser(queryClient)?.id !== userId) return;
   forgetLoadedData(queryClient);
+  queryClient.setQueryData(HAD_USER_KEY, true);
   queryClient.setQueryData(CURRENT_USER_KEY, null);
 }
 ```
@@ -173,6 +174,8 @@ export async function leaveSession(queryClient: QueryClient, userId: string): Pr
 4. ننسى كل البيانات، ثم نجعل المستخدم `null`، فيفتح `RequireUser` صفحة الدخول.
 
 الفرق عن نهاية الجلسة في [`sign-in.md`](sign-in.md): لا نكتب علامة «انتهت جلستك». المستخدم هو من طلب الخروج، فلا نخبره بما يعرفه.
+
+و`HAD_USER_KEY` علامة تقول: كان هنا شخص وخرج. بسببها لا تتذكر صفحة الدخول أي صفحة كانت مفتوحة، فلا يصل الشخص التالي إلى صفحة من خرج، ولو ضغط زر الرجوع. الشرح في القسم 4.10 من [`sign-in.md`](sign-in.md).
 
 ### 4.5 الـ tabs الأخرى: `other-tabs.ts`
 

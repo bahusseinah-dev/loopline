@@ -104,6 +104,7 @@ sequenceDiagram
 | `use-sign-in.ts` | طلب إرسال النموذج |
 | `sign-in-code-page.tsx` | ما يخص الدخول في صفحة الرمز المشتركة |
 | `require-user.tsx` | يحيط بكل صفحة تحتاج إلى دخول |
+| `first-page.ts` | أي صفحة تُفتح بعد الدخول |
 | `use-current-user.ts` | يسأل الخادم: من أنا؟ |
 | `session.ts` | ما يُنسى عندما تنتهي الجلسة أو يتغير المستخدم |
 | `create-query-client.ts` | يلاحظ نهاية الجلسة في جواب أي طلب |
@@ -456,7 +457,12 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
   // The user first: a lost connection later is an error too, but it signs nobody out.
   // With the key, React builds the page again for another user, and keeps nothing of the first.
   if (user) return <Outlet key={user.id} />;
-  if (user === null) return <Navigate to="/sign-in" replace />;
+  if (user === null) {
+    // In the router's state and never in the address: nobody can make a link that leads elsewhere.
+    const returnTo = returnToOf(queryClient, createPath(location));
+    const state = returnTo ? ({ returnTo } satisfies FormState) : null;
+    return <Navigate to="/sign-in" replace state={state} />;
+  }
 ```
 
 `user` لها ثلاث حالات، وكل واحدة لها معنى:
@@ -464,12 +470,45 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 | القيمة | معناها | ماذا نعرض؟ |
 |---|---|---|
 | مستخدم | هو داخل الموقع | الصفحة |
-| `null` | الخادم قال: لا أحد | صفحة الدخول، دون رسالة |
+| `null` | الخادم قال: لا أحد | صفحة الدخول |
 | `undefined` | لا نعرف بعد | «جارٍ التحميل…»، أو خطأ مع زر «إعادة المحاولة» |
 
 **لماذا نفرّق بين `null` و`undefined`؟** إذا انقطع الاتصال، فنحن لا نعرف من المستخدم. لو عاملناها مثل `null`، لأخرجنا مستخدمًا جلسته سليمة إلى صفحة الدخول.
 
 **انتبه:** `RequireUser` ليس هو الأمان. هو يقرر ما يظهر على الشاشة فقط. البيانات نفسها يحميها الخادم بـ `requireUser`، المشروح في [`sign-up.md`](sign-up.md).
+
+**العودة إلى الصفحة نفسها.** سارة ضغطت رابطًا إلى صفحة في شركتها، وهي ليست داخل الموقع. بعد الدخول يجب أن تصل إلى تلك الصفحة. لذلك يرسل `RequireUser` عنوانها إلى صفحة الدخول في `state` الـ router، بجانب الإيميل، فيبقى بعد التحديث وبعد صفحة الرمز.
+
+لكن العنوان ليس لكل من يدخل بعدها. هذه الدالة في `session.ts` تقرر ماذا نرسل:
+
+```ts
+export function returnToOf(queryClient: QueryClient, path: string): ReturnTo | undefined {
+  const userId = queryClient.getQueryData<string>(SESSION_ENDED_KEY);
+  if (userId !== undefined) return { path, userId };
+  return queryClient.getQueryData(HAD_USER_KEY) === true ? undefined : { path };
+}
+```
+
+| ماذا حدث؟ | ماذا نرسل؟ | من يعود إلى الصفحة؟ |
+|---|---|---|
+| زائر فتح رابطًا | العنوان | أي شخص يدخل |
+| انتهت جلسة سارة | العنوان مع معرّف سارة | سارة وحدها |
+| سارة سجّلت الخروج | لا شيء | لا أحد |
+
+ثم تستخدمه `firstPageFor`، في `first-page.ts`:
+
+```ts
+export function firstPageFor(user: User, returnTo?: ReturnTo): string {
+  if (user.companyId === null) return '/start';
+  if (!user.profileCompleted) return '/profile';
+  // The page of somebody else is not for this user.
+  const isTheirs = returnTo?.userId === undefined || returnTo.userId === user.id;
+  const page = returnTo && isTheirs ? pageInsideApp(returnTo.path) : undefined;
+  return page ?? companyPath(user.companyId);
+}
+```
+
+الخطوات الناقصة تأتي أولًا: الشركة، ثم الملف الشخصي. و`pageInsideApp` تقبل فقط عنوانًا داخل موقعنا. العنوان `//example.com` مثلًا يبدأ بـ `/`، لكنه عند المتصفح موقع آخر، فترفضه.
 
 ### 4.11 متى تنتهي الجلسة؟ وكيف نلاحظ؟
 
@@ -516,10 +555,12 @@ export function isUnauthenticated(error: unknown): boolean {
 
 ```ts
 export function endSession(queryClient: QueryClient): void {
-  if (!signedInUser(queryClient)) return;
+  const user = signedInUser(queryClient);
+  if (!user) return;
   const isSigningOut = queryClient.isMutating({ mutationKey: SIGN_OUT_KEY }) > 0;
   forgetLoadedData(queryClient);
-  if (!isSigningOut) queryClient.setQueryData(SESSION_ENDED_KEY, true);
+  if (!isSigningOut) queryClient.setQueryData(SESSION_ENDED_KEY, user.id);
+  queryClient.setQueryData(HAD_USER_KEY, true);
   // RequireUser sees this and opens the sign-in page.
   queryClient.setQueryData(CURRENT_USER_KEY, null);
 }
@@ -527,10 +568,10 @@ export function endSession(queryClient: QueryClient): void {
 
 1. إذا لم يكن أحد داخل الموقع، لا نفعل شيئًا. الزائر لا يرى «انتهت جلستك»، لأنه لم تكن له جلسة.
 2. ننسى كل البيانات المحمّلة.
-3. نكتب علامة تقول إن الجلسة انتهت، إلا إذا كان المستخدم يسجّل الخروج في هذه اللحظة. هو يعرف أنها انتهت.
+3. نكتب علامة تقول إن جلسة هذا الشخص انتهت، إلا إذا كان المستخدم يسجّل الخروج في هذه اللحظة. هو يعرف أنها انتهت.
 4. نجعل المستخدم `null`. يحدث render جديد لـ `RequireUser`، فيفتح صفحة الدخول.
 
-**وإذا فشلت خمسة طلبات في اللحظة نفسها؟** الأول يجعل المستخدم `null`. والأربعة الباقية تتوقف عند السطر الأول. فيحدث انتقال واحد، وتظهر رسالة واحدة.
+**وإذا فشلت خمسة طلبات في اللحظة نفسها؟** الأول يجعل المستخدم `null`. والأربعة الباقية تتوقف عند `if (!user) return`. فيحدث انتقال واحد، وتظهر رسالة واحدة.
 
 **وكيف يفرّق سؤال «من أنا؟» بين الزائر ومن انتهت جلسته؟** الخادم يجيب الاثنين بـ `UNAUTHENTICATED`. الفرق فيما كنا نعرفه من قبل، في `use-current-user.ts`:
 
@@ -624,6 +665,7 @@ export function forgetPreviousUser(queryClient: QueryClient, next: User): void {
 | `attempt-counter.test.ts` | العدّ، وإرجاع المكان، ونسيان ما انتهى |
 | `sign-in-page.test.tsx` | الصفحتان باللغتين، وكل رسالة، ومنع الضغط مرتين |
 | `session-end.test.tsx` | الزائر، ونهاية الجلسة، والشخص الآخر، وانقطاع الاتصال |
+| `return-to.test.tsx` و`first-page.test.ts` | العودة إلى الصفحة نفسها، ولمن، وأي عناوين مرفوضة |
 | `e2e/sign-in.spec.ts` | الرحلة في متصفح حقيقي مع cookies حقيقية |
 
 طريقة تشغيل اختبارات المتصفح في القسم 6 من [`sign-up-pages.md`](sign-up-pages.md).

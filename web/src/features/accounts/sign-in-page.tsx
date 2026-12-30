@@ -37,10 +37,10 @@ export function SignInPage() {
   const typedEmail = useWatch({ control, name: 'email' });
 
   // Also the way out on a known device, because useSignIn saves the user.
-  if (user) return <Navigate to={firstPageFor(user)} replace />;
+  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
 
   async function openCodePage(email: string) {
-    const state: FormState = { email };
+    const state: FormState = { email, returnTo: entered.returnTo };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-in', { replace: true, state });
     await navigate('/sign-in/code', { state });
@@ -118,7 +118,7 @@ export function SignInPage() {
         {t('signIn.noAccount')}{' '}
         <Link
           to="/sign-up"
-          state={{ email: typedEmail } satisfies FormState}
+          state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
           className="text-link font-medium underline underline-offset-4"
         >
           {t('signIn.createAccount')}

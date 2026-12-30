@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { createMemoryRouter, type RouteObject } from 'react-router';
+import { createMemoryRouter, type InitialEntry, type RouteObject } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { App } from '@/app.tsx';
@@ -146,7 +146,7 @@ function openApp({
   use = DATA_ROUTES,
   path = use === DATA_ROUTES ? '/start' : '/',
   browser = 'en',
-}: { use?: RouteObject[]; path?: string; browser?: string } = {}) {
+}: { use?: RouteObject[]; path?: InitialEntry; browser?: string } = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
   const router = createMemoryRouter(use, { initialEntries: [path] });
   const visited: string[] = [];
@@ -269,9 +269,9 @@ describe('the end of a session', () => {
 
     // A refresh keeps only the address and the router's state.
     const { pathname } = router.state.location;
-    expect(router.state.location.state).toBeNull();
+    const state: unknown = router.state.location.state;
     cleanup();
-    openApp({ path: pathname });
+    openApp({ path: { pathname, state } });
     await screen.findByLabelText('Email');
     expect(screen.queryByRole('alert')).toBeNull();
   });

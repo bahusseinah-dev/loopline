@@ -500,7 +500,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 ```tsx
   async function openCodePage({ name, email }: FormValues) {
-    const state: FormState = { name, email };
+    const state: FormState = { name, email, returnTo: entered.returnTo };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });
@@ -512,6 +512,7 @@ function waitText(t: TFunction, seconds: number): string {
 - السطر الأول يحفظ الاسم والإيميل في مكان النموذج نفسه. فإذا ضغط المستخدم زر الرجوع، يجدهما.
 - السطر الثاني يفتح صفحة الرمز.
 - كلمة المرور لا تدخل في `state` أبدًا، لأن المتصفح قد يحفظها.
+- `returnTo` هي الصفحة التي أرادها المستخدم قبل الدخول، إن وُجدت. شرحها في القسم 4.10 من [`sign-in.md`](sign-in.md).
 
 والصفحة الأخرى تقرأ ما وصلها:
 
@@ -524,7 +525,7 @@ function waitText(t: TFunction, seconds: number): string {
 **عند الـ render:** صفحة الرمز لا تناسب من هو داخل الموقع:
 
 ```tsx
-  if (user) return <Navigate to={firstPageFor(user)} replace />;
+  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
 ```
 
 `Navigate` component لا يعرض شيئًا. عندما يظهر، ينتقل فورًا. وبسبب `replace` لا يعيدك زر الرجوع إلى صفحة رمز انتهى عملها.

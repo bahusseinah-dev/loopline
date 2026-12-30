@@ -60,10 +60,10 @@ export function SignUpPage() {
   });
   const typedEmail = useWatch({ control, name: 'email' });
 
-  if (user) return <Navigate to={firstPageFor(user)} replace />;
+  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
 
   async function openCodePage({ name, email }: FormValues) {
-    const state: FormState = { name, email };
+    const state: FormState = { name, email, returnTo: entered.returnTo };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });
@@ -147,7 +147,7 @@ export function SignUpPage() {
         {t('signUp.haveAccount')}{' '}
         <Link
           to="/sign-in"
-          state={{ email: typedEmail } satisfies FormState}
+          state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
           className="text-link font-medium underline underline-offset-4"
         >
           {t('signUp.signIn')}

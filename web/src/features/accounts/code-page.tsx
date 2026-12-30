@@ -34,7 +34,7 @@ export function CodePage(props: {
 
   // Also the way out after the correct code, because useOpenCode saves the user. `replace` puts
   // the next page in the place of this one in the history, so Back does not return here.
-  if (user) return <Navigate to={firstPageFor(user)} replace />;
+  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
 
   // What the form shows again. Its address in the history has the same values.
   const back: FormState = { ...entered, email: data?.email ?? entered.email };

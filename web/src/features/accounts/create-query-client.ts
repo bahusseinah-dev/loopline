@@ -1,6 +1,6 @@
 import { MutationCache, QueryCache, QueryClient } from '@tanstack/react-query';
 import { isNotAMember, leaveCompany } from '@/features/companies/company-data.ts';
-import { endSession, isUnauthenticated } from './session.ts';
+import { endSession, HAD_USER_KEY, isUnauthenticated } from './session.ts';
 
 /**
  * The store of everything the app loads. It notices when any request says that
@@ -38,5 +38,7 @@ export function createQueryClient(): QueryClient {
       },
     },
   });
+  // No page reads it all the time, and React Query would forget it after five minutes.
+  queryClient.setQueryDefaults(HAD_USER_KEY, { gcTime: Infinity });
   return queryClient;
 }

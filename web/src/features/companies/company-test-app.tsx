@@ -1,13 +1,14 @@
 import {
   createCompanyRequestSchema,
   saveProfileRequestSchema,
+  signInRequestSchema,
   type CompanyResponse,
   type ErrorResponse,
   type UserResponse,
 } from '@loopline/shared';
 import { render, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { createMemoryRouter } from 'react-router';
+import { createMemoryRouter, type InitialEntry } from 'react-router';
 import { expect, vi } from 'vitest';
 import { App } from '@/app.tsx';
 import { createQueryClient } from '@/features/accounts/create-query-client.ts';
@@ -67,6 +68,10 @@ export function createTestServer() {
     sara,
     omar,
     signedIn: sara as User | undefined,
+    /** False: signing in needs the emailed code. */
+    knownDevice: true,
+    /** Who wrote a correct password and still needs the code. */
+    waitingForCode: undefined as User | undefined,
     sent: [] as Sent[],
     /** Used once instead of the normal answer, by 'POST /api/companies' and so on. */
     next: new Map<string, Answer>(),
@@ -97,6 +102,26 @@ export function createTestServer() {
     if (sent.request === 'POST /api/auth/sign-out') {
       server.signedIn = undefined;
       return ok({});
+    }
+    if (sent.request === 'POST /api/auth/sign-in') {
+      const { email } = signInRequestSchema.parse(sent.body);
+      const person = [sara, omar].find((one) => one.email === email);
+      if (!person) return failure(401, 'INVALID_CREDENTIALS')();
+      if (server.knownDevice) {
+        server.signedIn = person;
+        return ok({ status: 'signed_in', user: person });
+      }
+      server.waitingForCode = person;
+      return ok({ status: 'code_required', resendInSeconds: 60 });
+    }
+    const waiting = server.waitingForCode;
+    if (waiting && sent.request === 'GET /api/auth/sign-in') {
+      return ok({ email: waiting.email, resendInSeconds: 60, emailFailed: false });
+    }
+    if (waiting && sent.request === 'POST /api/auth/sign-in/verify') {
+      server.signedIn = waiting;
+      server.waitingForCode = undefined;
+      return ok({ user: waiting });
     }
     if (!user) return failure(401, 'UNAUTHENTICATED')();
     if (sent.userId !== null && sent.userId !== user.id) return failure(409, 'USER_CHANGED')();
@@ -155,7 +180,7 @@ export function createTestServer() {
 }
 
 /** One tab. Two calls are two tabs of the same browser. */
-export function openTab(path: string, { browser = 'en', use = routes } = {}) {
+export function openTab(path: InitialEntry, { browser = 'en', use = routes } = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
   const router = createMemoryRouter(use, { initialEntries: [path] });
   const queryClient = createQueryClient();
