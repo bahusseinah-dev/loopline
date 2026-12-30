@@ -1,5 +1,4 @@
 import type { ErrorResponse, UserResponse } from '@loopline/shared';
-import { QueryClient } from '@tanstack/react-query';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
@@ -7,7 +6,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app.tsx';
 import { createI18n } from '@/i18n/index.ts';
 import { routes } from '@/router.tsx';
-import { CURRENT_USER_KEY } from './use-current-user.ts';
+import { createQueryClient } from './create-query-client.ts';
+import { CURRENT_USER_KEY } from './session.ts';
 
 const SARA = { email: 'sara@example.com', password: 'camel under the moon' };
 const USER: UserResponse['user'] = {
@@ -46,6 +46,14 @@ const server = {
 let sentBodies: unknown[];
 let sentCodes: unknown[];
 
+/** As the real server: whoever has just signed in is the answer to the next "who am I?". */
+async function remember(answer: Promise<Response>): Promise<Response> {
+  const response = await answer;
+  const body = (await response.clone().json()) as object;
+  if ('user' in body) server.me.mockImplementation(success({ user: body.user }));
+  return response;
+}
+
 beforeEach(() => {
   sentBodies = [];
   sentCodes = [];
@@ -64,12 +72,12 @@ beforeEach(() => {
         return server.me();
       case 'POST /api/auth/sign-in':
         sentBodies.push(JSON.parse(init?.body as string));
-        return server.signIn();
+        return remember(server.signIn());
       case 'GET /api/auth/sign-in':
         return server.openCode();
       case 'POST /api/auth/sign-in/verify':
         sentCodes.push(JSON.parse(init?.body as string));
-        return server.verify();
+        return remember(server.verify());
       case 'POST /api/auth/sign-in/resend':
         return server.resend();
       case 'GET /health':
@@ -85,7 +93,7 @@ type PageOptions = { path?: string; browser?: string; state?: unknown };
 function openPage({ path = '/sign-in', browser = 'en', state = null }: PageOptions = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
   const router = createMemoryRouter(routes, { initialEntries: [{ pathname: path, state }] });
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
   render(<App i18n={createI18n()} queryClient={queryClient} router={router} />);
   return { user: userEvent.setup(), router, queryClient };
 }

@@ -1,40 +1,53 @@
-import type { HealthResponse } from '@loopline/shared';
-import { QueryClient } from '@tanstack/react-query';
+import type { HealthResponse, UserResponse } from '@loopline/shared';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from './app.tsx';
+import { createQueryClient } from './features/accounts/create-query-client.ts';
 import { createI18n } from './i18n/index.ts';
 import { routes } from './router.tsx';
 
-const fetchMock = vi.fn<typeof fetch>();
+const USER: UserResponse['user'] = {
+  id: '01a2c3cb-f5a2-798a-93b0-b48ae2ee0dea',
+  name: 'Sara',
+  email: 'sara@example.com',
+  locale: 'en',
+  profileCompleted: false,
+};
+
+/** The answers of /health. Who is signed in is always Sara: features/accounts tests the rest. */
+const fetchMock = vi.fn<() => Promise<Response>>();
 
 function answer(body: HealthResponse, status = 200) {
   return Promise.resolve(Response.json(body, { status }));
 }
 
-function openApp({ path = '/', browser = ['en-US'] } = {}) {
+async function openApp({ path = '/', browser = ['en-US'] } = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(browser);
   render(
     <App
       i18n={createI18n()}
-      queryClient={new QueryClient()}
+      queryClient={createQueryClient()}
       router={createMemoryRouter(routes, { initialEntries: [path] })}
     />,
   );
+  // The home page waits for the answer about the user.
+  await screen.findByRole('heading', { level: 1 });
 }
 
 beforeEach(() => {
   fetchMock.mockReset();
   fetchMock.mockImplementation(() => answer({ status: 'ok', database: 'ok' }));
-  vi.stubGlobal('fetch', fetchMock);
+  vi.stubGlobal('fetch', (path: string) =>
+    path === '/api/auth/me' ? Promise.resolve(Response.json({ user: USER })) : fetchMock(),
+  );
 });
 
 describe('language', () => {
   it('the switch changes the text, lang and dir, and back again', async () => {
     const user = userEvent.setup();
-    openApp();
+    await openApp();
     const html = document.documentElement;
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to Loopline');
@@ -49,19 +62,19 @@ describe('language', () => {
     expect([html.lang, html.dir]).toEqual(['en', 'ltr']);
   });
 
-  it('starts in the language of the browser', () => {
-    openApp({ browser: ['ar-SY'] });
+  it('starts in the language of the browser', async () => {
+    await openApp({ browser: ['ar-SY'] });
 
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByRole('button', { name: 'English' })).toBeTruthy();
   });
 
   it('remembers the choice after a reload, whatever the browser prefers', async () => {
-    openApp();
+    await openApp();
     await userEvent.click(screen.getByRole('button', { name: 'العربية' }));
 
     cleanup();
-    openApp();
+    await openApp();
 
     expect(document.documentElement.lang).toBe('ar');
   });
@@ -70,7 +83,7 @@ describe('language', () => {
 describe('keyboard', () => {
   it('reaches skip link, product name and switch in order, and Enter switches', async () => {
     const user = userEvent.setup();
-    openApp();
+    await openApp();
 
     await user.tab();
     expect(document.activeElement).toBe(screen.getByRole('link', { name: 'Skip to content' }));
@@ -86,7 +99,7 @@ describe('keyboard', () => {
 
 describe('pages', () => {
   it('an unknown address shows the not-found page, with a way home', async () => {
-    openApp({ path: '/no/such/page' });
+    await openApp({ path: '/no/such/page' });
 
     expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Page not found');
     await waitFor(() => {
@@ -94,7 +107,7 @@ describe('pages', () => {
     });
 
     await userEvent.click(screen.getByRole('link', { name: 'Back to the home page' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to Loopline');
+    expect((await screen.findByText('Welcome to Loopline')).tagName).toBe('H1');
   });
 });
 
@@ -102,9 +115,16 @@ describe('server status', () => {
   const status = () => screen.getByRole('status').textContent;
 
   it('shows loading, then running', async () => {
-    openApp();
+    let finish: (response: Response) => void = () => undefined;
+    fetchMock.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    await openApp();
 
     expect(status()).toBe('Checking the server…');
+    finish(await answer({ status: 'ok', database: 'ok' }));
     await waitFor(() => {
       expect(status()).toBe('The server is running.');
     });
@@ -112,7 +132,7 @@ describe('server status', () => {
 
   it('tells a database problem apart from a server problem', async () => {
     fetchMock.mockImplementation(() => answer({ status: 'error', database: 'error' }, 503));
-    openApp();
+    await openApp();
 
     await waitFor(() => {
       expect(status()).toBe('The server is running, but it cannot reach the database.');
@@ -124,7 +144,7 @@ describe('server status', () => {
     ['the empty 500 of the Vite proxy', () => Promise.resolve(new Response('', { status: 500 }))],
   ])('shows an error on %s, and recovers with the button', async (_name, failure) => {
     fetchMock.mockImplementationOnce(failure);
-    openApp();
+    await openApp();
     await waitFor(() => {
       expect(status()).toBe('The server cannot be reached.');
     });

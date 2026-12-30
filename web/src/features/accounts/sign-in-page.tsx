@@ -1,5 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { signInRequestSchema, type SignInRequest } from '@loopline/shared';
+import { useQueryClient } from '@tanstack/react-query';
+import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Link, Navigate, useLocation, useNavigate } from 'react-router';
@@ -11,6 +13,7 @@ import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { firstPageFor } from './first-page.ts';
 import { readFormState, type FormState } from './form-state.ts';
+import { forgetSessionEnded, hasSessionEnded } from './session.ts';
 import { useCurrentUser } from './use-current-user.ts';
 import { useSignIn } from './use-sign-in.ts';
 
@@ -21,6 +24,12 @@ export function SignInPage() {
   const entered = readFormState(useLocation().state);
   const { data: user } = useCurrentUser();
   const signIn = useSignIn();
+  const queryClient = useQueryClient();
+  // Remembered by this page alone. Whoever opens it again later does not see the message.
+  const [sessionEnded] = useState(() => hasSessionEnded(queryClient));
+  useEffect(() => {
+    forgetSessionEnded(queryClient);
+  }, [queryClient]);
   const { register, handleSubmit, control, formState } = useForm<SignInRequest>({
     resolver: zodResolver(signInRequestSchema),
     defaultValues: { email: entered.email ?? '', password: '' },
@@ -58,7 +67,9 @@ export function SignInPage() {
       return t('errors.invalidCredentials');
     }
     if (error) return errorText(tCommon, error);
-    return entered.ended === true && signIn.isIdle ? t('errors.signInEnded') : undefined;
+    if (!signIn.isIdle) return undefined;
+    if (sessionEnded) return t('errors.sessionEnded');
+    return entered.ended === true ? t('errors.signInEnded') : undefined;
   }
 
   const box = boxText();

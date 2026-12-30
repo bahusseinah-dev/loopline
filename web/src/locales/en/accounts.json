@@ -57,6 +57,7 @@
     "signUpEnded": "This sign-up has ended. Fill in the form again.",
     "passwordRequired": "Enter your password.",
     "invalidCredentials": "Email or password is incorrect",
-    "signInEnded": "This sign-in has ended. Sign in again."
+    "signInEnded": "This sign-in has ended. Sign in again.",
+    "sessionEnded": "Your session has ended. Sign in again."
   }
 }

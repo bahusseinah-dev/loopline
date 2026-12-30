@@ -44,6 +44,17 @@ To protect your account, we limit how many wrong passwords can be tried and how 
 
 People who share one internet connection, for example in an office, also share a part of this limit.
 
+## "Your session has ended"
+
+You were signed in, and Loopline does not know this session any more. Sign in again. This happens when:
+
+- 30 days passed since you signed in,
+- you deleted the cookies of your browser.
+
+If your internet connection is lost, you stay signed in. When a page cannot open without it, "Something went wrong" appears. Press "Try again" when the connection is back.
+
 ## Several people use this browser
 
 Each person confirms the browser once with their own code. We remember the last 5 people. When you sign in, the person who was signed in before you is signed out of this browser.
+
+This counts for all tabs of the browser. If the person before you left a tab open, it changes to your account when you go back to it. It then shows your data, and nothing of theirs.

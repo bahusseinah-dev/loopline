@@ -57,3 +57,49 @@ test.describe('ar-SY', () => {
     await expect(page).toHaveURL('/');
   });
 });
+
+test.describe('en-US', () => {
+  test.use({ locale: 'en-US' });
+
+  test('a wrong password, the correct one, and then the session ends', async ({
+    page,
+    context,
+  }) => {
+    const email = newEmailAddress();
+    await page.goto('/sign-up');
+    await page.getByLabel('Name', { exact: true }).fill('Sara');
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+    await page.getByRole('button', { name: 'Create account' }).click();
+    await page.getByLabel('Code', { exact: true }).fill((await readCodeEmail(email)).code);
+    await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+    const home = page.getByRole('heading', { name: 'Welcome to Loopline' });
+    await expect(home).toBeVisible();
+
+    // Never signed in on this page since it was loaded, so there is no message.
+    await context.clearCookies({ name: 'loopline_session' });
+    await page.goto('/');
+    await expect(page).toHaveURL('/sign-in');
+    const password = page.getByLabel('Password', { exact: true });
+    await expect(password).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+
+    await page.getByLabel('Email', { exact: true }).fill(email);
+    await password.fill('camel under the sun');
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect');
+    await password.fill(PASSWORD);
+    await page.getByRole('button', { name: 'Sign in' }).click();
+    await expect(home).toBeVisible();
+
+    // The app asks who the user is when somebody comes back to the tab.
+    await context.clearCookies({ name: 'loopline_session' });
+    await page.evaluate(`window.dispatchEvent(new Event('visibilitychange'))`);
+    await expect(page).toHaveURL('/sign-in');
+    await expect(page.getByRole('alert')).toHaveText('Your session has ended. Sign in again.');
+
+    await page.reload();
+    await expect(password).toBeVisible();
+    await expect(page.getByRole('alert')).toHaveCount(0);
+  });
+});

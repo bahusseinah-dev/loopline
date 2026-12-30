@@ -1,5 +1,4 @@
 import type { ErrorResponse, OpenCodeResponse, UserResponse } from '@loopline/shared';
-import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
@@ -7,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app.tsx';
 import { createI18n } from '@/i18n/index.ts';
 import { routes } from '@/router.tsx';
-import { CURRENT_USER_KEY } from './use-current-user.ts';
+import { createQueryClient } from './create-query-client.ts';
+import { CURRENT_USER_KEY } from './session.ts';
 
 const USER: UserResponse['user'] = {
   id: '01a2c3cb-f5a2-798a-93b0-b48ae2ee0dea',
@@ -44,6 +44,14 @@ const server = {
 };
 let sentCodes: unknown[];
 
+/** As the real server: whoever has just signed in is the answer to the next "who am I?". */
+async function remember(answer: Promise<Response>): Promise<Response> {
+  const response = await answer;
+  const body = (await response.clone().json()) as object;
+  if ('user' in body) server.me.mockImplementation(success({ user: body.user }));
+  return response;
+}
+
 beforeEach(() => {
   // The clock moves only when a test moves it, except for the waiting inside Testing Library.
   vi.useFakeTimers({ shouldAdvanceTime: true });
@@ -64,7 +72,7 @@ beforeEach(() => {
         return server.signUp();
       case 'POST /api/auth/sign-up/verify':
         sentCodes.push(JSON.parse(init?.body as string));
-        return server.verify();
+        return remember(server.verify());
       case 'POST /api/auth/sign-up/resend':
         return server.resend();
       case 'GET /health':
@@ -90,7 +98,7 @@ function openPage({ browser = 'en', state = STATE }: PageOptions = {}) {
     ],
     initialIndex: 1,
   });
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
   render(<App i18n={createI18n()} queryClient={queryClient} router={router} />);
   const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
   return { user, router, queryClient };
@@ -433,7 +441,7 @@ describe('changing the email', () => {
     async (way) => {
       vi.spyOn(navigator, 'languages', 'get').mockReturnValue(['en']);
       const router = createMemoryRouter(routes, { initialEntries: ['/sign-up'] });
-      render(<App i18n={createI18n()} queryClient={new QueryClient()} router={router} />);
+      render(<App i18n={createI18n()} queryClient={createQueryClient()} router={router} />);
       const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime.bind(vi) });
       await user.type(await field('Name'), 'Sara');
       await user.type(await field('Email'), STATE.email);
