@@ -183,7 +183,7 @@ sequenceDiagram
 **القواعد:** لا نكتبها هنا. هي في `shared/src/accounts.ts`، والخادم يستخدمها نفسها:
 
 ```ts
-const nameSchema = z
+export const nameSchema = z
   .string()
   .trim()
   .min(1)

@@ -423,7 +423,7 @@ erDiagram
 | `tenant_id` | uuid | FK → `companies`؛ إجباري |  |
 | `user_id` | uuid | FK → `users`؛ إجباري |  |
 | `role` | text | إجباري؛ القيم: `ceo`، `employee` |  |
-| `started_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+| `started_at` | timestamptz | إجباري؛ افتراضي `now()` | عند منشئ الشركة يساوي `companies.created_at`، وبه يُعرف من أنشأها (القرار 149) |
 | `ended_at` | timestamptz |  | فارغ = عضوية فعّالة؛ والعائد يأخذ عضوية جديدة |
 
 - `UNIQUE INDEX (tenant_id, user_id) WHERE ended_at IS NULL`

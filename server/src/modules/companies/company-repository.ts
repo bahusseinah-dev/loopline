@@ -1,6 +1,7 @@
 import { and, eq, isNull } from 'drizzle-orm';
-import type { Db } from '../../db/client.ts';
-import { companies, memberships, type TenantId } from '../../db/schema.ts';
+import type { Db, Tx } from '../../db/client.ts';
+import { companies, memberships, users, type TenantId } from '../../db/schema.ts';
+import { signedInUser, type SignedInUser } from '../accounts/session-repository.ts';
 
 // Every function on a table of a company takes `{ tenantId, ... }` as one object. Lint then
 // refuses a function that takes the company and forgets to use it.
@@ -39,4 +40,37 @@ export async function findCompany(
     .from(companies)
     .where(eq(companies.id, tenantId));
   return company;
+}
+
+/** Its id is the `tenantId` of everything that is added to it. */
+export async function insertCompany(
+  tx: Tx,
+  company: { name: string; createdAt: Date },
+): Promise<TenantId> {
+  const [row] = await tx.insert(companies).values(company).returning({ id: companies.id });
+  if (row === undefined) throw new Error('the company was not returned');
+  return row.id;
+}
+
+export async function insertMembership(
+  tx: Tx,
+  {
+    tenantId,
+    ...membership
+  }: { tenantId: TenantId; userId: string; role: Membership['role']; startedAt: Date },
+): Promise<void> {
+  await tx.insert(memberships).values({ tenantId, ...membership });
+}
+
+/** The company that this person's next sign-in opens. */
+export async function saveLastCompany(
+  tx: Tx,
+  { tenantId, userId }: { tenantId: TenantId; userId: string },
+): Promise<SignedInUser | undefined> {
+  const [user] = await tx
+    .update(users)
+    .set({ lastCompanyId: tenantId })
+    .where(eq(users.id, userId))
+    .returning(signedInUser);
+  return user;
 }

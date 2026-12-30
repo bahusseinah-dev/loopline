@@ -232,9 +232,10 @@ These apply to every use case and are not repeated below.
 - **Actor:** registered user
 - **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open UC06 if `profile_completed_at` is null, then the welcome page of the new company (D133, D135).
 - **Alt:** a user with no company and no pending invitation sees the choice "Create a company" or "I have an invitation". A pending invitation for their email is shown first (D34).
-- **Errors:** `VALIDATION`: empty name.
+- **Alt (double click):** the same person sends the same name again within one minute → the company that was just created, with the same answer, and nothing new is added. Only a company that this person created and is still an active member of (D149).
+- **Errors:** `VALIDATION`: the name is empty, over 100 characters, or not one line. `USER_CHANGED`: the form was opened for another person (D147). `TOO_MANY_ATTEMPTS` (HTTP 429): 10 new companies by this person in the last 24 hours; carries `retryAfterSeconds` (D149).
 - **Writes:** `companies`, `memberships`, `users.last_company_id`
-- **Refs:** S2.1, D34, D133, D135
+- **Refs:** S2.1, D34, D133, D135, D149
 
 ### UC09 — Respond to an invitation · الرد على دعوة: قبول أو رفض
 - **Actor:** registered user whose email is the invited email

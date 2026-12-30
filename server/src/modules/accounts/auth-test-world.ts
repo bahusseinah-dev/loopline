@@ -6,6 +6,7 @@ import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
 import { createEmailService } from '../../email/email-service.ts';
 import { createMemoryLogger } from '../../test-utils.ts';
 import { createCompanyArea } from '../companies/company-area.ts';
+import { createCompaniesRouter } from '../companies/company-routes.ts';
 import { createCompanyService } from '../companies/company-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
@@ -96,6 +97,7 @@ export async function inAuthWorld(
     const service = createSignUpService({ db, verificationCodes, sessions, now });
     const signInService = createSignInService({ db, verificationCodes, sessions, limits, now });
     const profiles = createProfileService({ db, now });
+    const companies = createCompanyService({ db, now });
     const startServer = () =>
       createApp({
         logger,
@@ -109,8 +111,9 @@ export async function inAuthWorld(
           limits,
         }),
         profileRouter: createProfileRouter({ profiles, sessions }),
+        companiesRouter: createCompaniesRouter({ companies, sessions }),
         companyArea: createCompanyArea({
-          companies: createCompanyService({ db }),
+          companies,
           sessions,
           testRouters: options.companyRouters ?? {},
         }),

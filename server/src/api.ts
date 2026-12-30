@@ -6,12 +6,14 @@ import { notFound } from './middleware/not-found.ts';
 export function createApiRouter(options: {
   authRouter: Router;
   profileRouter: Router;
+  companiesRouter: Router;
   companyArea: Router;
 }): Router {
   const router = Router();
 
   router.use('/auth', options.authRouter);
   router.use('/profile', options.profileRouter);
+  router.use('/companies', options.companiesRouter);
   router.use(options.companyArea);
 
   // The app has its own notFound too. This one makes sure an unknown /api address always gets
