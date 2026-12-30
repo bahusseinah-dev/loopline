@@ -307,7 +307,8 @@ export function hashToken(token: string): string {
 
 ```ts
     const account =
-      purpose === 'sign_up' ? await findAccountByEmail(tx, recipient.email) : undefined;
+      purpose === 'new_device' ? undefined : await findAccountByEmail(tx, recipient.email);
+    // ...
     if (account !== undefined) {
       return {
         to: account.email,
@@ -317,6 +318,7 @@ export function hashToken(token: string): string {
     }
 ```
 
+- لا نبحث عن حساب عند الدخول من جهاز جديد، لأن المستخدم معروف. والجزء الناقص مكان `// ...` يخص إعادة تعيين كلمة المرور.
 - إذا وُجد حساب، تصل إلى صاحبه رسالة «لديك حساب بالفعل»، بلغته هو.
 - الرمز يُنشأ وتُحفظ بصمته كالعادة، لكنه **لا يُرسل إلى أحد**.
 - المتصفح يرى الجواب نفسه، والـ cookie نفسها، والأخطاء نفسها عند رمز خاطئ.

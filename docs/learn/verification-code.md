@@ -93,7 +93,7 @@ sequenceDiagram
 
 | العمود | معناه |
 |---|---|
-| `sign_up_attempt_id` أو `user_id` | صاحب الرمز. واحد منهما فقط ممتلئ |
+| `sign_up_attempt_id` أو `user_id` أو `password_reset_attempt_id` | صاحب الرمز. واحد منها فقط ممتلئ، حسب `purpose` |
 | `email_id` | الإيميل الذي حمل الرمز |
 | `code_hash` | البصمة، لا الرمز |
 | `failed_attempts` | عدد المحاولات الخاطئة |
@@ -164,11 +164,14 @@ export function codeMatches(storedHash: string, input: HashInput): boolean {
 كل عملية على الرمز تبدأ بهذه الدالة. وهذا جزء التسجيل منها، في `verification-code-repository.ts`:
 
 ```ts
-      ? await tx
-          .select({ email: signUpAttempts.email, locale: signUpAttempts.locale })
-          .from(signUpAttempts)
-          .where(eq(signUpAttempts.id, owner.signUpAttemptId))
-          .for('update')
+    case 'sign_up': {
+      const [row] = await tx
+        .select({ email: signUpAttempts.email, locale: signUpAttempts.locale })
+        .from(signUpAttempts)
+        .where(eq(signUpAttempts.id, owner.signUpAttemptId))
+        .for('update');
+      return row;
+    }
 ```
 
 - `select` تقرأ الإيميل واللغة من صف محاولة التسجيل.
@@ -216,7 +219,7 @@ function resendWaitSeconds(newest: NewestCode | undefined, now: Date): number {
 ```
 
 - إذا أُرسل رمز منذ أقل من 60 ثانية، نتوقف ولا نحفظ شيئًا. الرمز السابق ما زال يعمل.
-- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. رسائل التسجيل لها عدد، ورموز الجهاز الجديد لها عدد آخر. شرحها في [`sign-up.md`](sign-up.md).
+- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. لرسائل التسجيل عدد، ولرموز الجهاز الجديد عدد، ولرسائل إعادة تعيين كلمة المرور عدد. شرحها في [`sign-up.md`](sign-up.md).
 - `expireOpenCodes` تنهي الرموز القديمة.
 
 وهكذا تنتهي الرموز القديمة:
@@ -313,7 +316,7 @@ sequenceDiagram
     const recipient = await lockOwner(tx, owner);
     if (recipient === undefined) throw new Error('the owner of the code does not exist');
     // Always after the owner's lock, never before it, so two requests cannot block each other.
-    if (owner.purpose === 'sign_up') await lockAddress(tx, recipient.email);
+    if (owner.purpose !== 'new_device') await lockAddress(tx, recipient.email);
     const now = clock();
 ```
 

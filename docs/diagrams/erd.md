@@ -2,7 +2,7 @@
 
 > الحالة: معتمد · 2026-12-26 · المخرج 7 من Sprint 0
 
-30 جدولًا تغطي الإصدار الأول. كل جدول مكتوب معه مصدره من الـ Stories والقرارات.
+31 جدولًا تغطي الإصدار الأول. كل جدول مكتوب معه مصدره من الـ Stories والقرارات.
 
 ## قواعد عامة
 
@@ -104,10 +104,19 @@ erDiagram
         timestamptz expires_at
         timestamptz created_at
     }
+    password_reset_attempts {
+        uuid id PK
+        text token_hash UK
+        text email
+        text locale
+        timestamptz expires_at
+        timestamptz created_at
+    }
     verification_codes {
         uuid id PK
         uuid user_id FK
         uuid sign_up_attempt_id FK
+        uuid password_reset_attempt_id FK
         uuid email_id FK
         text purpose
         text code_hash
@@ -150,6 +159,7 @@ erDiagram
     users ||--o{ sign_in_attempts : user_id
     users |o--o{ verification_codes : user_id
     sign_up_attempts |o--o{ verification_codes : sign_up_attempt_id
+    password_reset_attempts |o--o{ verification_codes : password_reset_attempt_id
     emails ||--o{ verification_codes : email_id
     users ||--o{ guide_views : user_id
     users |o--o{ error_logs : user_id
@@ -221,7 +231,7 @@ erDiagram
 | `user_id` | uuid | FK → `users`؛ إجباري |  |
 | `token_hash` | text | فريد؛ إجباري |  |
 | `expires_at` | timestamptz | إجباري |  |
-| `revoked_at` | timestamptz |  | عند الخروج أو تغيير كلمة المرور، أو عند دخول جديد في المتصفح نفسه (القرار 144) |
+| `revoked_at` | timestamptz |  | عند الخروج أو إعادة تعيين كلمة المرور، أو عند دخول جديد في المتصفح نفسه (القرار 144) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `INDEX (user_id)`
@@ -261,15 +271,33 @@ erDiagram
 - الرمز نفسه في `verification_codes` ويتبع المستخدم لا المحاولة، فيعمل مع أي محاولة مفتوحة له.
 - المحاولة تُحذف بعد الرمز الصحيح، وكل دخول من جهاز جديد يحذف محاولات المستخدم نفسه المنتهية.
 
-### `verification_codes` — رموز التحقق
+### `password_reset_attempts` — محاولات إعادة تعيين كلمة المرور
 
-المصدر: S1.3–S1.5، القرارات 28 و138 و139
+المصدر: S1.5، القرار 153
+
+من نسي كلمة المرور وبقي عليه الرمز وكلمة المرور الجديدة. لا يذكر الصف إن كان للإيميل حساب أم لا.
 
 | العمود | النوع | القيود | ملاحظة |
 |---|---|---|---|
 | `id` | uuid | PK |  |
-| `user_id` | uuid | FK → `users` | فارغ في رموز التسجيل، لأن الحساب لم يُنشأ بعد |
-| `sign_up_attempt_id` | uuid | FK → `sign_up_attempts` | لرموز التسجيل فقط |
+| `token_hash` | text | فريد؛ إجباري | المتصفح يحمل الرمز المميز في cookie، وهنا تشفيره فقط |
+| `email` | text | إجباري | كما كتبه الشخص. ليس فريدًا: لكل طلب محاولته |
+| `locale` | text | إجباري؛ القيم: `ar`، `en` | لغة الصفحة، للإيميل الذي ليس له حساب |
+| `expires_at` | timestamptz | إجباري | بعد ساعة، أو عند نجاح إعادة تعيين للإيميل نفسه |
+| `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+
+- كل طلب جديد يحذف المحاولات التي انتهت قبل أكثر من يوم، مع رموزها وإيميلاتها.
+
+### `verification_codes` — رموز التحقق
+
+المصدر: S1.3–S1.5، القرارات 28 و138 و139 و153
+
+| العمود | النوع | القيود | ملاحظة |
+|---|---|---|---|
+| `id` | uuid | PK |  |
+| `user_id` | uuid | FK → `users` | لرموز الجهاز الجديد فقط |
+| `sign_up_attempt_id` | uuid | FK → `sign_up_attempts` | لرموز التسجيل فقط، لأن الحساب لم يُنشأ بعد |
+| `password_reset_attempt_id` | uuid | FK → `password_reset_attempts` | لرموز إعادة تعيين كلمة المرور فقط، لأن الإيميل قد لا يكون له حساب |
 | `email_id` | uuid | FK → `emails`؛ إجباري | الإيميل الذي حمل الرمز؛ حالته تحدد متى يُسمح برمز جديد (القرار 138) |
 | `purpose` | text | إجباري؛ القيم: `sign_up`، `new_device`، `password_reset` |  |
 | `code_hash` | text | إجباري | الرمز لا يُخزَّن كما هو |
@@ -280,7 +308,8 @@ erDiagram
 
 - `INDEX (user_id, purpose)`
 - `INDEX (sign_up_attempt_id)`
-- `CHECK`: رمز `sign_up` له `sign_up_attempt_id` دون `user_id`، وكل رمز آخر له `user_id` دون `sign_up_attempt_id`
+- `INDEX (password_reset_attempt_id)`
+- `CHECK`: لكل رمز صاحب واحد حسب غرضه: `sign_up` له `sign_up_attempt_id`، و`new_device` له `user_id`، و`password_reset` له `password_reset_attempt_id`، والعمودان الآخران فارغان
 
 ### `emails` — الإيميلات المرسلة
 

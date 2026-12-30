@@ -57,6 +57,13 @@
       "when": 1798648005632,
       "tag": "0007_companies_and_memberships",
       "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1798674851004,
+      "tag": "0008_password_reset_attempts",
+      "breakpoints": true
     }
   ]
 }

@@ -3,6 +3,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  foreignKey,
   index,
   integer,
   pgTable,
@@ -183,14 +184,36 @@ export const signInAttempts = pgTable(
   (table) => [index('sign_in_attempts_user_id_index').on(table.userId)],
 );
 
+/**
+ * Someone who forgot their password and still has to enter the code and a new one. Also for an
+ * email without an account. It does not say which: nobody may learn that from us (D153).
+ */
+export const passwordResetAttempts = pgTable(
+  'password_reset_attempts',
+  {
+    id: id(),
+    /** Hash of the token in the browser's cookie. The token itself is never stored. */
+    tokenHash: text('token_hash').notNull().unique('password_reset_attempts_token_hash_unique'),
+    /** As typed. The account can have it in another letter case. */
+    email: text('email').notNull(),
+    /** The language of the page, for the email to an address without an account. */
+    locale: text('locale', { enum: ['ar', 'en'] }).notNull(),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [check('password_reset_attempts_locale_check', sql`${table.locale} in ('ar', 'en')`)],
+);
+
 export const verificationCodes = pgTable(
   'verification_codes',
   {
     id: id(),
-    /** Null for sign-up codes: there is no user yet. */
+    /** Only for new-device codes. The other two may have no user. */
     userId: uuid('user_id').references(() => users.id),
     /** Only for sign-up codes. */
     signUpAttemptId: uuid('sign_up_attempt_id').references(() => signUpAttempts.id),
+    /** Only for password-reset codes. */
+    passwordResetAttemptId: uuid('password_reset_attempt_id'),
     /** The email that carried the code. Its status decides when a new code may be sent (D138). */
     emailId: uuid('email_id')
       .notNull()
@@ -203,18 +226,25 @@ export const verificationCodes = pgTable(
     createdAt: createdAt(),
   },
   (table) => [
+    // The name that Drizzle would choose is too long for PostgreSQL, which would cut it.
+    foreignKey({
+      name: 'verification_codes_password_reset_attempt_id_fk',
+      columns: [table.passwordResetAttemptId],
+      foreignColumns: [passwordResetAttempts.id],
+    }),
     index('verification_codes_user_id_purpose_index').on(table.userId, table.purpose),
     index('verification_codes_sign_up_attempt_id_index').on(table.signUpAttemptId),
+    index('verification_codes_password_reset_attempt_id_index').on(table.passwordResetAttemptId),
     check(
       'verification_codes_purpose_check',
       sql`${table.purpose} in ('sign_up', 'new_device', 'password_reset')`,
     ),
-    // A sign-up code belongs to an attempt, and every other code to a user. Never both or none.
+    // Each purpose has its own kind of owner. Never another one, two or none.
     check(
       'verification_codes_owner_check',
-      sql`case when ${table.purpose} = 'sign_up'
-        then ${table.signUpAttemptId} is not null and ${table.userId} is null
-        else ${table.userId} is not null and ${table.signUpAttemptId} is null end`,
+      sql`(${table.signUpAttemptId} is not null) = (${table.purpose} = 'sign_up')
+        and (${table.userId} is not null) = (${table.purpose} = 'new_device')
+        and (${table.passwordResetAttemptId} is not null) = (${table.purpose} = 'password_reset')`,
     ),
   ],
 );

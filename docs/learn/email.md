@@ -254,7 +254,7 @@ export async function insertPendingEmail(
 - `insert(emails)` تضيف صفًا إلى جدول `emails`.
 - `values` فيها العنوان ونوع الرسالة ووقت الحفظ فقط.
 - لا نكتب `status` هنا، لأن قاعدة البيانات تضع `pending` تلقائيًا، وتضع `attempts` صفرًا.
-- `EmailTemplate` نوع يسمح بثلاثة أسماء فقط للرسالة: `sign_up_code` أو `new_device_code` أو `account_exists`.
+- `EmailTemplate` نوع يسمح بستة أسماء فقط للرسالة: `sign_up_code` و`new_device_code` و`password_reset_code` و`account_exists` و`no_account` و`password_changed`.
 - `returning` تطلب من قاعدة البيانات أن تعيد رقم الصف.
 - النتيجة قائمة، فنأخذ أول عنصر منها بكتابة `[row]`.
 
