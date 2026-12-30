@@ -89,8 +89,14 @@ test.describe('en-US', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect');
     await password.fill(PASSWORD);
+    // After signing in the app also asks who the user is. While that request runs, coming back to
+    // the tab would send no second one, and nobody would notice that the cookie is gone.
+    const whoAmI = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/auth/me' && response.ok(),
+    );
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(home).toBeVisible();
+    await whoAmI;
 
     // The app asks who the user is when somebody comes back to the tab.
     await context.clearCookies({ name: 'loopline_session' });
