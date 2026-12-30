@@ -24,6 +24,30 @@ const id = () => uuid('id').primaryKey().$defaultFn(randomUUIDv7);
 const time = (name: string) => timestamp(name, { withTimezone: true });
 const createdAt = () => time('created_at').notNull().defaultNow();
 
+/**
+ * The id of a company, as proof that somebody may use it. A plain string does not fit, so the id
+ * of a user or text from a request cannot be passed by mistake. Only two places may create one:
+ * the membership check of a request, and creating a company.
+ */
+export type TenantId = string & { readonly __brand: 'TenantId' };
+
+export const companies = pgTable('companies', {
+  /** This is `tenant_id` in every table that belongs to a company. */
+  id: uuid('id')
+    .$type<TenantId>()
+    .primaryKey()
+    .$defaultFn(() => randomUUIDv7() as TenantId),
+  name: text('name').notNull(),
+  createdAt: createdAt(),
+});
+
+// Every table that belongs to a company has this column. schema.test.ts checks it.
+const tenantId = () =>
+  uuid('tenant_id')
+    .$type<TenantId>()
+    .notNull()
+    .references(() => companies.id);
+
 export const users = pgTable(
   'users',
   {
@@ -37,7 +61,13 @@ export const users = pgTable(
     avatarUrl: text('avatar_url'),
     locale: text('locale', { enum: ['ar', 'en'] }).notNull(),
     isSystemAdmin: boolean('is_system_admin').notNull().default(false),
-    // last_company_id comes with the companies table, in task 18.
+    /**
+     * Only a hint for which company to open first. It does not say that the user is still a
+     * member.
+     */
+    lastCompanyId: uuid('last_company_id')
+      .$type<TenantId>()
+      .references(() => companies.id),
     /** Null until the name and specialties step is saved (D133). */
     profileCompletedAt: time('profile_completed_at'),
     createdAt: createdAt(),
@@ -55,6 +85,27 @@ const userId = () =>
   uuid('user_id')
     .notNull()
     .references(() => users.id);
+
+/** One period of a person in a company. Somebody who comes back gets a new row (D116). */
+export const memberships = pgTable(
+  'memberships',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    userId: userId(),
+    role: text('role', { enum: ['ceo', 'employee'] }).notNull(),
+    startedAt: time('started_at').notNull().defaultNow(),
+    /** Null while the person is a member. */
+    endedAt: time('ended_at'),
+  },
+  (table) => [
+    uniqueIndex('memberships_tenant_id_user_id_active_unique')
+      .on(table.tenantId, table.userId)
+      .where(sql`${table.endedAt} is null`),
+    index('memberships_user_id_index').on(table.userId),
+    check('memberships_role_check', sql`${table.role} in ('ceo', 'employee')`),
+  ],
+);
 
 /**
  * No rows can mean two things: "I don't code", or not saved yet. users.profile_completed_at tells

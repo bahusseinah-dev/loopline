@@ -4,7 +4,9 @@ import { DatabaseError } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from './client.ts';
 import {
+  companies,
   emails,
+  memberships,
   sessions,
   signInAttempts,
   signUpAttempts,
@@ -12,6 +14,7 @@ import {
   users,
   userSpecialties,
   verificationCodes,
+  type TenantId,
 } from './schema.ts';
 import { openTestDatabase, withRollback, type Tx } from './test-database.ts';
 
@@ -63,13 +66,20 @@ async function addAttempt(tx: Tx): Promise<string> {
   return attempt.id;
 }
 
-type Refs = { userId: string; emailId: string; attemptId: string };
+async function addCompany(tx: Tx, name = 'Nasaq'): Promise<TenantId> {
+  const [company] = await tx.insert(companies).values({ name }).returning({ id: companies.id });
+  if (company === undefined) throw new Error('no company was returned');
+  return company.id;
+}
+
+type Refs = { userId: string; emailId: string; attemptId: string; companyId: string };
 
 async function addRefs(tx: Tx): Promise<Refs> {
   return {
     userId: await addUser(tx),
     emailId: await addEmail(tx),
     attemptId: await addAttempt(tx),
+    companyId: await addCompany(tx),
   };
 }
 
@@ -100,6 +110,13 @@ async function refusal(tx: Tx, statement: SQL): Promise<DatabaseError> {
 // exactly one value, so nothing else can be the reason for the refusal.
 const validRows: Record<string, (refs: Refs) => Row> = {
   users: () => ({ id: randomUUID(), email: 'other@example.com', name: 'Omar', locale: 'en' }),
+  companies: () => ({ id: randomUUID(), name: 'Nasaq' }),
+  memberships: ({ userId, companyId }) => ({
+    id: randomUUID(),
+    tenant_id: companyId,
+    user_id: userId,
+    role: 'employee',
+  }),
   sessions: ({ userId }) => ({
     id: randomUUID(),
     user_id: userId,
@@ -135,7 +152,7 @@ const validRows: Record<string, (refs: Refs) => Row> = {
 };
 
 // For tables without references, and for reading only the column names.
-const NO_REFS: Refs = { userId: '', emailId: '', attemptId: '' };
+const NO_REFS: Refs = { userId: '', emailId: '', attemptId: '', companyId: '' };
 
 function validRow(table: string, refs: Refs): Row {
   const make = validRows[table];
@@ -160,9 +177,53 @@ describe('valid rows', () => {
         avatarUrl: null,
         locale: 'ar',
         isSystemAdmin: false,
+        lastCompanyId: null,
         profileCompletedAt: null,
         createdAt: expect.any(Date) as Date,
       });
+    });
+  });
+
+  it('companies, and as the last company of a user', async () => {
+    await withRollback(database.db, async (tx) => {
+      const [company] = await tx.insert(companies).values({ name: 'Nasaq' }).returning();
+      expect(company).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        name: 'Nasaq',
+        createdAt: expect.any(Date) as Date,
+      });
+
+      const userId = await addUser(tx);
+      await tx.update(users).set({ lastCompanyId: company?.id ?? null });
+      const [user] = await tx.select().from(users).where(eq(users.id, userId));
+      expect(user?.lastCompanyId).toBe(company?.id);
+    });
+  });
+
+  it('memberships: one person in two companies, and back again after leaving', async () => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      const tenantId = await addCompany(tx);
+      const add = (values: { tenantId: TenantId; endedAt?: Date }) =>
+        tx
+          .insert(memberships)
+          .values({ userId, role: 'employee', ...values })
+          .returning();
+
+      await add({ tenantId: await addCompany(tx, 'Another') });
+      // Two old periods and the one now.
+      await add({ tenantId, endedAt: LATER });
+      await add({ tenantId, endedAt: LATER });
+      expect(await add({ tenantId })).toEqual([
+        {
+          id: expect.stringMatching(UUID_V7) as string,
+          tenantId,
+          userId,
+          role: 'employee',
+          startedAt: expect.any(Date) as Date,
+          endedAt: null,
+        },
+      ]);
     });
   });
 
@@ -319,6 +380,7 @@ describe('valid rows', () => {
     ['verification_codes', 'purpose', ['new_device', 'password_reset', 'sign_up']],
     ['emails', 'status', ['pending', 'sent', 'failed']],
     ['user_specialties', 'specialty', ['frontend', 'backend', 'database', 'mobile']],
+    ['memberships', 'role', ['ceo', 'employee']],
   ])('%s.%s accepts every value in the ERD', async (table, column, values) => {
     await withRollback(database.db, async (tx) => {
       const refs = await addRefs(tx);
@@ -326,6 +388,8 @@ describe('valid rows', () => {
         const row = { ...validRow(table, refs), [column]: value };
         if (table === 'users') Object.assign(row, { email: `user${String(n)}@example.com` });
         if (table === 'sign_up_attempts') Object.assign(row, { token_hash: `hash ${String(n)}` });
+        // One person can be an active member only once, so each value gets its own company.
+        if (table === 'memberships') Object.assign(row, { tenant_id: await addCompany(tx) });
         if (value === 'sign_up') {
           Object.assign(row, { user_id: null, sign_up_attempt_id: refs.attemptId });
         }
@@ -379,11 +443,47 @@ describe('PostgreSQL refuses', () => {
     });
   });
 
+  it('memberships: a second active one in the same company', async () => {
+    await withRollback(database.db, async (tx) => {
+      const refs = await addRefs(tx);
+      await tx.execute(insertRow('memberships', validRow('memberships', refs)));
+      const again = { ...validRow('memberships', refs), role: 'ceo' };
+
+      expect(await refusal(tx, insertRow('memberships', again))).toMatchObject({
+        code: '23505',
+        constraint: 'memberships_tenant_id_user_id_active_unique',
+      });
+    });
+  });
+
+  it('an unknown company, and deleting one that is still used', async () => {
+    await withRollback(database.db, async (tx) => {
+      const refs = await addRefs(tx);
+      const unknown = { ...refs, companyId: randomUUID() };
+      const member = { code: '23503', constraint: 'memberships_tenant_id_companies_id_fk' };
+      const last = { code: '23503', constraint: 'users_last_company_id_companies_id_fk' };
+      const insert = (from: Refs) => insertRow('memberships', validRow('memberships', from));
+      const open = (from: Refs) => sql`update users set last_company_id = ${from.companyId}`;
+      const deletion = sql`delete from companies where id = ${refs.companyId}`;
+
+      expect(await refusal(tx, insert(unknown))).toMatchObject(member);
+      expect(await refusal(tx, open(unknown))).toMatchObject(last);
+
+      await tx.execute(open(refs));
+      expect(await refusal(tx, deletion)).toMatchObject(last);
+      await tx.execute(sql`update users set last_company_id = null`);
+      await tx.execute(insert(refs));
+      expect(await refusal(tx, deletion)).toMatchObject(member);
+    });
+  });
+
   it.each([
     ['users', 'locale', 'fr'],
     ['sign_up_attempts', 'locale', 'fr'],
     ['verification_codes', 'purpose', 'other'],
     ['emails', 'status', 'lost'],
+    // A role in a team, not in the company.
+    ['memberships', 'role', 'scrum_master'],
     // A task can be general (D36), a person cannot.
     ['user_specialties', 'specialty', 'general'],
     // Only a shortcut in the page (D35).
@@ -444,6 +544,7 @@ describe('PostgreSQL refuses', () => {
   });
 
   const children = [
+    'memberships',
     'user_specialties',
     'sessions',
     'trusted_devices',
@@ -507,6 +608,42 @@ describe('PostgreSQL refuses', () => {
         constraint: `${table}_user_id_users_id_fk`,
       });
       expect(await tx.select().from(users).where(eq(users.id, userId))).toHaveLength(1);
+    });
+  });
+});
+
+describe('tenant isolation (D9)', () => {
+  // Tables that belong to a person or to the platform, as in docs/diagrams/erd.md. Every other
+  // table belongs to a company. Add a table here only when the ERD says that it has no tenant_id.
+  const WITHOUT_TENANT = [
+    'companies',
+    'emails',
+    'sessions',
+    'sign_in_attempts',
+    'sign_up_attempts',
+    'trusted_devices',
+    'user_specialties',
+    'users',
+    'verification_codes',
+  ];
+
+  it('every other table has a required tenant_id that points to companies', async () => {
+    await withRollback(database.db, async (tx) => {
+      // Asks PostgreSQL and not schema.ts, so nothing can be missing from the list.
+      const { rows } = await tx.execute<{ table: string; protected: boolean }>(sql`
+        select c.relname as "table", exists (
+          select 1 from pg_attribute a
+          join pg_constraint f on f.conrelid = c.oid and f.contype = 'f'
+            and f.conkey = array[a.attnum] and f.confrelid = 'public.companies'::regclass
+          where a.attrelid = c.oid and a.attname = 'tenant_id' and a.attnotnull
+        ) as "protected"
+        from pg_class c
+        where c.relnamespace = 'public'::regnamespace and c.relkind in ('r', 'p')
+        order by c.relname`);
+
+      const unprotected = rows.filter((row) => !row.protected).map((row) => row.table);
+      expect(unprotected).toEqual(WITHOUT_TENANT);
+      expect(rows.map((row) => row.table)).toContain('memberships');
     });
   });
 });

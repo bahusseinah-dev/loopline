@@ -50,6 +50,13 @@
       "when": 1798645182317,
       "tag": "0006_user_specialties",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1798648005632,
+      "tag": "0007_companies_and_memberships",
+      "breakpoints": true
     }
   ]
 }
