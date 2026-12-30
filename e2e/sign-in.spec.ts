@@ -43,7 +43,7 @@ test.describe('ar-SY', () => {
     await page.getByRole('button', { name: 'تأكيد', exact: true }).click();
     await expect(page).toHaveURL('/');
 
-    // Signed out, but the device cookie stays. There is no sign-out button before task 15.
+    // Without a session, but the device cookie stays. sign-out.spec.ts uses the real button.
     await context.clearCookies({ name: 'loopline_session' });
     const visited: string[] = [];
     page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));

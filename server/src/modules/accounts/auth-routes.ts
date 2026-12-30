@@ -5,6 +5,7 @@ import {
   type CodeSentResponse,
   type OpenCodeResponse,
   type SignInResponse,
+  type SignOutResponse,
   type UserResponse,
 } from '@loopline/shared';
 import { Router, type Request, type Response } from 'express';
@@ -145,6 +146,19 @@ export function createAuthRouter(options: {
   router.post('/sign-in/resend', limitResends, async (req, res) => {
     const token = attemptToken(req, 'loopline_sign_in');
     res.json((await signIn.resendSignInCode(token)) satisfies CodeSentResponse);
+  });
+
+  // No requireUser: whoever has no session any more wanted exactly that (D146).
+  router.post('/sign-out', async (req, res) => {
+    const token = readAuthCookie(req, 'loopline_session');
+    if (token !== undefined) await sessions.endSession(token);
+    // After saving: without the cookie, nobody could try again to close the session. The device
+    // cookie stays, so signing in here needs no code.
+    cookies.clear(res, 'loopline_session');
+    // An unfinished attempt would show its email to the next person.
+    cookies.clear(res, 'loopline_sign_up');
+    cookies.clear(res, 'loopline_sign_in');
+    res.json({} satisfies SignOutResponse);
   });
 
   router.get('/me', createRequireUser(sessions), (req, res) => {

@@ -80,3 +80,8 @@ export const signInResponseSchema = z.discriminatedUnion('status', [
 ]);
 
 export type SignInResponse = z.infer<typeof signInResponseSchema>;
+
+/** POST /api/auth/sign-out. Strict, so no other answer is taken for a sign-out that worked. */
+export const signOutResponseSchema = z.strictObject({});
+
+export type SignOutResponse = z.infer<typeof signOutResponseSchema>;

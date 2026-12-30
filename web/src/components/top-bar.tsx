@@ -1,11 +1,15 @@
+import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { cn } from '@/lib/utils.ts';
 import { LanguageSwitch } from './language-switch.tsx';
 import { Logo } from './logo.tsx';
 
-/** The page under it needs an element with id="main", for the skip link. */
-export function TopBar({ className }: { className?: string }) {
+/**
+ * The page under it needs an element with id="main", for the skip link. `children` come after the
+ * language button.
+ */
+export function TopBar({ className, children }: { className?: string; children?: ReactNode }) {
   const { t } = useTranslation();
 
   return (
@@ -21,7 +25,10 @@ export function TopBar({ className }: { className?: string }) {
         <Link to="/" className="rounded-md">
           <Logo />
         </Link>
-        <LanguageSwitch />
+        <div className="flex items-center gap-2">
+          <LanguageSwitch />
+          {children}
+        </div>
       </div>
     </>
   );

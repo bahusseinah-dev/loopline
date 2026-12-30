@@ -19,8 +19,8 @@ function outline(text: string): string[] {
 }
 
 describe('guide files', () => {
-  it('has a file about signing up, and one about signing in', () => {
-    expect(names).toEqual(expect.arrayContaining(['sign-up.md', 'sign-in.md']));
+  it('has a file about signing up, signing in and signing out', () => {
+    expect(names).toEqual(expect.arrayContaining(['sign-up.md', 'sign-in.md', 'sign-out.md']));
   });
 
   it.each(names)('%s exists in every language, with the same sections and points', (name) => {

@@ -36,7 +36,7 @@
 
 **الصفحات:** `/sign-in` للإيميل وكلمة المرور، و`/sign-in/code` للرمز.
 
-> **الوضع الآن:** الميزة تعمل من المتصفح. الصفحة الوحيدة المحمية هي الصفحة الرئيسية `/`. ولا يوجد زر لتسجيل الخروج بعد، فهو في المهمة 15.
+> **الوضع الآن:** الميزة تعمل من المتصفح. الصفحة الوحيدة المحمية هي الصفحة الرئيسية `/`. وتسجيل الخروج له ملف خاص: [`sign-out.md`](sign-out.md).
 
 ---
 
@@ -465,7 +465,7 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 
 ### 4.11 متى تنتهي الجلسة؟ وكيف نلاحظ؟
 
-تنتهي الجلسة بعد 30 يومًا، أو عندما يحذف المستخدم الـ cookies. الصفحة المفتوحة لا تعرف ذلك وحدها. تعرفه عندما ترسل أي طلب، ويجيب الخادم `UNAUTHENTICATED`.
+تنتهي الجلسة بعد 30 يومًا، أو عندما يحذف المستخدم الـ cookies. (تسجيل الخروج بالزر له طريق آخر، في [`sign-out.md`](sign-out.md).) الصفحة المفتوحة لا تعرف ذلك وحدها. تعرفه عندما ترسل أي طلب، ويجيب الخادم `UNAUTHENTICATED`.
 
 لا نريد أن تفحص كل صفحة هذا الجواب بنفسها، فقد تنساه واحدة. لذلك نفحصه في مكان واحد، في `create-query-client.ts`:
 
@@ -496,8 +496,9 @@ export function isUnauthenticated(error: unknown): boolean {
 ```ts
 export function endSession(queryClient: QueryClient): void {
   if (!signedInUser(queryClient)) return;
+  const isSigningOut = queryClient.isMutating({ mutationKey: SIGN_OUT_KEY }) > 0;
   forgetLoadedData(queryClient);
-  queryClient.setQueryData(SESSION_ENDED_KEY, true);
+  if (!isSigningOut) queryClient.setQueryData(SESSION_ENDED_KEY, true);
   // RequireUser sees this and opens the sign-in page.
   queryClient.setQueryData(CURRENT_USER_KEY, null);
 }
@@ -505,7 +506,7 @@ export function endSession(queryClient: QueryClient): void {
 
 1. إذا لم يكن أحد داخل الموقع، لا نفعل شيئًا. الزائر لا يرى «انتهت جلستك»، لأنه لم تكن له جلسة.
 2. ننسى كل البيانات المحمّلة.
-3. نكتب علامة تقول إن الجلسة انتهت.
+3. نكتب علامة تقول إن الجلسة انتهت، إلا إذا كان المستخدم يسجّل الخروج في هذه اللحظة. هو يعرف أنها انتهت.
 4. نجعل المستخدم `null`. يحدث render جديد لـ `RequireUser`، فيفتح صفحة الدخول.
 
 **وإذا فشلت خمسة طلبات في اللحظة نفسها؟** الأول يجعل المستخدم `null`. والأربعة الباقية تتوقف عند السطر الأول. فيحدث انتقال واحد، وتظهر رسالة واحدة.
@@ -557,7 +558,7 @@ export function forgetPreviousUser(queryClient: QueryClient, next: User): void {
 
 **ما عمل `key`؟** عندما تتغير قيمتها، يعتبر React أن هذا component آخر. فيحذف القديم مع كل ما في الـ state، ويبني واحدًا جديدًا.
 
-والحماية الثانية تفيد في حالة خاصة: الموقع مفتوح في اثنين من الـ tabs. يدخل عمر من الثاني، والـ cookie واحدة للمتصفح كله. عندما نعود إلى الأول، يقول الخادم إن المستخدم هو عمر. فيتحول الـ tab إليه، دون رسالة ودون بيانات من سارة.
+والحماية الثانية تفيد في حالة خاصة: الموقع مفتوح في اثنين من الـ tabs، وانتهت جلسة سارة دون أن تضغط زر الخروج. يدخل عمر من الثاني، والـ cookie واحدة للمتصفح كله. عندما نعود إلى الأول، يقول الخادم إن المستخدم هو عمر. فيتحول الـ tab إليه، دون رسالة ودون بيانات من سارة.
 
 ---
 

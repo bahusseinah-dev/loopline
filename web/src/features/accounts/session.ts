@@ -4,6 +4,9 @@ import type { User } from './first-page.ts';
 
 export const CURRENT_USER_KEY = ['current-user'];
 
+/** While it runs, "nobody is signed in" is what the user wants, and not news. */
+export const SIGN_OUT_KEY = ['sign-out'];
+
 // Only in memory, and not in the router's state: that would bring the message back after a refresh.
 const SESSION_ENDED_KEY = ['session-ended'];
 
@@ -35,9 +38,23 @@ export function forgetPreviousUser(queryClient: QueryClient, next: User): void {
  */
 export function endSession(queryClient: QueryClient): void {
   if (!signedInUser(queryClient)) return;
+  const isSigningOut = queryClient.isMutating({ mutationKey: SIGN_OUT_KEY }) > 0;
   forgetLoadedData(queryClient);
-  queryClient.setQueryData(SESSION_ENDED_KEY, true);
+  if (!isSigningOut) queryClient.setQueryData(SESSION_ENDED_KEY, true);
   // RequireUser sees this and opens the sign-in page.
+  queryClient.setQueryData(CURRENT_USER_KEY, null);
+}
+
+/**
+ * This user signed out, here or in another tab. As `endSession`, but without the message. Does
+ * nothing when the app already belongs to somebody else.
+ */
+export async function leaveSession(queryClient: QueryClient, userId: string): Promise<void> {
+  if (signedInUser(queryClient)?.id !== userId) return;
+  // A "who am I?" that was sent before would answer with the user again.
+  await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
+  if (signedInUser(queryClient)?.id !== userId) return;
+  forgetLoadedData(queryClient);
   queryClient.setQueryData(CURRENT_USER_KEY, null);
 }
 
