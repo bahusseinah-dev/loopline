@@ -17,7 +17,7 @@ async function signUp(page: Page, name: string): Promise<string> {
   await page.getByRole('button', { name: 'Create account' }).click();
   await page.getByLabel('Code', { exact: true }).fill((await readCodeEmail(email)).code);
   await page.getByRole('button', { name: 'Confirm' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/start');
   return email;
 }
 
@@ -40,7 +40,7 @@ test('Full-stack is saved and still there after a reload', async ({ page }) => {
   await box('Full-stack').click();
   await page.getByLabel('Name', { exact: true }).fill('Zain');
   await page.getByRole('button', { name: 'Continue' }).click();
-  await expect(page).toHaveURL('/');
+  await expect(page).toHaveURL('/start');
   await expect(page.getByRole('button', { name: 'Account menu' })).toHaveText('Z');
 
   await openProfile(page);

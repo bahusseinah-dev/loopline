@@ -1,10 +1,13 @@
-import type { Express } from 'express';
+import type { Express, Router } from 'express';
 import { createApp } from '../../app.ts';
 import type { Database } from '../../db/client.ts';
 import { withCommits } from '../../db/test-database.ts';
 import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
 import { createEmailService } from '../../email/email-service.ts';
 import { createMemoryLogger } from '../../test-utils.ts';
+import { createCompanyArea } from '../companies/company-area.ts';
+import { createCompaniesRouter } from '../companies/company-routes.ts';
+import { createCompanyService } from '../companies/company-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import { createProfileRouter } from './profile-routes.ts';
@@ -52,7 +55,13 @@ export function wrong(code: string, n = 1): string {
 export async function inAuthWorld(
   database: Database,
   run: (world: World) => Promise<void>,
-  options: { secureCookies?: boolean; limits?: Partial<Limits>; trustProxyHops?: number } = {},
+  options: {
+    secureCookies?: boolean;
+    limits?: Partial<Limits>;
+    trustProxyHops?: number;
+    /** Routes inside a company that only this test has. */
+    companyRouters?: Record<`/${string}`, Router>;
+  } = {},
 ): Promise<void> {
   await withCommits(database.pool, async () => {
     let time = Date.parse('2030-01-01T00:00:00.000Z');
@@ -88,6 +97,7 @@ export async function inAuthWorld(
     const service = createSignUpService({ db, verificationCodes, sessions, now });
     const signInService = createSignInService({ db, verificationCodes, sessions, limits, now });
     const profiles = createProfileService({ db, now });
+    const companies = createCompanyService({ db, now });
     const startServer = () =>
       createApp({
         logger,
@@ -101,6 +111,12 @@ export async function inAuthWorld(
           limits,
         }),
         profileRouter: createProfileRouter({ profiles, sessions }),
+        companiesRouter: createCompaniesRouter({ companies, sessions }),
+        companyArea: createCompanyArea({
+          companies,
+          sessions,
+          testRouters: options.companyRouters ?? {},
+        }),
       });
 
     await run({

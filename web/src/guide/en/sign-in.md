@@ -10,6 +10,8 @@ You need the email and the password of your account. On a new device you also ne
 
 On a device that we know, you are signed in at once. You stay signed in on this browser for 30 days.
 
+If you opened a link to a page in Loopline, that page opens after you sign in.
+
 If you do not have an account yet, press "Create an account".
 
 ## "Confirm this new device"
@@ -50,6 +52,8 @@ You were signed in, and Loopline does not know this session any more. Sign in ag
 
 - 30 days passed since you signed in,
 - you deleted the cookies of your browser.
+
+After you sign in, the page where you were opens again. What you wrote there and did not save is gone.
 
 If your internet connection is lost, you stay signed in. When a page cannot open without it, "Something went wrong" appears. Press "Try again" when the connection is back.
 

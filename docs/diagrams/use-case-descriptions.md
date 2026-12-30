@@ -29,7 +29,7 @@ A field that does not apply is left out.
 
 These apply to every use case and are not repeated below.
 
-**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. Signing out (UC07) needs no session.
+**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. The page names the company in the `X-Company-Id` header of every request about a company, and the server checks the membership each time (D148). Signing out (UC07) needs no session.
 
 **G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
 
@@ -69,6 +69,7 @@ These apply to every use case and are not repeated below.
 | `VALIDATION` | 400 (413 for a body that is too large) | Bad or missing input; names the field. Malformed JSON or a body that is too large has no field, so it names none |
 | `PROJECT_ENDED` | 409 | Write inside an ended project |
 | `USER_CHANGED` | 409 | The page was opened for another person, and somebody else signed in from another tab since. Nothing is saved. Checked right after `UNAUTHENTICATED`, for every request that names the person in the `X-User-Id` header (D147) |
+| `NOT_A_MEMBER` | 403 | The signed-in user has no active membership in the company that the request names. The same answer for a company that does not exist, and for a missing or malformed `X-Company-Id`, so it does not reveal which companies exist (D148) |
 | `STALE_STATE` | 409 | The row is no longer in the state this action needs |
 | `TOO_MANY_ATTEMPTS` | 429 | A limit was reached; carries `retryAfterSeconds`. The answer never says which limit (D141) |
 | `INTERNAL` | 500 | Unexpected server failure; details go to the log only, never to the client |
@@ -185,10 +186,11 @@ These apply to every use case and are not repeated below.
   2. Take a place in the limits for wrong passwords, then check. A place is given back unless the password was wrong. The password check does the same work when there is no account or no password, so the time says nothing either.
   3. The browser's device cookie holds a token that matches a `trusted_devices` row **of this user, used within the last year** → create a session and set `last_used_at` to now. The device cookie starts a new year with the same token.
   4. The session that this browser had before, if any, gets `revoked_at` in the same transaction, whoever it belongs to. Other browsers keep theirs (D144). Continue as in UC01 step 5.
+  5. Somebody who was sent to the sign-in page from another page returns to it, once they have a company and a saved profile. If a session ended there, only its user returns to it. After signing out nobody does (D151).
 - **Alt:** unknown device → save a `sign_in_attempts` row, valid for 1 hour, and delete this user's expired ones. The browser gets a random token in a cookie; the row stores only its hash. There is no session yet, and an old one stays open. Then UC05 with purpose `new_device`. The correct code deletes the attempt, stores the device and creates the session, all in the transaction that marks the code as used.
 - **Errors:** `INVALID_CREDENTIALS` (HTTP 401): the same answer whether the email is unknown, the password is wrong, or the account has no password. `VALIDATION`: bad email, or an empty or too long password; the account is not looked up. `TOO_MANY_ATTEMPTS`: too many wrong passwords from this IP, for this email or on this known device. The password is then not checked, so a correct one gets the same answer, and it is the same for every email. A known device keeps working while the email is blocked for unknown devices. Also, only after a correct password on an unknown device: too many new-device emails; nothing is saved or sent. `NOT_FOUND`: no open attempt for this browser, so sign in again.
 - **Writes:** `sessions`, `trusted_devices`, `sign_in_attempts`, `verification_codes`, `emails`
-- **Refs:** S1.4, D28, D138, D144
+- **Refs:** S1.4, D28, D138, D144, D151
 
 ### UC04 — Reset password · استرجاع كلمة المرور
 - **Actor:** visitor
@@ -231,9 +233,10 @@ These apply to every use case and are not repeated below.
 - **Actor:** registered user
 - **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open UC06 if `profile_completed_at` is null, then the welcome page of the new company (D133, D135).
 - **Alt:** a user with no company and no pending invitation sees the choice "Create a company" or "I have an invitation". A pending invitation for their email is shown first (D34).
-- **Errors:** `VALIDATION`: empty name.
+- **Alt (double click):** the same person sends the same name again within one minute → the company that was just created, with the same answer, and nothing new is added. Only a company that this person created and is still an active member of (D149).
+- **Errors:** `VALIDATION`: the name is empty, over 100 characters, or not one line. `USER_CHANGED`: the form was opened for another person (D147). `TOO_MANY_ATTEMPTS` (HTTP 429): 10 new companies by this person in the last 24 hours; carries `retryAfterSeconds` (D149).
 - **Writes:** `companies`, `memberships`, `users.last_company_id`
-- **Refs:** S2.1, D34, D133, D135
+- **Refs:** S2.1, D34, D133, D135, D149
 
 ### UC09 — Respond to an invitation · الرد على دعوة: قبول أو رفض
 - **Actor:** registered user whose email is the invited email

@@ -1,0 +1,46 @@
+{
+  "start": {
+    "title": "How do you want to start?",
+    "create": {
+      "title": "Create a company",
+      "hint": "Start a new company and invite your team later."
+    },
+    "invitation": {
+      "title": "I have an invitation",
+      "hint": "Join a company that already exists.",
+      "how": "Your company sends the invitation by email. Open the link in it to join.",
+      "email": "It must be sent to <email/>, the email of this account."
+    }
+  },
+  "create": {
+    "title": "Create a company",
+    "intro": "You will be the CEO of this company.",
+    "name": "Company name",
+    "submit": "Create company",
+    "submitting": "Creating company…",
+    "back": "Back"
+  },
+  "welcome": {
+    "title": "Welcome to <company/>",
+    "ceo": "Your company is ready, and you are its CEO.",
+    "employee": "You are a member of this company.",
+    "next": "Teams and projects will appear here when they become available. For now, you can review <profile>your profile</profile>."
+  },
+  "menu": {
+    "home": "Home",
+    "profile": "Profile",
+    "open": "Open menu",
+    "close": "Close menu"
+  },
+  "notAMember": {
+    "title": "You are not a member of this company",
+    "text": "Your membership may have ended, or the link is not correct.",
+    "goHome": "Go to my home page"
+  },
+  "errors": {
+    "nameRequired": "Enter the company name.",
+    "nameTooLong": "Use 100 characters or fewer.",
+    "userChanged": "Another person signed in on this browser, so the company was not created. You are now signed in as {{name}}.",
+    "userChangedInCompany": "Another person signed in on this browser, so the last changes were not saved. You are now signed in as {{name}}."
+  }
+}

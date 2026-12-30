@@ -15,6 +15,7 @@ const USER: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 
 type ErrorBody = Omit<ErrorResponse['error'], 'requestId'>;
@@ -269,7 +270,7 @@ describe('who sees the page', () => {
     server.me.mockImplementation(() => Promise.resolve(Response.json({ user: USER })));
     const { router } = openPage();
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/start');
     });
   });
 

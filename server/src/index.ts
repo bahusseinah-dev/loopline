@@ -12,6 +12,9 @@ import { createSessionService } from './modules/accounts/session-service.ts';
 import { createSignInService } from './modules/accounts/sign-in-service.ts';
 import { createSignUpService } from './modules/accounts/sign-up-service.ts';
 import { createVerificationCodeService } from './modules/accounts/verification-code-service.ts';
+import { createCompanyArea } from './modules/companies/company-area.ts';
+import { createCompaniesRouter } from './modules/companies/company-routes.ts';
+import { createCompanyService } from './modules/companies/company-service.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -52,6 +55,7 @@ const verificationCodes = createVerificationCodeService({
   secret: config.verificationCodeSecret,
 });
 const sessions = createSessionService({ db });
+const companies = createCompanyService({ db });
 const signUp = createSignUpService({ db, verificationCodes, sessions });
 const signIn = createSignInService({ db, verificationCodes, sessions });
 const app = createApp({
@@ -65,6 +69,8 @@ const app = createApp({
     secureCookies: config.nodeEnv === 'production',
   }),
   profileRouter: createProfileRouter({ profiles: createProfileService({ db }), sessions }),
+  companiesRouter: createCompaniesRouter({ companies, sessions }),
+  companyArea: createCompanyArea({ companies, sessions }),
 });
 
 const server = app.listen(config.port, config.host, (error) => {

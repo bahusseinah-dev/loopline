@@ -351,7 +351,7 @@ export function hashToken(token: string): string {
     .insert(users)
     .values({ email, name, passwordHash, locale, emailVerifiedAt: now })
     .onConflictDoNothing()
-    .returning();
+    .returning({ ...getTableColumns(users), ...signedInUser });
   return user;
 ```
 

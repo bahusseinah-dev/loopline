@@ -74,18 +74,18 @@ for (const text of LANGUAGES) {
       await codeField.pressSequentially(text.type(code));
       await expect(codeField).toHaveValue(code);
       await page.getByRole('button', { name: text.confirm, exact: true }).click();
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/start');
 
       const visited: string[] = [];
       page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));
       await page.goBack();
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/start');
       expect(visited).toContain('/sign-up');
       expect(visited).not.toContain('/sign-up/code');
 
       // Loads the app again, so only the session cookie can say who this is.
       await page.goto('/sign-up');
-      await expect(page).toHaveURL('/');
+      await expect(page).toHaveURL('/start');
     });
   });
 }
@@ -126,6 +126,6 @@ test.describe('mistakes', () => {
     );
     await codeField.fill(code);
     await page.getByRole('button', { name: 'تأكيد', exact: true }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
   });
 });

@@ -3,9 +3,19 @@
 **Agile project management for software teams — built around Scrum, with task ownership that
 goes through the Scrum Master, and (on the roadmap) meetings that turn into task updates.**
 
-> 🚧 Status: **Sprint 1 in progress.** A new user can sign up with an email and password, confirm
-> the email with a 6-digit code, and is then signed in, in Arabic or English. Signing in again,
-> companies and everything after them are not built yet.
+> 🚧 Status: **early development.** The goal of Sprint 1 works: a new person can sign up, confirm
+> their email and create a company, in Arabic or English.
+
+**What works now**
+
+- Sign up with an email and password, confirmed with a 6-digit code
+- Sign in, with an emailed code on a new device, and sign out
+- Your profile: name and specialties
+- Create a company and become its CEO. Its data is separate from every other company
+- Every page in Arabic and English, from right to left and from left to right
+
+**Not built yet:** resetting a password, signing in with Google or GitHub, inviting people to a
+company, and everything inside it: teams, projects, backlog, sprints, task requests and reports.
 
 ## The idea
 
@@ -67,7 +77,7 @@ Open <http://localhost:5173/sign-up>. Emails are not really sent: read them in M
 ```sh
 npm run check                                 # lint, format, types and tests
 npx playwright install --only-shell chromium  # once, before the first browser tests
-npm run test:e2e                              # sign-up in a real browser
+npm run test:e2e                              # the main journeys in a real browser
 ```
 
 ## Repository structure

@@ -34,7 +34,7 @@
 
 **وما ليس من عملهما:** الأمان. فحص الصفحة يساعد المستخدم فقط. أي شخص يستطيع أن يرسل طلبًا دون صفحتنا، لذلك يفحص الخادم كل شيء من جديد.
 
-> **الوضع الآن:** بعد الرمز الصحيح تُفتح الصفحة الرئيسية. صفحات اختيار الشركة والترحيب تأتي في المهمة 20. ومن يفتح الموقع دون دخول يصل إلى صفحة الدخول، وفيها رابط «إنشاء حساب».
+> **الوضع الآن:** بعد الرمز الصحيح تُفتح صفحة اختيار الشركة `/start`، لأن المستخدم الجديد ليس له شركة بعد. ومن يفتح الموقع دون دخول يصل إلى صفحة الدخول، وفيها رابط «إنشاء حساب».
 
 ---
 
@@ -63,7 +63,7 @@ sequenceDiagram
     U->>C: يكتب الرمز
     C->>S: POST /api/auth/sign-up/verify
     S-->>C: المستخدم، أو رمز خطأ
-    C->>U: الصفحة الرئيسية
+    C->>U: صفحة اختيار الشركة
 ```
 
 الخطوات بالكلمات:
@@ -183,7 +183,7 @@ sequenceDiagram
 **القواعد:** لا نكتبها هنا. هي في `shared/src/accounts.ts`، والخادم يستخدمها نفسها:
 
 ```ts
-const nameSchema = z
+export const nameSchema = z
   .string()
   .trim()
   .min(1)
@@ -220,6 +220,7 @@ type FormValues = z.infer<typeof formSchema>;
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(userId !== null && { [USER_ID_HEADER]: userId }),
+        ...(companyId !== undefined && { [COMPANY_ID_HEADER]: companyId }),
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
@@ -231,6 +232,7 @@ type FormValues = z.infer<typeof formSchema>;
 - `JSON.stringify` تحوّل الكائن إلى نص، لأن الطلب ينقل نصًا.
 - الكتابة `...(شرط && { ... })` تضيف الخصائص إذا تحقق الشرط فقط.
 - `userId` هو الشخص الذي فُتحت له الصفحة، ويُرسل في الـ header `X-User-Id` (القرار 147). في التسجيل لا يوجد مستخدم بعد، فهو `null` ولا يُرسل شيء.
+- `companyId` هو الشركة التي في عنوان الصفحة (القرار 150). التسجيل لا يخص شركة، فلا يُرسل. وTypeScript تطلبه في كل طلب يخص شركة، كما في القسم 4.9 من [`companies.md`](companies.md).
 - `response.ok` صحيحة إذا كانت الحالة من 200 إلى 299.
 
 ثم تفحص الجواب:
@@ -241,8 +243,10 @@ type FormValues = z.infer<typeof formSchema>;
     if (answer.success) return answer.data;
   }
   const failure = errorResponseSchema.safeParse(json);
-  if (failure.success) throw new ApiError(failure.data.error.code, failure.data.error);
-  throw new ApiError('INTERNAL');
+  if (failure.success) {
+    throw new ApiError(failure.data.error.code, { ...failure.data.error, companyId });
+  }
+  throw new ApiError('INTERNAL', { companyId });
 ```
 
 - `safeParse` تقارن البيانات بالـ schema، وتقول هل نجحت، دون أن ترمي خطأ.
@@ -496,7 +500,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 ```tsx
   async function openCodePage({ name, email }: FormValues) {
-    const state: FormState = { name, email };
+    const state: FormState = { name, email, returnTo: entered.returnTo };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });
@@ -508,6 +512,7 @@ function waitText(t: TFunction, seconds: number): string {
 - السطر الأول يحفظ الاسم والإيميل في مكان النموذج نفسه. فإذا ضغط المستخدم زر الرجوع، يجدهما.
 - السطر الثاني يفتح صفحة الرمز.
 - كلمة المرور لا تدخل في `state` أبدًا، لأن المتصفح قد يحفظها.
+- `returnTo` هي الصفحة التي أرادها المستخدم قبل الدخول، إن وُجدت. شرحها في القسم 4.10 من [`sign-in.md`](sign-in.md).
 
 والصفحة الأخرى تقرأ ما وصلها:
 
@@ -520,7 +525,7 @@ function waitText(t: TFunction, seconds: number): string {
 **عند الـ render:** صفحة الرمز لا تناسب من هو داخل الموقع:
 
 ```tsx
-  if (user) return <Navigate to={firstPageFor(user)} replace />;
+  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
 ```
 
 `Navigate` component لا يعرض شيئًا. عندما يظهر، ينتقل فورًا. وبسبب `replace` لا يعيدك زر الرجوع إلى صفحة رمز انتهى عملها.
@@ -851,7 +856,7 @@ npm run dev
 
 - بعد التحديث: الإيميل موجود، والعدّ يكمل ولا يبدأ من جديد.
 - الأرقام العربية تتحول إلى `482915` أثناء الكتابة.
-- بعد التأكيد: الصفحة الرئيسية. وزر الرجوع لا يعيدك إلى صفحة الرمز.
+- بعد التأكيد: صفحة اختيار الشركة. وزر الرجوع لا يعيدك إلى صفحة الرمز.
 
 **كيف تتراجع؟** نفّذ أمر الحذف في آخر التجربة 3 من [`sign-up.md`](sign-up.md)، دون سطر `rm` الأخير. هو يحذف بيانات `learn-user@example.com` فقط. ثم احذف الرسالة من صفحة Mailpit.
 

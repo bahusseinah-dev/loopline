@@ -20,6 +20,8 @@ export function createApp(options: {
   checkDatabase: () => Promise<void>;
   authRouter: Router;
   profileRouter: Router;
+  companiesRouter: Router;
+  companyArea: Router;
   /** TRUST_PROXY_HOPS. With 0, req.ip is the connection's address and X-Forwarded-For is ignored. */
   trustProxyHops?: number;
   extraRouter?: Router;
@@ -56,8 +58,8 @@ export function createApp(options: {
   app.use(cookieParser());
 
   app.use(createHealthRouter(options.checkDatabase));
-  const { authRouter, profileRouter } = options;
-  app.use('/api', createApiRouter({ authRouter, profileRouter }));
+  const { authRouter, profileRouter, companiesRouter, companyArea } = options;
+  app.use('/api', createApiRouter({ authRouter, profileRouter, companiesRouter, companyArea }));
   if (options.extraRouter) app.use(options.extraRouter);
 
   app.use(notFound);

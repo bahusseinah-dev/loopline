@@ -43,7 +43,8 @@ let nextGet: Answer | undefined;
 
 function account(id: string, name: string): Account {
   const email = `${name.toLowerCase()}@example.com`;
-  return { user: { id, name, email, locale: 'en', profileCompleted: false }, specialties: [] };
+  const user = { id, name, email, locale: 'en' as const, profileCompleted: false, companyId: null };
+  return { user, specialties: [] };
 }
 
 function savedBefore(who: Account, specialties: Specialty[]) {
@@ -91,8 +92,6 @@ beforeEach(() => {
         return read(once, () => signedIn);
       case 'PUT /api/profile':
         return answerPut(init);
-      case 'GET /health':
-        return Promise.resolve(Response.json({ status: 'ok', database: 'ok' }));
       default:
         throw new Error(`unexpected request to ${path}`);
     }
@@ -302,7 +301,7 @@ describe('saving', () => {
     await user.click(box('Mobile'));
     await user.click(submit('Continue'));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/start');
     });
     expect(puts).toEqual([
       {
@@ -320,7 +319,7 @@ describe('saving', () => {
     await user.click(box("I don't code"));
     await user.click(submit('Continue'));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/start');
     });
     expect(puts[0]?.body).toEqual({ name: 'Sara', specialties: [] });
     view.unmount();
@@ -405,7 +404,7 @@ describe('saving', () => {
 
     await user.click(submit('Continue'));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/start');
     });
     expect(accounts.sara).toMatchObject({ user: { name: 'Sarah' }, specialties: ['database'] });
   });

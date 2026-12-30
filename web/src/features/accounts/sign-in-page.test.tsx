@@ -16,6 +16,7 @@ const USER: UserResponse['user'] = {
   email: SARA.email,
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 const GENERIC = 'Something went wrong. Try again.';
 const ENDED = 'This sign-in has ended. Sign in again.';
@@ -80,8 +81,6 @@ beforeEach(() => {
         return remember(server.verify());
       case 'POST /api/auth/sign-in/resend':
         return server.resend();
-      case 'GET /health':
-        return Promise.resolve(Response.json({ status: 'ok', database: 'ok' }));
       default:
         throw new Error(`unexpected request to ${path}`);
     }
@@ -151,10 +150,10 @@ describe('sign-in page', () => {
       router.subscribe((next) => visited.push(next.location.pathname));
       await user.type(field(email), ` ${SARA.email} `);
       await user.type(field(password), `${SARA.password}{Enter}`);
-      await pathIs(router, '/');
+      await pathIs(router, '/start');
       expect(sentBodies).toEqual([SARA]);
       expect(queryClient.getQueryData(CURRENT_USER_KEY)).toEqual(USER);
-      expect(visited).toEqual(['/']);
+      expect(visited).toEqual(['/start']);
     },
   );
 
@@ -196,11 +195,11 @@ describe('sign-in page', () => {
     expect(sentBodies).toHaveLength(1);
 
     answer(await signedIn());
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
   });
 
   it.each([
-    ['a known device', signedIn, '/'],
+    ['a known device', signedIn, '/start'],
     ['a new device', codeRequired, '/sign-in/code'],
   ])('forgets the password when the page closes: %s', async (_name, answer, next) => {
     server.signIn.mockImplementation(answer);
@@ -255,7 +254,7 @@ describe('sign-in errors', () => {
     expect(screen.getByRole('alert').textContent).toBe('الإيميل أو كلمة المرور غير صحيحة');
 
     await user.click(screen.getByRole('button', { name: 'تسجيل الدخول' }));
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
   });
 
   it.each([
@@ -275,7 +274,7 @@ describe('sign-in errors', () => {
     expect(field('Password').value).toBe(SARA.password);
 
     await user.click(submit());
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
   });
 });
 
@@ -285,7 +284,7 @@ describe('who sees the sign-in pages', () => {
     async (path) => {
       server.me.mockImplementation(success({ user: USER }));
       const { router } = openPage({ path });
-      await pathIs(router, '/');
+      await pathIs(router, '/start');
     },
   );
 
@@ -294,7 +293,7 @@ describe('who sees the sign-in pages', () => {
     const { user, router } = openPage();
     await fillIn(user);
     await user.click(submit());
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
   });
 });
 
@@ -361,7 +360,7 @@ describe('code page for a new device', () => {
     expect(screen.getByText(SARA.email).closest('p')?.textContent).toBe(intro);
 
     await user.keyboard(`${typed}{Enter}`);
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
     expect(sentCodes).toEqual([{ code: '482915' }]);
     expect(queryClient.getQueryData(CURRENT_USER_KEY)).toEqual(USER);
   });

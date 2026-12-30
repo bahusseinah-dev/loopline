@@ -3,7 +3,7 @@ import { useMutation, useQuery } from '@tanstack/react-query';
 import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { createMemoryRouter, type RouteObject } from 'react-router';
+import { createMemoryRouter, type InitialEntry, type RouteObject } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { App } from '@/app.tsx';
@@ -22,8 +22,10 @@ const SARA: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 const OMAR = { ...SARA, id: '01a2c3cb-f5a2-798a-93b0-b48ae2ee0deb', name: 'Omar' };
+const COMPANY = '01a2c3cb-f5a2-798a-93b0-b48ae2ee0dec';
 const ENDED = 'Your session has ended. Sign in again.';
 const GENERIC = 'Something went wrong. Try again.';
 
@@ -88,7 +90,6 @@ beforeEach(() => {
     return success({ status: 'signed_in', user: OMAR })();
   });
   vi.stubGlobal('fetch', (path: string) => {
-    if (path === '/health') return success({ status: 'ok', database: 'ok' })();
     const name = path.replace('/api/auth/', '').replace('/api/', '');
     if (name === 'sign-in') return server.signIn();
     if (name in server) return server[name as keyof typeof server]();
@@ -101,15 +102,19 @@ function DataPage() {
   const { data: user } = useCurrentUser();
   const tasks = useQuery({
     queryKey: ['tasks'],
-    queryFn: () => apiRequest(z.string(), '/api/tasks'),
+    queryFn: () => apiRequest(z.string(), '/api/tasks', { companyId: COMPANY }),
   });
   const notes = useQuery({
     queryKey: ['notes'],
-    queryFn: () => apiRequest(z.string(), '/api/notes'),
+    queryFn: () => apiRequest(z.string(), '/api/notes', { companyId: COMPANY }),
   });
   const save = useMutation({
     mutationFn: () =>
-      apiRequest(z.string(), '/api/save', { method: 'POST', userId: user?.id ?? null }),
+      apiRequest(z.string(), '/api/save', {
+        method: 'POST',
+        userId: user?.id ?? null,
+        companyId: COMPANY,
+      }),
   });
   const [openedBy] = useState(user?.name);
   const text = `${user?.name ?? 'nobody'}: ${tasks.data ?? '-'}, ${notes.data ?? '-'}, opened by ${openedBy ?? 'nobody'}`;
@@ -129,8 +134,9 @@ function DataPage() {
   );
 }
 
+// At the address that opens after signing in, for somebody without a company.
 const DATA_ROUTES: RouteObject[] = [
-  { Component: RequireUser, children: [{ path: '/', Component: DataPage }] },
+  { Component: RequireUser, children: [{ path: '/start', Component: DataPage }] },
   { path: '/sign-in', Component: SignInPage },
   { path: '/sign-up', element: <h1>Sign-up</h1> },
 ];
@@ -138,9 +144,9 @@ const pageOf = (name: string) => `${name}: tasks of ${name}, notes of ${name}, o
 
 function openApp({
   use = DATA_ROUTES,
-  path = '/',
+  path = use === DATA_ROUTES ? '/start' : '/',
   browser = 'en',
-}: { use?: RouteObject[]; path?: string; browser?: string } = {}) {
+}: { use?: RouteObject[]; path?: InitialEntry; browser?: string } = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
   const router = createMemoryRouter(use, { initialEntries: [path] });
   const visited: string[] = [];
@@ -185,7 +191,10 @@ describe('a visitor', () => {
     await screen.findByLabelText('Email');
     await act(() =>
       queryClient
-        .query({ queryKey: ['x'], queryFn: () => apiRequest(z.string(), '/api/tasks') })
+        .query({
+          queryKey: ['x'],
+          queryFn: () => apiRequest(z.string(), '/api/tasks', { companyId: COMPANY }),
+        })
         .catch(() => undefined),
     );
     await askAgain(CURRENT_USER_KEY);
@@ -222,7 +231,7 @@ describe('the end of a session', () => {
 
   it('has the message in Arabic too, on the real pages', async () => {
     const { askAgain } = openApp({ use: routes, browser: 'ar' });
-    await screen.findByRole('heading', { level: 1, name: 'مرحبًا بك في Loopline' });
+    await screen.findByRole('heading', { level: 1, name: 'كيف تريد أن تبدأ؟' });
     serverKnowsNobody();
     await askAgain(CURRENT_USER_KEY);
     expect((await screen.findByRole('alert')).textContent).toBe('انتهت جلستك. سجّل الدخول من جديد.');
@@ -260,9 +269,9 @@ describe('the end of a session', () => {
 
     // A refresh keeps only the address and the router's state.
     const { pathname } = router.state.location;
-    expect(router.state.location.state).toBeNull();
+    const state: unknown = router.state.location.state;
     cleanup();
-    openApp({ path: pathname });
+    openApp({ path: { pathname, state } });
     await screen.findByLabelText('Email');
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -357,8 +366,8 @@ describe('another person on the same browser', () => {
 
 describe('no connection', () => {
   it.each([
-    ['en', 'Loading…', GENERIC, 'Try again', 'Welcome to Loopline'],
-    ['ar', 'جارٍ التحميل…', 'حدث خطأ. حاول مرة أخرى.', 'إعادة المحاولة', 'مرحبًا بك في Loopline'],
+    ['en', 'Loading…', GENERIC, 'Try again', 'How do you want to start?'],
+    ['ar', 'جارٍ التحميل…', 'حدث خطأ. حاول مرة أخرى.', 'إعادة المحاولة', 'كيف تريد أن تبدأ؟'],
   ])(
     'at the start: an error and "Try again", and no redirect (%s)',
     async (browser, loading, error, tryAgain, title) => {
@@ -374,7 +383,7 @@ describe('no connection', () => {
       serverKnows(SARA);
       await user.click(screen.getByRole('button', { name: tryAgain }));
       expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
-      expect(visited).toEqual([]);
+      expect(visited).toEqual(['/start']);
     },
   );
 

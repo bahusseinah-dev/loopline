@@ -6,7 +6,8 @@ export const NAME_MAX_LENGTH = 100;
 /** The longest address that the email standards allow. */
 export const EMAIL_MAX_LENGTH = 254;
 
-const nameSchema = z
+/** The name of a person or a company. */
+export const nameSchema = z
   .string()
   .trim()
   .min(1)
@@ -57,6 +58,8 @@ export const userResponseSchema = z.object({
     email: z.string(),
     locale: localeSchema,
     profileCompleted: z.boolean(),
+    /** The company to open first, or null for somebody without one (UC08). */
+    companyId: z.uuid().nullable(),
   }),
 });
 

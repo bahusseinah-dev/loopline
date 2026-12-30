@@ -1,10 +1,12 @@
 import { Outlet } from 'react-router';
+import { SkipLink } from './skip-link.tsx';
 import { TopBar } from './top-bar.tsx';
 
 /** The frame of the pages before sign-in: a card over the loop. */
 export function AuthLayout() {
   return (
     <div className="relative isolate flex min-h-dvh flex-col">
+      <SkipLink />
       {/* Decoration. `slice` fills the whole page and cuts off what does not fit. */}
       <svg
         aria-hidden="true"

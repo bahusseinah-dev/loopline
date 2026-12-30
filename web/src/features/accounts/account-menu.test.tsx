@@ -16,6 +16,7 @@ const SARA: UserResponse['user'] = {
   email: 'sara@example.com',
   locale: 'en',
   profileCompleted: false,
+  companyId: null,
 };
 const OMAR = { ...SARA, id: '01a2c3cb-f5a2-798a-93b0-b48ae2ee0deb', name: 'Omar' };
 const FAILED = 'We could not sign you out. You may still be signed in. Try again.';
@@ -53,8 +54,6 @@ beforeEach(() => {
       case 'POST /api/auth/sign-in':
         server.me.mockImplementation(success({ user: OMAR }));
         return success({ status: 'signed_in', user: OMAR })();
-      case 'GET /health':
-        return success({ status: 'ok', database: 'ok' })();
       default:
         throw new Error(`unexpected request to ${path}`);
     }
@@ -188,7 +187,7 @@ describe('signing out', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Signing out…' }));
     expect(server.signOut).toHaveBeenCalledTimes(1);
     // Nothing is claimed before the server has answered.
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/start');
 
     arrive(await signedOut());
     await expectEmptySignInPage(router);
@@ -204,7 +203,7 @@ describe('signing out', () => {
     await clickSignOut(user);
     expect((await screen.findByRole('alert')).textContent).toBe(FAILED);
     expect(screen.queryByRole('menu')).toBeNull();
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/start');
     expect(queryClient.getQueryData(CURRENT_USER_KEY)).toEqual(SARA);
 
     await user.click(screen.getByRole('button', { name: 'العربية' }));
@@ -298,7 +297,7 @@ describe('the other tabs of the browser', () => {
     await circle();
     tellOtherTabs(SARA.id);
     await act(() => new Promise((resolve) => setTimeout(resolve, 100)));
-    expect(router.state.location.pathname).toBe('/');
+    expect(router.state.location.pathname).toBe('/start');
     expect((await circle()).textContent).toBe('O');
   });
 });

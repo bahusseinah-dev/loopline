@@ -19,7 +19,7 @@ test.describe('ar-SY', () => {
     const codeField = page.getByLabel('الرمز', { exact: true });
     await codeField.fill((await readCodeEmail(email)).code);
     await page.getByRole('button', { name: 'تأكيد', exact: true }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
 
     const signIn = async () => {
       await page.goto('/sign-in');
@@ -41,20 +41,20 @@ test.describe('ar-SY', () => {
     expect(subject).toBe('دخول من جهاز جديد');
     await codeField.fill(code);
     await page.getByRole('button', { name: 'تأكيد', exact: true }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
 
     // Without a session, but the device cookie stays. sign-out.spec.ts uses the real button.
     await context.clearCookies({ name: 'loopline_session' });
     const visited: string[] = [];
     page.on('framenavigated', (frame) => visited.push(new URL(frame.url()).pathname));
     await signIn();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
     expect(visited).toContain('/sign-in');
     expect(visited).not.toContain('/sign-in/code');
 
     // Loads the app again, so only the session cookie can say who this is.
     await page.goto('/sign-in');
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
   });
 });
 
@@ -73,7 +73,7 @@ test.describe('en-US', () => {
     await page.getByRole('button', { name: 'Create account' }).click();
     await page.getByLabel('Code', { exact: true }).fill((await readCodeEmail(email)).code);
     await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-    const home = page.getByRole('heading', { name: 'Welcome to Loopline' });
+    const home = page.getByRole('heading', { name: 'How do you want to start?' });
     await expect(home).toBeVisible();
 
     // Never signed in on this page since it was loaded, so there is no message.
@@ -89,8 +89,14 @@ test.describe('en-US', () => {
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(page.getByRole('alert')).toHaveText('Email or password is incorrect');
     await password.fill(PASSWORD);
+    // After signing in the app also asks who the user is. While that request runs, coming back to
+    // the tab would send no second one, and nobody would notice that the cookie is gone.
+    const whoAmI = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === '/api/auth/me' && response.ok(),
+    );
     await page.getByRole('button', { name: 'Sign in' }).click();
     await expect(home).toBeVisible();
+    await whoAmI;
 
     // The app asks who the user is when somebody comes back to the tab.
     await context.clearCookies({ name: 'loopline_session' });
