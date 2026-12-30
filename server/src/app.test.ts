@@ -31,6 +31,7 @@ function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
     checkDatabase,
     authRouter: Router(),
     profileRouter: Router(),
+    companyArea: Router(),
     extraRouter,
   });
   return { app, ...memory };
@@ -86,6 +87,7 @@ describe('GET /health', () => {
 
 describe('error shape', () => {
   it.each([
+    [403, { code: 'NOT_A_MEMBER' }],
     [400, { code: 'CODE_INVALID' }],
     [400, { code: 'CODE_EXPIRED' }],
     [429, { code: 'RESEND_TOO_SOON', details: { retryAfterSeconds: 42 } }],

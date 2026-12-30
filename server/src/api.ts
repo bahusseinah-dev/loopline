@@ -3,11 +3,16 @@ import { notFound } from './middleware/not-found.ts';
 
 // Every feature route lives under /api, so it can never clash with a page of the web app
 // (decision 130). Feature routers are mounted here, above the notFound line.
-export function createApiRouter(options: { authRouter: Router; profileRouter: Router }): Router {
+export function createApiRouter(options: {
+  authRouter: Router;
+  profileRouter: Router;
+  companyArea: Router;
+}): Router {
   const router = Router();
 
   router.use('/auth', options.authRouter);
   router.use('/profile', options.profileRouter);
+  router.use(options.companyArea);
 
   // The app has its own notFound too. This one makes sure an unknown /api address always gets
   // our JSON error, even if the server also answers page addresses one day.

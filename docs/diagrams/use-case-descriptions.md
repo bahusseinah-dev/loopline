@@ -29,7 +29,7 @@ A field that does not apply is left out.
 
 These apply to every use case and are not repeated below.
 
-**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. Signing out (UC07) needs no session.
+**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. The page names the company in the `X-Company-Id` header of every request about a company, and the server checks the membership each time (D148). Signing out (UC07) needs no session.
 
 **G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
 
@@ -69,6 +69,7 @@ These apply to every use case and are not repeated below.
 | `VALIDATION` | 400 (413 for a body that is too large) | Bad or missing input; names the field. Malformed JSON or a body that is too large has no field, so it names none |
 | `PROJECT_ENDED` | 409 | Write inside an ended project |
 | `USER_CHANGED` | 409 | The page was opened for another person, and somebody else signed in from another tab since. Nothing is saved. Checked right after `UNAUTHENTICATED`, for every request that names the person in the `X-User-Id` header (D147) |
+| `NOT_A_MEMBER` | 403 | The signed-in user has no active membership in the company that the request names. The same answer for a company that does not exist, and for a missing or malformed `X-Company-Id`, so it does not reveal which companies exist (D148) |
 | `STALE_STATE` | 409 | The row is no longer in the state this action needs |
 | `TOO_MANY_ATTEMPTS` | 429 | A limit was reached; carries `retryAfterSeconds`. The answer never says which limit (D141) |
 | `INTERNAL` | 500 | Unexpected server failure; details go to the log only, never to the client |
