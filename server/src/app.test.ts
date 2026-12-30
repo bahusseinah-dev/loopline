@@ -26,8 +26,13 @@ function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
     res.json({ received: true, body: req.body as unknown });
   });
   // These tests are about what surrounds the routes. auth-routes.test.ts has the real ones.
-  const authRouter = Router();
-  const app = createApp({ logger: memory.logger, checkDatabase, authRouter, extraRouter });
+  const app = createApp({
+    logger: memory.logger,
+    checkDatabase,
+    authRouter: Router(),
+    profileRouter: Router(),
+    extraRouter,
+  });
   return { app, ...memory };
 }
 

@@ -15,6 +15,7 @@ function setup() {
     logger: createMemoryLogger().logger,
     checkDatabase: () => Promise.resolve(),
     authRouter: Router(),
+    profileRouter: Router(),
     extraRouter,
   });
 }

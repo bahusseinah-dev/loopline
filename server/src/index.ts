@@ -6,6 +6,8 @@ import { createEmailService } from './email/email-service.ts';
 import { createSmtpSender } from './email/smtp-sender.ts';
 import { createLogger } from './logger.ts';
 import { createAuthRouter } from './modules/accounts/auth-routes.ts';
+import { createProfileRouter } from './modules/accounts/profile-routes.ts';
+import { createProfileService } from './modules/accounts/profile-service.ts';
 import { createSessionService } from './modules/accounts/session-service.ts';
 import { createSignInService } from './modules/accounts/sign-in-service.ts';
 import { createSignUpService } from './modules/accounts/sign-up-service.ts';
@@ -62,6 +64,7 @@ const app = createApp({
     sessions,
     secureCookies: config.nodeEnv === 'production',
   }),
+  profileRouter: createProfileRouter({ profiles: createProfileService({ db }), sessions }),
 });
 
 const server = app.listen(config.port, config.host, (error) => {

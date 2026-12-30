@@ -404,13 +404,17 @@ export function hashToken(token: string): string {
   return async (req, _res, next) => {
     const token = readAuthCookie(req, 'loopline_session');
     if (token === undefined) throw new AppError('UNAUTHENTICATED');
-    req.user = await sessions.requireSessionUser(token);
+    const user = await sessions.requireSessionUser(token);
+    const openedFor = req.get(USER_ID_HEADER);
+    if (openedFor !== undefined && openedFor !== user.id) throw new AppError('USER_CHANGED');
+    req.user = user;
     next();
   };
 ```
 
 - نقرأ الـ token من الـ cookie. إذا لم يوجد، نرمي `UNAUTHENTICATED`، أي «ادخل أولًا».
 - `requireSessionUser` تحسب بصمة الـ token، وتبحث عن جلسة لها هذه البصمة.
+- `openedFor` هو الشخص الذي فُتحت له الصفحة، إذا أرسلته الصفحة. وإذا دخل شخص آخر من tab آخر بعدها، نرمي `USER_CHANGED`، فلا يُحفظ نموذج الأول في حساب الثاني (القرار 147). هذا فحص ضد الخطأ فقط: الجلسة وحدها تحدد من المستخدم.
 - نضع المستخدم في `req.user`، فيجده الكود التالي جاهزًا.
 
 والبحث يقبل الجلسة بثلاثة شروط:

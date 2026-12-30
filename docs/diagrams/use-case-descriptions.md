@@ -68,6 +68,7 @@ These apply to every use case and are not repeated below.
 | `NOT_FOUND` | 404 | Missing, deleted, or in another company |
 | `VALIDATION` | 400 (413 for a body that is too large) | Bad or missing input; names the field. Malformed JSON or a body that is too large has no field, so it names none |
 | `PROJECT_ENDED` | 409 | Write inside an ended project |
+| `USER_CHANGED` | 409 | The page was opened for another person, and somebody else signed in from another tab since. Nothing is saved. Checked right after `UNAUTHENTICATED`, for every request that names the person in the `X-User-Id` header (D147) |
 | `STALE_STATE` | 409 | The row is no longer in the state this action needs |
 | `TOO_MANY_ATTEMPTS` | 429 | A limit was reached; carries `retryAfterSeconds`. The answer never says which limit (D141) |
 | `INTERNAL` | 500 | Unexpected server failure; details go to the log only, never to the client |
@@ -210,9 +211,9 @@ These apply to every use case and are not repeated below.
 - **Actor:** registered user
 - **Flow:** edit the name; pick one or more of `frontend`, `backend`, `database`, `mobile` → save, and set `profile_completed_at` if it is null. A new user does this right after creating or joining a company, then sees the welcome page (D133).
 - **Alt:** the "Full-stack" option in the UI selects `frontend` and `backend`. The badge shows whenever both are present. It is never stored. "I don't code" cannot be combined with a specialty: the client sends an empty `specialties` list and no `user_specialties` rows remain (D134).
-- **Errors:** `VALIDATION`: empty name, an unknown specialty, or `specialties` missing from the request. If nothing is chosen, not even "I don't code", the client shows the error and does not send.
+- **Errors:** `VALIDATION`: empty name, an unknown specialty, or `specialties` missing from the request. If nothing is chosen, not even "I don't code", the client shows the error and does not send. A repeated specialty is no error and is saved once. `USER_CHANGED`: the form was opened for another person; the client loads the current user again and shows that person's own profile (D147).
 - **Writes:** `users.name`, `users.profile_completed_at`, `user_specialties`
-- **Refs:** S1.7, D35, D133, D134
+- **Refs:** S1.7, D35, D133, D134, D147
 
 ### UC07 — Sign out · تسجيل الخروج
 - **Actor:** registered user

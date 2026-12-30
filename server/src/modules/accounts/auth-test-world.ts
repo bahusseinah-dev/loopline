@@ -7,6 +7,8 @@ import { createEmailService } from '../../email/email-service.ts';
 import { createMemoryLogger } from '../../test-utils.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
+import { createProfileRouter } from './profile-routes.ts';
+import { createProfileService, type ProfileService } from './profile-service.ts';
 import { createSessionService, type SessionService } from './session-service.ts';
 import { createSignInService, type SignInService } from './sign-in-service.ts';
 import { createSignUpService, type SignUpInput, type SignUpService } from './sign-up-service.ts';
@@ -27,6 +29,7 @@ export type World = {
   service: SignUpService;
   signInService: SignInService;
   sessions: SessionService;
+  profiles: ProfileService;
   sent: EmailMessage[];
   log: () => string;
   advance: (ms: number) => void;
@@ -84,6 +87,7 @@ export async function inAuthWorld(
     const sessions = createSessionService({ db, now });
     const service = createSignUpService({ db, verificationCodes, sessions, now });
     const signInService = createSignInService({ db, verificationCodes, sessions, limits, now });
+    const profiles = createProfileService({ db, now });
     const startServer = () =>
       createApp({
         logger,
@@ -96,6 +100,7 @@ export async function inAuthWorld(
           secureCookies: options.secureCookies ?? false,
           limits,
         }),
+        profileRouter: createProfileRouter({ profiles, sessions }),
       });
 
     await run({
@@ -104,6 +109,7 @@ export async function inAuthWorld(
       service,
       signInService,
       sessions,
+      profiles,
       sent,
       log: () => JSON.stringify(lines()),
       advance: (ms) => {
