@@ -1,16 +1,33 @@
 import type { RouteObject } from 'react-router';
-import { AppLayout } from '@/components/app-layout.tsx';
+import { AppLayout } from '@/components/app-frame.tsx';
 import { AuthLayout } from '@/components/auth-layout.tsx';
-import { ProfilePage } from '@/features/accounts/profile-page.tsx';
+import { FirstPageRedirect } from '@/features/accounts/first-page-redirect.tsx';
+import { FirstProfilePage, ProfilePage } from '@/features/accounts/profile-page.tsx';
 import { RequireUser } from '@/features/accounts/require-user.tsx';
 import { SignInCodePage } from '@/features/accounts/sign-in-code-page.tsx';
 import { SignInPage } from '@/features/accounts/sign-in-page.tsx';
 import { SignUpCodePage } from '@/features/accounts/sign-up-code-page.tsx';
 import { SignUpPage } from '@/features/accounts/sign-up-page.tsx';
+import { CompanyLayout } from '@/features/companies/company-layout.tsx';
 import { CreateCompanyPage } from '@/features/companies/create-company-page.tsx';
+import { RequireCompany } from '@/features/companies/require-company.tsx';
 import { StartPage } from '@/features/companies/start-page.tsx';
-import { HomePage } from '@/features/home/home-page.tsx';
+import { WelcomePage } from '@/features/companies/welcome-page.tsx';
 import { NotFoundPage } from '@/features/not-found/not-found-page.tsx';
+
+/**
+ * Pages inside a company, under /companies/<id>. Each one works only for an active member, and
+ * reads the company with `useCompanyId()`.
+ */
+export function companyRoutes(pages: RouteObject[]): RouteObject {
+  return {
+    path: '/companies/:companyId',
+    Component: CompanyLayout,
+    children: [
+      { Component: RequireUser, children: [{ Component: RequireCompany, children: pages }] },
+    ],
+  };
+}
 
 // Never add a page under /api: that prefix belongs to the server (decision 130).
 export const routes: RouteObject[] = [
@@ -23,6 +40,10 @@ export const routes: RouteObject[] = [
       { path: '/sign-in/code', Component: SignInCodePage },
     ],
   },
+  companyRoutes([
+    { index: true, Component: WelcomePage },
+    { path: 'profile', Component: ProfilePage },
+  ]),
   {
     // No path: this only wraps every page below in the layout.
     Component: AppLayout,
@@ -31,10 +52,11 @@ export const routes: RouteObject[] = [
         // No path either: every page in it needs a signed-in user.
         Component: RequireUser,
         children: [
-          { path: '/', Component: HomePage },
+          { path: '/', Component: FirstPageRedirect },
           { path: '/start', Component: StartPage },
+          // Not a company with the id "new": React Router prefers the address without a parameter.
           { path: '/companies/new', Component: CreateCompanyPage },
-          { path: '/profile', Component: ProfilePage },
+          { path: '/profile', Component: FirstProfilePage },
         ],
       },
       // Matches any address that no other route matched.

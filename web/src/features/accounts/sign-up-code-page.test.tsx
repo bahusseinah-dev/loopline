@@ -76,8 +76,6 @@ beforeEach(() => {
         return remember(server.verify());
       case 'POST /api/auth/sign-up/resend':
         return server.resend();
-      case 'GET /health':
-        return Promise.resolve(Response.json({ status: 'ok', database: 'ok' }));
       default:
         throw new Error(`unexpected request to ${path}`);
     }
@@ -138,7 +136,7 @@ describe('code page', () => {
       expect(describedBy(input).join()).toContain(STATE.email);
 
       await user.keyboard(`${typed}{Enter}`);
-      await pathIs(router, '/');
+      await pathIs(router, '/start');
       expect(sentCodes).toEqual([{ code: '482915' }]);
       expect(queryClient.getQueryData(CURRENT_USER_KEY)).toEqual(USER);
 
@@ -146,7 +144,7 @@ describe('code page', () => {
       const visited: string[] = [];
       router.subscribe((next) => visited.push(next.location.pathname));
       await act(() => router.navigate(-1));
-      await pathIs(router, '/');
+      await pathIs(router, '/start');
       expect(visited).toContain('/sign-up');
       expect(visited).not.toContain('/sign-up/code');
     },
@@ -163,7 +161,7 @@ describe('code page', () => {
     const { user, router, queryClient } = openPage();
     await field();
     await user.keyboard('482915{Enter}');
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
     answerMe(await failure(401, { code: 'UNAUTHENTICATED' })());
     await act(() => vi.advanceTimersByTimeAsync(100));
     expect(queryClient.getQueryData(CURRENT_USER_KEY)).toEqual(USER);
@@ -380,7 +378,7 @@ describe('errors in the red box', () => {
 
     // The old code still counts, so trying it again works.
     await user.click(await button('Confirm'));
-    await pathIs(router, '/');
+    await pathIs(router, '/start');
   });
 
   it('no connection while opening the page: offers to try again', async () => {
@@ -431,8 +429,8 @@ describe('no open sign-up', () => {
     const { router } = openPage();
     const visited: string[] = [];
     router.subscribe((next) => visited.push(next.location.pathname));
-    await pathIs(router, '/');
-    expect(visited).toEqual(['/']);
+    await pathIs(router, '/start');
+    expect(visited).toEqual(['/start']);
   });
 });
 

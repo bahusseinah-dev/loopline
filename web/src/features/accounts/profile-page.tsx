@@ -4,7 +4,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { useNavigate } from 'react-router';
+import { Navigate, useNavigate } from 'react-router';
 import type { z } from 'zod';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
@@ -13,7 +13,7 @@ import { Button } from '@/components/ui/button.tsx';
 import { fieldRuleOf } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { firstLetter } from '@/lib/first-letter.ts';
-import { firstPageFor, type User } from './first-page.ts';
+import { companyPath, firstPageFor, type User } from './first-page.ts';
 import { choicesOf, choicesSchema, fullStackState, specialtiesOf } from './profile-choices.ts';
 import { forgetUserChanged, hasUserChanged } from './session.ts';
 import { SpecialtiesField } from './specialties-field.tsx';
@@ -25,6 +25,19 @@ const formSchema = saveProfileRequestSchema
   .omit({ specialties: true })
   .extend({ choices: choicesSchema });
 type FormValues = z.infer<typeof formSchema>;
+
+/**
+ * At `/profile`: the step of a new user, outside a company. Later the profile has its place inside
+ * the company, with the sidebar.
+ */
+export function FirstProfilePage() {
+  const { data: user } = useCurrentUser();
+  // Decided once, when the page opens: the first save completes the profile while this page is
+  // still open, and "Continue" must then lead to the welcome page.
+  const [companyId] = useState(() => (user?.profileCompleted === true ? user.companyId : null));
+  if (companyId !== null) return <Navigate to={companyPath(companyId, '/profile')} replace />;
+  return <ProfilePage />;
+}
 
 export function ProfilePage() {
   const { data: user } = useCurrentUser();

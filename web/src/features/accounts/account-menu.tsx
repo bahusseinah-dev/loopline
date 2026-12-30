@@ -11,8 +11,12 @@ const ITEM_CLASSES =
   'data-highlighted:bg-accent flex h-11 cursor-pointer items-center rounded-md px-3 text-[15px] outline-none';
 
 /** The circle at the end of the top bar, and its menu. */
-export function AccountMenu(props: { user: User; signOut: ReturnType<typeof useSignOut> }) {
-  const { user, signOut } = props;
+export function AccountMenu(props: {
+  user: User;
+  signOut: ReturnType<typeof useSignOut>;
+  profilePath: string;
+}) {
+  const { user, signOut, profilePath } = props;
   const { t, i18n } = useTranslation('accounts');
   const [open, setOpen] = useState(false);
 
@@ -52,7 +56,7 @@ export function AccountMenu(props: { user: User; signOut: ReturnType<typeof useS
           <DropdownMenu.Separator className="bg-border mb-2 h-px" />
           {/* asChild: the item is the link itself, so it also opens in a new tab. */}
           <DropdownMenu.Item asChild className={ITEM_CLASSES}>
-            <Link to="/profile">{t('accountMenu.profile')}</Link>
+            <Link to={profilePath}>{t('accountMenu.profile')}</Link>
           </DropdownMenu.Item>
           <DropdownMenu.Item
             // Not `disabled`: that would lose the keyboard focus.

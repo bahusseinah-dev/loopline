@@ -21,7 +21,7 @@ test.describe('ar-SY', () => {
     await page.getByRole('button', { name: 'إنشاء الحساب' }).click();
     await page.getByLabel('الرمز', { exact: true }).fill((await readCodeEmail(email)).code);
     await page.getByRole('button', { name: 'تأكيد', exact: true }).click();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
 
     const otherTab = await context.newPage();
     await otherTab.goto('/');
@@ -45,6 +45,6 @@ test.describe('ar-SY', () => {
     await page.getByLabel('كلمة المرور', { exact: true }).fill(PASSWORD);
     await page.getByRole('button', { name: 'تسجيل الدخول' }).click();
     await expect(page.getByRole('button', { name: 'قائمة الحساب' })).toBeVisible();
-    await expect(page).toHaveURL('/');
+    await expect(page).toHaveURL('/start');
   });
 });

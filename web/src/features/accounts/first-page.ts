@@ -2,12 +2,17 @@ import type { UserResponse } from '@loopline/shared';
 
 export type User = UserResponse['user'];
 
+/** Every page inside a company has the company in its address, so a link can name it (D150). */
+export function companyPath(companyId: string, page: '' | '/profile' = ''): string {
+  return `/companies/${companyId}${page}`;
+}
+
 /**
- * The only place that decides which page opens after somebody signed in (D133). Until the choice
- * and welcome pages exist (task 20), everybody goes to the home page.
+ * The only place that decides which page opens after somebody signed in, or opens the site (D133).
+ * The first step that is missing, or else the company.
  */
-// The pages already pass the user, so only this function changes later.
-// eslint-disable-next-line @typescript-eslint/no-unused-vars
-export function firstPageFor(_user: User): string {
-  return '/';
+export function firstPageFor(user: User): string {
+  if (user.companyId === null) return '/start';
+  if (!user.profileCompleted) return '/profile';
+  return companyPath(user.companyId);
 }

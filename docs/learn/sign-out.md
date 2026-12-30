@@ -27,7 +27,7 @@
 
 لها عنوان API واحد: `POST /api/auth/sign-out`. لا يأخذ بيانات، وجوابه `{}`.
 
-> **الوضع الآن:** في القائمة عنصران: «الملف الشخصي»، وهو رابط إلى `/profile`، ثم «تسجيل الخروج». هذا الملف عن الثاني فقط.
+> **الوضع الآن:** في القائمة عنصران: «الملف الشخصي»، وهو رابط إلى صفحة الملف الشخصي، ثم «تسجيل الخروج». هذا الملف عن الثاني فقط.
 
 ---
 
@@ -68,7 +68,7 @@ sequenceDiagram
 | `web/src/features/accounts/use-sign-out.ts` | الطلب، وما يحدث بعد نجاحه |
 | `web/src/features/accounts/session.ts` | الدالة `leaveSession` التي تنسى المستخدم |
 | `web/src/features/accounts/other-tabs.ts` | الرسالة بين الـ tabs |
-| `web/src/components/app-layout.tsx` | مكان القائمة، ورسالة الخطأ في أعلى الصفحة |
+| `web/src/components/app-frame.tsx` | مكان القائمة، ورسالة الخطأ في أعلى الصفحة |
 
 **انتبه:** يوجد `endSession` في الخادم و`endSession` في الواجهة. الأولى تلغي الجلسة. والثانية تعمل عندما **نكتشف** أن الجلسة انتهت، وشرحها في [`sign-in.md`](sign-in.md).
 

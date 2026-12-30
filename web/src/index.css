@@ -27,6 +27,7 @@
   --color-link: var(--link);
   --color-sidebar: var(--sidebar);
   --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-logo: var(--sidebar-logo);
   /* 8px for buttons and fields, 12px for cards. */
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: calc(var(--radius) * 1.2);
@@ -53,6 +54,7 @@
   --link: #0a58ca;
   --sidebar: #14284b;
   --sidebar-foreground: #d5deee;
+  --sidebar-logo: #8bb9fe;
 }
 
 @layer base {

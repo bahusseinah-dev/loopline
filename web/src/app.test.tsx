@@ -1,4 +1,4 @@
-import type { HealthResponse, UserResponse } from '@loopline/shared';
+import type { UserResponse } from '@loopline/shared';
 import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
@@ -17,13 +17,6 @@ const USER: UserResponse['user'] = {
   companyId: null,
 };
 
-/** The answers of /health. Who is signed in is always Sara: features/accounts tests the rest. */
-const fetchMock = vi.fn<() => Promise<Response>>();
-
-function answer(body: HealthResponse, status = 200) {
-  return Promise.resolve(Response.json(body, { status }));
-}
-
 async function openApp({ path = '/', browser = ['en-US'] } = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue(browser);
   render(
@@ -33,16 +26,16 @@ async function openApp({ path = '/', browser = ['en-US'] } = {}) {
       router={createMemoryRouter(routes, { initialEntries: [path] })}
     />,
   );
-  // The home page waits for the answer about the user.
+  // The page waits for the answer about the user.
   await screen.findByRole('heading', { level: 1 });
 }
 
 beforeEach(() => {
-  fetchMock.mockReset();
-  fetchMock.mockImplementation(() => answer({ status: 'ok', database: 'ok' }));
-  vi.stubGlobal('fetch', (path: string) =>
-    path === '/api/auth/me' ? Promise.resolve(Response.json({ user: USER })) : fetchMock(),
-  );
+  // Who is signed in is always Sara, who has no company: features/ tests the rest.
+  vi.stubGlobal('fetch', (path: string) => {
+    if (path !== '/api/auth/me') throw new Error(`unexpected request to ${path}`);
+    return Promise.resolve(Response.json({ user: USER }));
+  });
 });
 
 describe('language', () => {
@@ -51,15 +44,15 @@ describe('language', () => {
     await openApp();
     const html = document.documentElement;
 
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to Loopline');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How do you want to start?');
     expect([html.lang, html.dir]).toEqual(['en', 'ltr']);
 
     await user.click(screen.getByRole('button', { name: 'العربية' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('مرحبًا بك في Loopline');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('كيف تريد أن تبدأ؟');
     expect([html.lang, html.dir]).toEqual(['ar', 'rtl']);
 
     await user.click(screen.getByRole('button', { name: 'English' }));
-    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Welcome to Loopline');
+    expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('How do you want to start?');
     expect([html.lang, html.dir]).toEqual(['en', 'ltr']);
   });
 
@@ -108,52 +101,6 @@ describe('pages', () => {
     });
 
     await userEvent.click(screen.getByRole('link', { name: 'Back to the home page' }));
-    expect((await screen.findByText('Welcome to Loopline')).tagName).toBe('H1');
-  });
-});
-
-describe('server status', () => {
-  const status = () => screen.getByRole('status').textContent;
-
-  it('shows loading, then running', async () => {
-    let finish: (response: Response) => void = () => undefined;
-    fetchMock.mockReturnValue(
-      new Promise((resolve) => {
-        finish = resolve;
-      }),
-    );
-    await openApp();
-
-    expect(status()).toBe('Checking the server…');
-    finish(await answer({ status: 'ok', database: 'ok' }));
-    await waitFor(() => {
-      expect(status()).toBe('The server is running.');
-    });
-  });
-
-  it('tells a database problem apart from a server problem', async () => {
-    fetchMock.mockImplementation(() => answer({ status: 'error', database: 'error' }, 503));
-    await openApp();
-
-    await waitFor(() => {
-      expect(status()).toBe('The server is running, but it cannot reach the database.');
-    });
-  });
-
-  it.each([
-    ['no connection', () => Promise.reject(new TypeError('Failed to fetch'))],
-    ['the empty 500 of the Vite proxy', () => Promise.resolve(new Response('', { status: 500 }))],
-  ])('shows an error on %s, and recovers with the button', async (_name, failure) => {
-    fetchMock.mockImplementationOnce(failure);
-    await openApp();
-    await waitFor(() => {
-      expect(status()).toBe('The server cannot be reached.');
-    });
-
-    await userEvent.click(screen.getByRole('button', { name: 'Check again' }));
-
-    await waitFor(() => {
-      expect(status()).toBe('The server is running.');
-    });
+    expect((await screen.findByText('How do you want to start?')).tagName).toBe('H1');
   });
 });

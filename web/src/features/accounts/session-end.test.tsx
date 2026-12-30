@@ -90,7 +90,6 @@ beforeEach(() => {
     return success({ status: 'signed_in', user: OMAR })();
   });
   vi.stubGlobal('fetch', (path: string) => {
-    if (path === '/health') return success({ status: 'ok', database: 'ok' })();
     const name = path.replace('/api/auth/', '').replace('/api/', '');
     if (name === 'sign-in') return server.signIn();
     if (name in server) return server[name as keyof typeof server]();
@@ -135,8 +134,9 @@ function DataPage() {
   );
 }
 
+// At the address that opens after signing in, for somebody without a company.
 const DATA_ROUTES: RouteObject[] = [
-  { Component: RequireUser, children: [{ path: '/', Component: DataPage }] },
+  { Component: RequireUser, children: [{ path: '/start', Component: DataPage }] },
   { path: '/sign-in', Component: SignInPage },
   { path: '/sign-up', element: <h1>Sign-up</h1> },
 ];
@@ -144,7 +144,7 @@ const pageOf = (name: string) => `${name}: tasks of ${name}, notes of ${name}, o
 
 function openApp({
   use = DATA_ROUTES,
-  path = '/',
+  path = use === DATA_ROUTES ? '/start' : '/',
   browser = 'en',
 }: { use?: RouteObject[]; path?: string; browser?: string } = {}) {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
@@ -231,7 +231,7 @@ describe('the end of a session', () => {
 
   it('has the message in Arabic too, on the real pages', async () => {
     const { askAgain } = openApp({ use: routes, browser: 'ar' });
-    await screen.findByRole('heading', { level: 1, name: 'مرحبًا بك في Loopline' });
+    await screen.findByRole('heading', { level: 1, name: 'كيف تريد أن تبدأ؟' });
     serverKnowsNobody();
     await askAgain(CURRENT_USER_KEY);
     expect((await screen.findByRole('alert')).textContent).toBe('انتهت جلستك. سجّل الدخول من جديد.');
@@ -366,8 +366,8 @@ describe('another person on the same browser', () => {
 
 describe('no connection', () => {
   it.each([
-    ['en', 'Loading…', GENERIC, 'Try again', 'Welcome to Loopline'],
-    ['ar', 'جارٍ التحميل…', 'حدث خطأ. حاول مرة أخرى.', 'إعادة المحاولة', 'مرحبًا بك في Loopline'],
+    ['en', 'Loading…', GENERIC, 'Try again', 'How do you want to start?'],
+    ['ar', 'جارٍ التحميل…', 'حدث خطأ. حاول مرة أخرى.', 'إعادة المحاولة', 'كيف تريد أن تبدأ؟'],
   ])(
     'at the start: an error and "Try again", and no redirect (%s)',
     async (browser, loading, error, tryAgain, title) => {
@@ -383,7 +383,7 @@ describe('no connection', () => {
       serverKnows(SARA);
       await user.click(screen.getByRole('button', { name: tryAgain }));
       expect(await screen.findByRole('heading', { level: 1, name: title })).toBeTruthy();
-      expect(visited).toEqual([]);
+      expect(visited).toEqual(['/start']);
     },
   );
 

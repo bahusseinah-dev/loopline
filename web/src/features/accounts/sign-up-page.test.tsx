@@ -270,7 +270,7 @@ describe('who sees the page', () => {
     server.me.mockImplementation(() => Promise.resolve(Response.json({ user: USER })));
     const { router } = openPage();
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe('/');
+      expect(router.state.location.pathname).toBe('/start');
     });
   });
 

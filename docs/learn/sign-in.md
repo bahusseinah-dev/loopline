@@ -36,7 +36,7 @@
 
 **الصفحات:** `/sign-in` للإيميل وكلمة المرور، و`/sign-in/code` للرمز.
 
-> **الوضع الآن:** الميزة تعمل من المتصفح. الصفحتان المحميتان هما الصفحة الرئيسية `/` و[الملف الشخصي](profile.md) `/profile`. وتسجيل الخروج له ملف خاص: [`sign-out.md`](sign-out.md).
+> **الوضع الآن:** الميزة تعمل من المتصفح. بعد الدخول تُفتح أول خطوة ناقصة: اختيار الشركة `/start`، ثم [الملف الشخصي](profile.md) `/profile`، ثم صفحة الشركة. وتسجيل الخروج له ملف خاص: [`sign-out.md`](sign-out.md).
 
 ---
 
@@ -432,22 +432,25 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 
 ### 4.10 الصفحة المحمية: `RequireUser`
 
-في `router.tsx` نضع الصفحة الرئيسية وصفحة الملف الشخصي داخل `RequireUser`:
+في `router.tsx` نضع الصفحات التي تحتاج إلى مستخدم داخل `RequireUser`. هذه هي الصفحات التي خارج الشركة:
 
 ```tsx
       {
         // No path either: every page in it needs a signed-in user.
         Component: RequireUser,
         children: [
-          { path: '/', Component: HomePage },
+          { path: '/', Component: FirstPageRedirect },
           { path: '/start', Component: StartPage },
+          // Not a company with the id "new": React Router prefers the address without a parameter.
           { path: '/companies/new', Component: CreateCompanyPage },
-          { path: '/profile', Component: ProfilePage },
+          { path: '/profile', Component: FirstProfilePage },
         ],
       },
 ```
 
 هو layout route، مثل `AuthLayout`. لكنه لا يرسم إطارًا، بل يقرر من يرى الصفحة. كل صفحة جديدة نضعها في `children` تصبح محمية دون كود إضافي.
+
+العنوان `/` ليس له صفحة خاصة. `FirstPageRedirect` ينقل المستخدم فورًا إلى الصفحة التي تختارها `firstPageFor`.
 
 ```tsx
   // The user first: a lost connection later is an error too, but it signs nobody out.
@@ -477,7 +480,7 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 ```ts
     queryCache: new QueryCache({
       onError: (error) => {
-        if (isUnauthenticated(error)) endSession(queryClient);
+        noticeEnd(error);
       },
     }),
 ```
@@ -485,7 +488,20 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 - `QueryCache` هو مخزن كل القراءات، أي كل `useQuery`. و`onError` تعمل عندما تفشل أي قراءة.
 - بجانبه `MutationCache` يفعل الشيء نفسه لكل `useMutation`.
 
-وهذا الفحص، في `session.ts`:
+والدالة `noticeEnd` في الملف نفسه:
+
+```ts
+  function noticeEnd(error: Error): void {
+    if (isUnauthenticated(error)) endSession(queryClient);
+    if (isNotAMember(error) && error.companyId !== undefined) {
+      void leaveCompany(queryClient, error.companyId);
+    }
+  }
+```
+
+السطر الأول هو نهاية الجلسة. والباقي لحالة أخرى: الجلسة سليمة، لكن المستخدم لم يعد عضوًا في الشركة، فننسى بيانات هذه الشركة وحدها.
+
+وفحص نهاية الجلسة، في `session.ts`:
 
 ```ts
 /** Checks our code and not the HTTP status: a wrong password is a 401 too. */
@@ -854,7 +870,7 @@ git restore server/src/modules/accounts/sign-in-service.ts
 2. ما الفرق بين محاولة الدخول والجلسة؟
 3. مهاجم أوصل حساب سارة إلى حد الإيميل. من أين تستطيع سارة أن تدخل؟ ومن أين لا تستطيع؟
 4. لماذا نعدّ المحاولة قبل أن نعرف نتيجتها؟
-5. انقطع الإنترنت وأنت في الصفحة الرئيسية. هل تُفتح صفحة الدخول؟ ولماذا؟
+5. انقطع الإنترنت وأنت في صفحة الشركة. هل تُفتح صفحة الدخول؟ ولماذا؟
 6. لماذا تفحص الواجهة الرمز `UNAUTHENTICATED`، ولا تفحص الرقم 401؟
 
 <br>
