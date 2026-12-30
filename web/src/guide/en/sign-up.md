@@ -36,6 +36,8 @@ To protect your email, we limit how many codes we send and how many times a code
 
 ## You already have an account
 
-If your email already has an account, you still see the code page, but no code arrives. Instead, we send an email that says you already have an account. We do this so that nobody else can find out who uses Loopline.
+Press "Sign in" under the form. The email you wrote moves with you.
+
+If you fill in the form with an email that already has an account, you still see the code page, but no code arrives. Instead, we send an email that says you already have an account. We do this so that nobody else can find out who uses Loopline.
 
 If you did not try to sign up, ignore that email. Nothing changed in your account.

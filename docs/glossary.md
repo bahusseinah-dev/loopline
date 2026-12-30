@@ -10,6 +10,7 @@
 |---|---|---|---|
 | user | A person's account on the platform | مستخدم | membership |
 | sign-up attempt | A filled-in sign-up form that waits for its code; becomes a user after the correct code | محاولة تسجيل | user |
+| sign-in attempt | A correct password on a new device that waits for its code; becomes a session after the correct code | محاولة دخول | session |
 | company | A software company; the unit of data isolation (`tenant_id`) | شركة | team |
 | membership | One period of a user belonging to a company, with a role | عضوية | user, team member |
 | CEO (`ceo`) | Company-level role that manages members, teams and projects | المدير التنفيذي | system admin |

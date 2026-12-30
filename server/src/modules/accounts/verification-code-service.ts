@@ -36,8 +36,15 @@ const TEMPLATES: Record<CodeEmailPurpose, EmailTemplate> = {
   new_device: 'new_device_code',
 };
 
-// Both kinds of answer to a sign-up. With only one of them, the limit would say who has an account.
-const SIGN_UP_TEMPLATES: EmailTemplate[] = ['sign_up_code', 'account_exists'];
+/**
+ * Which emails count together towards the limit. Both kinds of answer to a sign-up: with only one
+ * of them, the limit would say who has an account. New-device codes apart: only somebody with the
+ * password can cause them, so a stranger's sign-ups must not use them up (D144).
+ */
+const COUNTED_TOGETHER: Record<CodeEmailPurpose, EmailTemplate[]> = {
+  sign_up: ['sign_up_code', 'account_exists'],
+  new_device: ['new_device_code'],
+};
 
 export type { CodeOwner };
 
@@ -58,7 +65,7 @@ export type VerificationCodeService = {
    * Saves a new code and its email. Runs inside the use case's transaction, for example the one
    * that saves the sign-up attempt. Saves nothing when a code was sent in the last 60 seconds: that
    * code still counts, and a form sent again and again cannot fill somebody's inbox. Throws
-   * TOO_MANY_ATTEMPTS when the address had too many sign-up emails.
+   * TOO_MANY_ATTEMPTS when the address had too many emails of this kind.
    */
   prepareCode: (tx: Tx, owner: CodeOwner) => Promise<PreparedCode>;
   /** Call it after that transaction has committed. Throws EMAIL_FAILED. */
@@ -131,15 +138,21 @@ export function createVerificationCodeService(options: {
   }
 
   /**
-   * Call it with the address locked, or two sign-ups at the same moment would both see the last
-   * free place. The windows slide: a place is free again when the oldest email leaves the window.
+   * Call it with the address locked, or two requests at the same moment would both see the last
+   * free place. For a new device the lock on the user is enough: nobody else gets these emails.
+   * The windows slide: a place is free again when the oldest email leaves the window.
    */
-  async function checkAddressLimits(tx: Tx, address: string, now: Date): Promise<void> {
-    const rules = limits.signUpEmailsPerAddress;
+  async function checkAddressLimits(
+    tx: Tx,
+    purpose: CodeEmailPurpose,
+    address: string,
+    now: Date,
+  ): Promise<void> {
+    const rules = limits.codeEmailsPerAddress;
     const longestMs = Math.max(...rules.map((rule) => rule.windowMs));
     const times = await findRecentEmailTimes(tx, {
       to: address,
-      templates: SIGN_UP_TEMPLATES,
+      templates: COUNTED_TOGETHER[purpose],
       after: new Date(now.getTime() - longestMs),
       limit: Math.max(...rules.map((rule) => rule.max)),
     });
@@ -165,7 +178,7 @@ export function createVerificationCodeService(options: {
     const resendInSeconds = resendWaitSeconds(await findNewestCode(tx, owner), now);
     if (resendInSeconds > 0) return { status: 'recently_sent', resendInSeconds };
 
-    if (owner.purpose === 'sign_up') await checkAddressLimits(tx, recipient.email, now);
+    await checkAddressLimits(tx, owner.purpose, recipient.email, now);
 
     await expireOpenCodes(tx, owner, now);
 

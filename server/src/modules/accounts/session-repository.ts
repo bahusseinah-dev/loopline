@@ -9,6 +9,14 @@ export async function insertSession(
   await tx.insert(sessions).values(session);
 }
 
+/** Does nothing when no open session has this token. */
+export async function revokeSession(tx: Tx, tokenHash: string, now: Date): Promise<void> {
+  await tx
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.tokenHash, tokenHash), isNull(sessions.revokedAt)));
+}
+
 export async function insertTrustedDevice(
   tx: Tx,
   device: { userId: string; tokenHash: string; createdAt: Date; lastUsedAt: Date },
@@ -17,7 +25,7 @@ export async function insertTrustedDevice(
 }
 
 // The columns are named one by one, so the password hash never travels with a request.
-const signedInUser = {
+export const signedInUser = {
   id: users.id,
   name: users.name,
   email: users.email,

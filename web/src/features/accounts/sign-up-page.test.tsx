@@ -1,5 +1,4 @@
 import type { ErrorResponse, UserResponse } from '@loopline/shared';
-import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter } from 'react-router';
@@ -7,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { App } from '@/app.tsx';
 import { createI18n } from '@/i18n/index.ts';
 import { routes } from '@/router.tsx';
+import { createQueryClient } from './create-query-client.ts';
 
 const SARA = { name: 'Sara', email: 'sara@example.com', password: 'camel under the moon' };
 const USER: UserResponse['user'] = {
@@ -53,7 +53,7 @@ beforeEach(() => {
 function openPage(browser = 'en') {
   vi.spyOn(navigator, 'languages', 'get').mockReturnValue([browser]);
   const router = createMemoryRouter(routes, { initialEntries: ['/sign-up'] });
-  const queryClient = new QueryClient();
+  const queryClient = createQueryClient();
   render(<App i18n={createI18n()} queryClient={queryClient} router={router} />);
   return { user: userEvent.setup(), router, queryClient };
 }
@@ -118,9 +118,9 @@ describe('sign-up page', () => {
     },
   );
 
-  it('has no sign-in link until that page exists', () => {
+  it('links to the sign-in page', () => {
     openPage();
-    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in');
   });
 
   it('EMAIL_FAILED: opens the code page too, because the sign-up is saved', async () => {
@@ -288,7 +288,7 @@ describe('keyboard', () => {
   it('goes through the page in the order it is read', async () => {
     const { user } = openPage();
     const order: (string | null)[] = [];
-    for (let n = 0; n < 8; n += 1) {
+    for (let n = 0; n < 9; n += 1) {
       await user.tab();
       const element = document.activeElement;
       order.push(
@@ -306,6 +306,7 @@ describe('keyboard', () => {
       'Password',
       'Show',
       'Create account',
+      'Sign in',
     ]);
   });
 });

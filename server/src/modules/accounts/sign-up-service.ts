@@ -40,8 +40,15 @@ export type SignUpService = {
   findOpenSignUp: (token: string) => Promise<{ email: string } & SendingState>;
   /** Throws NOT_FOUND, RESEND_TOO_SOON, TOO_MANY_ATTEMPTS or EMAIL_FAILED. */
   resendSignUpCode: (token: string) => Promise<CodeSent>;
-  /** Creates the user and signs them in. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED. */
-  confirmSignUp: (input: { token: string; code: string }) => Promise<ConfirmedSignUp>;
+  /**
+   * Creates the user and signs them in. `oldSessionToken` is the session that this browser has
+   * now, if any. Throws NOT_FOUND, CODE_INVALID or CODE_EXPIRED.
+   */
+  confirmSignUp: (input: {
+    token: string;
+    code: string;
+    oldSessionToken?: string | undefined;
+  }) => Promise<ConfirmedSignUp>;
 };
 
 export function createSignUpService(options: {
@@ -99,7 +106,7 @@ export function createSignUpService(options: {
       return verificationCodes.resendCode({ purpose: 'sign_up', signUpAttemptId: id });
     },
 
-    confirmSignUp: async ({ token, code }) => {
+    confirmSignUp: async ({ token, code, oldSessionToken }) => {
       const attempt = await openAttempt(token);
       const confirmed = await verificationCodes.verifyCode(
         { purpose: 'sign_up', signUpAttemptId: attempt.id, code },
@@ -108,7 +115,7 @@ export function createSignUpService(options: {
           if (user === undefined) return undefined;
           return {
             user,
-            sessionToken: await sessions.createSession(tx, user.id),
+            sessionToken: await sessions.createSession(tx, user.id, oldSessionToken),
             deviceToken: await sessions.trustDevice(tx, user.id),
           };
         },

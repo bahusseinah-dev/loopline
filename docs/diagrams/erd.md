@@ -2,7 +2,7 @@
 
 > الحالة: معتمد · 2026-12-26 · المخرج 7 من Sprint 0
 
-29 جدولًا تغطي الإصدار الأول. كل جدول مكتوب معه مصدره من الـ Stories والقرارات.
+30 جدولًا تغطي الإصدار الأول. كل جدول مكتوب معه مصدره من الـ Stories والقرارات.
 
 ## قواعد عامة
 
@@ -97,6 +97,13 @@ erDiagram
         timestamptz expires_at
         timestamptz created_at
     }
+    sign_in_attempts {
+        uuid id PK
+        text token_hash UK
+        uuid user_id FK
+        timestamptz expires_at
+        timestamptz created_at
+    }
     verification_codes {
         uuid id PK
         uuid user_id FK
@@ -140,6 +147,7 @@ erDiagram
     users ||--o{ user_specialties : user_id
     users ||--o{ trusted_devices : user_id
     users ||--o{ sessions : user_id
+    users ||--o{ sign_in_attempts : user_id
     users |o--o{ verification_codes : user_id
     sign_up_attempts |o--o{ verification_codes : sign_up_attempt_id
     emails ||--o{ verification_codes : email_id
@@ -200,7 +208,7 @@ erDiagram
 | `id` | uuid | PK |  |
 | `user_id` | uuid | FK → `users`؛ إجباري |  |
 | `token_hash` | text | فريد؛ إجباري |  |
-| `last_used_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+| `last_used_at` | timestamptz | إجباري؛ افتراضي `now()` | بعد سنة دون استخدام يُعدّ الجهاز جديدًا (القرار 144) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 ### `sessions` — الجلسات المفتوحة
@@ -213,7 +221,7 @@ erDiagram
 | `user_id` | uuid | FK → `users`؛ إجباري |  |
 | `token_hash` | text | فريد؛ إجباري |  |
 | `expires_at` | timestamptz | إجباري |  |
-| `revoked_at` | timestamptz |  | عند الخروج أو تغيير كلمة المرور |
+| `revoked_at` | timestamptz |  | عند الخروج أو تغيير كلمة المرور، أو عند دخول جديد في المتصفح نفسه (القرار 144) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `INDEX (user_id)`
@@ -234,6 +242,24 @@ erDiagram
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - كل تسجيل جديد يحذف المحاولات التي انتهت قبل أكثر من يوم، مع رموزها وإيميلاتها.
+
+### `sign_in_attempts` — محاولات الدخول من جهاز جديد
+
+المصدر: S1.4، القرار 144
+
+من كتب كلمة مرور صحيحة وبقي عليه الرمز. الصف لا يفتح شيئًا وحده، وليس جلسة.
+
+| العمود | النوع | القيود | ملاحظة |
+|---|---|---|---|
+| `id` | uuid | PK |  |
+| `token_hash` | text | فريد؛ إجباري | المتصفح يحمل الرمز المميز في cookie، وهنا تشفيره فقط |
+| `user_id` | uuid | FK → `users`؛ إجباري |  |
+| `expires_at` | timestamptz | إجباري | بعد ساعة |
+| `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+
+- `INDEX (user_id)`
+- الرمز نفسه في `verification_codes` ويتبع المستخدم لا المحاولة، فيعمل مع أي محاولة مفتوحة له.
+- المحاولة تُحذف بعد الرمز الصحيح، وكل دخول من جهاز جديد يحذف محاولات المستخدم نفسه المنتهية.
 
 ### `verification_codes` — رموز التحقق
 

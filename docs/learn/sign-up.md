@@ -334,14 +334,15 @@ export function hashToken(token: string): string {
           if (user === undefined) return undefined;
           return {
             user,
-            sessionToken: await sessions.createSession(tx, user.id),
+            sessionToken: await sessions.createSession(tx, user.id, oldSessionToken),
             deviceToken: await sessions.trustDevice(tx, user.id),
           };
         },
 ```
 
 - ثلاثة صفوف جديدة: المستخدم، والجلسة، والجهاز المعروف. كلها في transaction واحدة مع استخدام الرمز، فتنجح كلها أو تُلغى كلها.
-- **الجهاز المعروف** يفيد لاحقًا: الدخول من هذا المتصفح لن يحتاج رمزًا (المهمة 13).
+- `oldSessionToken` هو token الجلسة التي كانت في هذا المتصفح، إن وُجدت. الـ cookie الجديدة ستحل محلها، فلا يستطيع أحد الخروج منها بعد ذلك. لذلك تُلغى هنا، ولا تُمس الجلسات في المتصفحات الأخرى.
+- **الجهاز المعروف** يفيد عند الدخول: هذا المتصفح لا يحتاج رمزًا. الشرح في [`sign-in.md`](sign-in.md).
 
 وإنشاء المستخدم في `sign-up-repository.ts`:
 
@@ -363,10 +364,17 @@ export function hashToken(token: string): string {
 ثم يكتب الـ route الـ cookies:
 
 ```ts
-    cookies.set(res, 'loopline_session', sessionToken);
-    cookies.set(res, 'loopline_device', deviceToken);
+    setSignedIn(req, res, tokens);
     cookies.clear(res, 'loopline_sign_up');
     res.json(userResponse(user));
+```
+
+والدالة `setSignedIn` في الملف نفسه، ويستخدمها الدخول أيضًا:
+
+```ts
+    cookies.set(res, 'loopline_session', tokens.sessionToken);
+    const device = deviceCookieValue(tokens.deviceToken, readDeviceTokens(req));
+    cookies.set(res, 'loopline_device', device);
 ```
 
 | الـ cookie | المدة | معناها |
@@ -374,6 +382,8 @@ export function hashToken(token: string): string {
 | `loopline_sign_up` | ساعة | محاولة تسجيل مفتوحة. تُحذف بعد النجاح |
 | `loopline_session` | 30 يومًا | هذا المتصفح داخل الموقع |
 | `loopline_device` | سنة | هذا المتصفح معروف |
+
+قد يستخدم أكثر من شخص متصفحًا واحدًا. لذلك تحمل `loopline_device` حتى 5 tokens، واحدًا لكل شخص، وبينها نقطة. `readDeviceTokens` تقرأ الموجود، و`deviceCookieValue` تضع الجديد أولًا، وتُخرج الأقدم إذا زاد العدد عن 5.
 
 وكلها بالإعدادات نفسها، من `auth-cookies.ts`:
 
@@ -413,7 +423,7 @@ export function hashToken(token: string): string {
       ),
 ```
 
-البصمة مطابقة، والجلسة لم تنتهِ، ولم تُلغَ. الإلغاء `revoked_at` سيستخدمه تسجيل الخروج في المهمة 15.
+البصمة مطابقة، والجلسة لم تنتهِ، ولم تُلغَ. الإلغاء `revoked_at` يحدث الآن عندما تحل جلسة جديدة محل القديمة في المتصفح نفسه، كما رأينا في القسم 4.8. وسيستخدمه تسجيل الخروج أيضًا في المهمة 15.
 
 **لماذا نحفظ الجلسة في قاعدة البيانات؟** لأننا نستطيع إلغاءها من الخادم في أي لحظة، ولا ننتظر حتى تنتهي.
 
@@ -423,15 +433,21 @@ export function hashToken(token: string): string {
 export const LIMITS: Limits = {
   wrongTriesPerCode: 5,
   // sign-up-service.ts deletes old emails. No window here may be longer than it keeps them: a day.
-  signUpEmailsPerAddress: [
+  codeEmailsPerAddress: [
     { max: 5, windowMs: HOUR_MS },
     { max: 10, windowMs: 24 * HOUR_MS },
   ],
   signUpsPerIp: { max: 20, windowMs: HOUR_MS },
   resendsPerIp: { max: 20, windowMs: HOUR_MS },
   failedCodeChecksPerIp: { max: 30, windowMs: HOUR_MS },
+  // Lower than the next one, so one address alone cannot block somebody's account.
+  wrongPasswordsPerIp: { max: 20, windowMs: HOUR_MS },
+  wrongPasswordsPerEmail: { max: 30, windowMs: 15 * MINUTE_MS },
+  wrongPasswordsPerKnownDevice: { max: 30, windowMs: 15 * MINUTE_MS },
 };
 ```
+
+الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). هنا نشرح حدود التسجيل.
 
 **عنوان IP** هو عنوان الجهاز أو الشبكة على الإنترنت.
 
@@ -439,8 +455,8 @@ export const LIMITS: Limits = {
 |---|---|---|
 | 5 إيميلات في الساعة و10 في اليوم لكل عنوان إيميل | إغراق بريد شخص | قاعدة البيانات |
 | 20 تسجيلًا في الساعة لكل IP | التسجيل الآلي | ذاكرة الخادم |
-| 20 إعادة إرسال في الساعة لكل IP | الضغط الآلي على الزر | ذاكرة الخادم |
-| 30 رمزًا فاشلًا في الساعة لكل IP | تخمين الرموز في محاولات كثيرة | ذاكرة الخادم |
+| 20 إعادة إرسال في الساعة لكل IP، مع الدخول | الضغط الآلي على الزر | ذاكرة الخادم |
+| 30 رمزًا فاشلًا في الساعة لكل IP، مع الدخول | تخمين الرموز في محاولات كثيرة | ذاكرة الخادم |
 
 - ما في الذاكرة يبدأ من الصفر إذا أُعيد تشغيل الخادم. حد الإيميل يبقى، لأنه يُحسب من جدول `emails`.
 - كل الحدود تعيد الجواب نفسه: `TOO_MANY_ATTEMPTS` بالحالة 429، مع `retryAfterSeconds`. ولا نقول أي حد هو.
@@ -456,7 +472,7 @@ export const LIMITS: Limits = {
     const waitMs = Math.max(...waits);
 ```
 
-- `times` أوقات الإيميلات السابقة إلى هذا العنوان، الأحدث أولًا.
+- `times` أوقات إيميلات التسجيل السابقة إلى هذا العنوان، الأحدث أولًا. رموز الجهاز الجديد تُعدّ وحدها.
 - لقاعدة «5 في الساعة» ننظر إلى الإيميل الخامس من الأحدث. إذا لم يوجد، فلا انتظار.
 - إذا وُجد، ننتظر حتى يمر عليه ساعة. عندها يفرغ مكان واحد.
 - نأخذ أطول انتظار من القاعدتين، لأن الاثنتين يجب أن تسمحا.

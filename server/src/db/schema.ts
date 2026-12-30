@@ -94,6 +94,23 @@ export const signUpAttempts = pgTable(
   (table) => [check('sign_up_attempts_locale_check', sql`${table.locale} in ('ar', 'en')`)],
 );
 
+/**
+ * Someone on a new device whose password was correct and who still has to enter the code. It opens
+ * nothing by itself, so it can never be mistaken for a session (D144).
+ */
+export const signInAttempts = pgTable(
+  'sign_in_attempts',
+  {
+    id: id(),
+    /** Hash of the token in the browser's cookie. The token itself is never stored. */
+    tokenHash: text('token_hash').notNull().unique('sign_in_attempts_token_hash_unique'),
+    userId: userId(),
+    expiresAt: time('expires_at').notNull(),
+    createdAt: createdAt(),
+  },
+  (table) => [index('sign_in_attempts_user_id_index').on(table.userId)],
+);
+
 export const verificationCodes = pgTable(
   'verification_codes',
   {

@@ -1,0 +1,51 @@
+import type { QueryClient } from '@tanstack/react-query';
+import { ApiError } from '@/lib/api.ts';
+import type { User } from './first-page.ts';
+
+export const CURRENT_USER_KEY = ['current-user'];
+
+// Only in memory, and not in the router's state: that would bring the message back after a refresh.
+const SESSION_ENDED_KEY = ['session-ended'];
+
+/** Checks our code and not the HTTP status: a wrong password is a 401 too. */
+export function isUnauthenticated(error: unknown): boolean {
+  return error instanceof ApiError && error.code === 'UNAUTHENTICATED';
+}
+
+/** Undefined for a visitor, and while we do not know. */
+export function signedInUser(queryClient: QueryClient): User | undefined {
+  return queryClient.getQueryData<User | null>(CURRENT_USER_KEY) ?? undefined;
+}
+
+/** Everything that was loaded for the user. Requests that still run are forgotten too. */
+function forgetLoadedData(queryClient: QueryClient): void {
+  queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== CURRENT_USER_KEY[0] });
+  queryClient.getMutationCache().clear();
+}
+
+/** Call it before `next` becomes the current user. Nobody may see the data of somebody else. */
+export function forgetPreviousUser(queryClient: QueryClient, next: User): void {
+  const previous = signedInUser(queryClient);
+  if (previous && previous.id !== next.id) forgetLoadedData(queryClient);
+}
+
+/**
+ * The server does not know our session any more. Does nothing for a visitor, whose session cannot
+ * end. So of several answers at the same moment only the first one counts.
+ */
+export function endSession(queryClient: QueryClient): void {
+  if (!signedInUser(queryClient)) return;
+  forgetLoadedData(queryClient);
+  queryClient.setQueryData(SESSION_ENDED_KEY, true);
+  // RequireUser sees this and opens the sign-in page.
+  queryClient.setQueryData(CURRENT_USER_KEY, null);
+}
+
+export function hasSessionEnded(queryClient: QueryClient): boolean {
+  return queryClient.getQueryData(SESSION_ENDED_KEY) === true;
+}
+
+/** Call it when the message is on the screen, so it does not come back later. */
+export function forgetSessionEnded(queryClient: QueryClient): void {
+  queryClient.removeQueries({ queryKey: SESSION_ENDED_KEY });
+}

@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { verifySignUpRequestSchema } from '@loopline/shared';
+import { verifyCodeRequestSchema } from '@loopline/shared';
 import { useId, useState, type ReactNode } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
@@ -62,7 +62,7 @@ export function CodeForm(props: CodeFormProps) {
   const [newCodeSent, setNewCodeSent] = useState(false);
 
   const { control, handleSubmit, setError, clearErrors, setValue, setFocus } = useForm({
-    resolver: zodResolver(verifySignUpRequestSchema),
+    resolver: zodResolver(verifyCodeRequestSchema),
     defaultValues: { code: '' },
     // Not on every key: "Enter all 6 digits" while the user types them would only disturb.
     reValidateMode: 'onSubmit',

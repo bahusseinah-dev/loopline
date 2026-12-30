@@ -6,7 +6,18 @@
     "password": "Password",
     "passwordHint": "At least 8 characters",
     "submit": "Create account",
-    "submitting": "Creating account…"
+    "submitting": "Creating account…",
+    "haveAccount": "Already have an account?",
+    "signIn": "Sign in"
+  },
+  "signIn": {
+    "title": "Sign in",
+    "email": "Email",
+    "password": "Password",
+    "submit": "Sign in",
+    "submitting": "Signing in…",
+    "noAccount": "New to Loopline?",
+    "createAccount": "Create an account"
   },
   "code": {
     "title": "Enter the code",
@@ -27,6 +38,12 @@
     "goBack": "Go back and change it",
     "loading": "Loading…"
   },
+  "newDevice": {
+    "title": "Confirm this new device",
+    "intro": "We don't recognize this device. We sent a 6-digit code to <email/>. It works for 10 minutes.",
+    "introFailed": "We need to confirm this device with a 6-digit code sent to <email/>.",
+    "goBack": "Back to sign in"
+  },
   "errors": {
     "nameRequired": "Enter your name.",
     "nameTooLong": "Use 100 characters or fewer.",
@@ -37,6 +54,10 @@
     "codeIncomplete": "Enter all 6 digits.",
     "codeInvalid": "That code is not correct. Check the digits and try again.",
     "codeExpired": "This code no longer works. Request a new one.",
-    "signUpEnded": "This sign-up has ended. Fill in the form again."
+    "signUpEnded": "This sign-up has ended. Fill in the form again.",
+    "passwordRequired": "Enter your password.",
+    "invalidCredentials": "Email or password is incorrect",
+    "signInEnded": "This sign-in has ended. Sign in again.",
+    "sessionEnded": "Your session has ended. Sign in again."
   }
 }

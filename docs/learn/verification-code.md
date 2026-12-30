@@ -5,7 +5,7 @@
 **كيف تقرأ هذا الملف:** اقرأ الأقسام 1 و2 و3 أولًا لتأخذ الصورة العامة. ثم افتح ملفات الكود بجانب القسم 4.
 
 **قبله:** [`email.md`](email.md). هناك شرح `async` و`await` والـ transaction والـ commit وإرسال الرسالة نفسها، ولا نعيده هنا.
-**بعده:** [`sign-up.md`](sign-up.md). هناك رحلة التسجيل كاملة، من النموذج إلى مستخدم داخل الموقع.
+**بعده:** [`sign-up.md`](sign-up.md). هناك رحلة التسجيل كاملة، من النموذج إلى مستخدم داخل الموقع. ثم [`sign-in.md`](sign-in.md)، وفيه الدخول من جهاز جديد.
 
 ---
 
@@ -30,7 +30,7 @@
 | طلب رمزًا جديدًا قبل 60 ثانية | `RESEND_TOO_SOON` | 429 |
 | فشل إرسال الإيميل | `EMAIL_FAILED` | 503 |
 
-الآلية نفسها ستخدم الدخول من جهاز جديد في المهمة 13. لذلك هي منفصلة عن التسجيل.
+الآلية نفسها تخدم الدخول من جهاز جديد أيضًا. لذلك هي منفصلة عن التسجيل.
 
 > **الوضع الآن:** الميزة تعمل من المتصفح: صفحة التسجيل `/sign-up`، ثم صفحة الرمز `/sign-up/code`. وتستطيع تجربته من الـ terminal، كما في القسم 7.
 
@@ -210,13 +210,13 @@ function resendWaitSeconds(newest: NewestCode | undefined, now: Date): number {
     const resendInSeconds = resendWaitSeconds(await findNewestCode(tx, owner), now);
     if (resendInSeconds > 0) return { status: 'recently_sent', resendInSeconds };
 
-    if (owner.purpose === 'sign_up') await checkAddressLimits(tx, recipient.email, now);
+    await checkAddressLimits(tx, owner.purpose, recipient.email, now);
 
     await expireOpenCodes(tx, owner, now);
 ```
 
 - إذا أُرسل رمز منذ أقل من 60 ثانية، نتوقف ولا نحفظ شيئًا. الرمز السابق ما زال يعمل.
-- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. شرحها في [`sign-up.md`](sign-up.md).
+- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. رسائل التسجيل لها عدد، ورموز الجهاز الجديد لها عدد آخر. شرحها في [`sign-up.md`](sign-up.md).
 - `expireOpenCodes` تنهي الرموز القديمة.
 
 وهكذا تنتهي الرموز القديمة:

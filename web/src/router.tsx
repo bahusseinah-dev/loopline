@@ -1,6 +1,9 @@
 import type { RouteObject } from 'react-router';
 import { AppLayout } from '@/components/app-layout.tsx';
 import { AuthLayout } from '@/components/auth-layout.tsx';
+import { RequireUser } from '@/features/accounts/require-user.tsx';
+import { SignInCodePage } from '@/features/accounts/sign-in-code-page.tsx';
+import { SignInPage } from '@/features/accounts/sign-in-page.tsx';
 import { SignUpCodePage } from '@/features/accounts/sign-up-code-page.tsx';
 import { SignUpPage } from '@/features/accounts/sign-up-page.tsx';
 import { HomePage } from '@/features/home/home-page.tsx';
@@ -13,13 +16,19 @@ export const routes: RouteObject[] = [
     children: [
       { path: '/sign-up', Component: SignUpPage },
       { path: '/sign-up/code', Component: SignUpCodePage },
+      { path: '/sign-in', Component: SignInPage },
+      { path: '/sign-in/code', Component: SignInCodePage },
     ],
   },
   {
     // No path: this only wraps every page below in the layout.
     Component: AppLayout,
     children: [
-      { path: '/', Component: HomePage },
+      {
+        // No path either: every page in it needs a signed-in user.
+        Component: RequireUser,
+        children: [{ path: '/', Component: HomePage }],
+      },
       // Matches any address that no other route matched.
       { path: '*', Component: NotFoundPage },
     ],

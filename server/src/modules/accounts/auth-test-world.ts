@@ -8,6 +8,7 @@ import { createMemoryLogger } from '../../test-utils.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import { createSessionService, type SessionService } from './session-service.ts';
+import { createSignInService, type SignInService } from './sign-in-service.ts';
 import { createSignUpService, type SignUpInput, type SignUpService } from './sign-up-service.ts';
 import { createVerificationCodeService } from './verification-code-service.ts';
 
@@ -24,6 +25,7 @@ export type World = {
   /** A second server on the same database, as after a restart. */
   restart: () => Express;
   service: SignUpService;
+  signInService: SignInService;
   sessions: SessionService;
   sent: EmailMessage[];
   log: () => string;
@@ -44,7 +46,7 @@ export function wrong(code: string, n = 1): string {
 }
 
 /** Everything real except the mail server and the clock, on an empty test database. */
-export async function inSignUpWorld(
+export async function inAuthWorld(
   database: Database,
   run: (world: World) => Promise<void>,
   options: { secureCookies?: boolean; limits?: Partial<Limits>; trustProxyHops?: number } = {},
@@ -81,6 +83,7 @@ export async function inSignUpWorld(
     });
     const sessions = createSessionService({ db, now });
     const service = createSignUpService({ db, verificationCodes, sessions, now });
+    const signInService = createSignInService({ db, verificationCodes, sessions, limits, now });
     const startServer = () =>
       createApp({
         logger,
@@ -88,6 +91,7 @@ export async function inSignUpWorld(
         trustProxyHops: options.trustProxyHops ?? 0,
         authRouter: createAuthRouter({
           signUp: service,
+          signIn: signInService,
           sessions,
           secureCookies: options.secureCookies ?? false,
           limits,
@@ -98,6 +102,7 @@ export async function inSignUpWorld(
       app: startServer(),
       restart: startServer,
       service,
+      signInService,
       sessions,
       sent,
       log: () => JSON.stringify(lines()),
