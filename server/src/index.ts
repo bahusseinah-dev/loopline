@@ -7,6 +7,7 @@ import { createSmtpSender } from './email/smtp-sender.ts';
 import { createLogger } from './logger.ts';
 import { createAuthRouter } from './modules/accounts/auth-routes.ts';
 import { createSessionService } from './modules/accounts/session-service.ts';
+import { createSignInService } from './modules/accounts/sign-in-service.ts';
 import { createSignUpService } from './modules/accounts/sign-up-service.ts';
 import { createVerificationCodeService } from './modules/accounts/verification-code-service.ts';
 
@@ -50,12 +51,14 @@ const verificationCodes = createVerificationCodeService({
 });
 const sessions = createSessionService({ db });
 const signUp = createSignUpService({ db, verificationCodes, sessions });
+const signIn = createSignInService({ db, verificationCodes, sessions });
 const app = createApp({
   logger,
   checkDatabase: database.check,
   trustProxyHops: config.trustProxyHops,
   authRouter: createAuthRouter({
     signUp,
+    signIn,
     sessions,
     secureCookies: config.nodeEnv === 'production',
   }),

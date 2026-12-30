@@ -25,7 +25,7 @@ export async function insertTrustedDevice(
 }
 
 // The columns are named one by one, so the password hash never travels with a request.
-const signedInUser = {
+export const signedInUser = {
   id: users.id,
   name: users.name,
   email: users.email,

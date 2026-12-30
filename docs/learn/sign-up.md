@@ -364,10 +364,17 @@ export function hashToken(token: string): string {
 ثم يكتب الـ route الـ cookies:
 
 ```ts
-    cookies.set(res, 'loopline_session', sessionToken);
-    cookies.set(res, 'loopline_device', deviceCookieValue(deviceToken, readDeviceTokens(req)));
+    setSignedIn(req, res, tokens);
     cookies.clear(res, 'loopline_sign_up');
     res.json(userResponse(user));
+```
+
+والدالة `setSignedIn` في الملف نفسه، ويستخدمها الدخول أيضًا:
+
+```ts
+    cookies.set(res, 'loopline_session', tokens.sessionToken);
+    const device = deviceCookieValue(tokens.deviceToken, readDeviceTokens(req));
+    cookies.set(res, 'loopline_device', device);
 ```
 
 | الـ cookie | المدة | معناها |

@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { SUPPORTED_LOCALES } from './locales.ts';
-import { passwordSchema } from './passwords.ts';
+import { PASSWORD_MAX_LENGTH, passwordSchema } from './passwords.ts';
 
 export const NAME_MAX_LENGTH = 100;
 /** The longest address that the email standards allow. */
@@ -28,7 +28,7 @@ export const signUpRequestSchema = z.object({
 
 export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 
-/** The code page sends this: POST /api/auth/sign-up/verify */
+/** The code page sends this: POST /api/auth/sign-up/verify and /sign-in/verify */
 export const verifyCodeRequestSchema = z.object({
   code: z.string().regex(/^[0-9]{6}$/),
 });
@@ -40,7 +40,7 @@ export const codeSentResponseSchema = z.object({
 
 export type CodeSentResponse = z.infer<typeof codeSentResponseSchema>;
 
-/** What the code page shows after a refresh. GET /api/auth/sign-up: the open sign-up of this browser. */
+/** What the code page shows after a refresh. GET /api/auth/sign-up and /sign-in. */
 export const openCodeResponseSchema = codeSentResponseSchema.extend({
   email: z.string(),
   /** The last email could not be sent, so the page must not say "We sent a code" (D142). */
@@ -61,3 +61,22 @@ export const userResponseSchema = z.object({
 });
 
 export type UserResponse = z.infer<typeof userResponseSchema>;
+
+/**
+ * POST /api/auth/sign-in. The rules for a new password are not used here: a wrong password is
+ * simply wrong, and the answer must not say more than that.
+ */
+export const signInRequestSchema = z.object({
+  email: emailSchema,
+  password: z.string().normalize('NFKC').min(1).max(PASSWORD_MAX_LENGTH),
+});
+
+export type SignInRequest = z.infer<typeof signInRequestSchema>;
+
+/** A known device is signed in at once. A new one needs the emailed code first. */
+export const signInResponseSchema = z.discriminatedUnion('status', [
+  userResponseSchema.extend({ status: z.literal('signed_in') }),
+  codeSentResponseSchema.extend({ status: z.literal('code_required') }),
+]);
+
+export type SignInResponse = z.infer<typeof signInResponseSchema>;

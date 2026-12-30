@@ -1,11 +1,13 @@
 import {
+  signInRequestSchema,
   signUpRequestSchema,
   verifyCodeRequestSchema,
   type CodeSentResponse,
   type OpenCodeResponse,
+  type SignInResponse,
   type UserResponse,
 } from '@loopline/shared';
-import { Router, type Request } from 'express';
+import { Router, type Request, type Response } from 'express';
 import { AppError } from '../../errors.ts';
 import { createIpLimit } from '../../middleware/ip-limit.ts';
 import { parseBody } from '../../parse-body.ts';
@@ -18,10 +20,12 @@ import {
 import { LIMITS, type Limits } from './limits.ts';
 import { createRequireUser, currentUser } from './require-user.ts';
 import type { SessionService, SignedInUser } from './session-service.ts';
+import type { SignInService } from './sign-in-service.ts';
 import type { SignUpService } from './sign-up-service.ts';
 
-function signUpToken(req: Request): string {
-  const token = readAuthCookie(req, 'loopline_sign_up');
+/** The token of the sign-up or sign-in that waits for its code. */
+function attemptToken(req: Request, name: 'loopline_sign_up' | 'loopline_sign_in'): string {
+  const token = readAuthCookie(req, name);
   // The same answer as for an attempt that is over: the app goes back to the form.
   if (token === undefined) throw new AppError('NOT_FOUND');
   return token;
@@ -35,13 +39,25 @@ function userResponse(user: SignedInUser): UserResponse {
 /** Everything under /api/auth. */
 export function createAuthRouter(options: {
   signUp: SignUpService;
+  signIn: SignInService;
   sessions: SessionService;
   secureCookies: boolean;
   limits?: Limits;
 }): Router {
-  const { signUp, sessions, limits = LIMITS } = options;
+  const { signUp, signIn, sessions, limits = LIMITS } = options;
   const cookies = createAuthCookies({ secure: options.secureCookies });
   const router = Router();
+
+  /** Signs this browser in. The device cookie starts a new year each time. */
+  function setSignedIn(
+    req: Request,
+    res: Response,
+    tokens: { sessionToken: string; deviceToken: string },
+  ): void {
+    cookies.set(res, 'loopline_session', tokens.sessionToken);
+    const device = deviceCookieValue(tokens.deviceToken, readDeviceTokens(req));
+    cookies.set(res, 'loopline_device', device);
+  }
 
   const limitSignUps = createIpLimit(limits.signUpsPerIp);
   const limitResends = createIpLimit(limits.resendsPerIp);
@@ -58,25 +74,73 @@ export function createAuthRouter(options: {
 
   // Lets the code page survive a refresh.
   router.get('/sign-up', async (req, res) => {
-    res.json((await signUp.findOpenSignUp(signUpToken(req))) satisfies OpenCodeResponse);
+    res.json(
+      (await signUp.findOpenSignUp(
+        attemptToken(req, 'loopline_sign_up'),
+      )) satisfies OpenCodeResponse,
+    );
   });
 
   router.post('/sign-up/verify', limitFailedChecks, async (req, res) => {
-    const token = signUpToken(req);
+    const token = attemptToken(req, 'loopline_sign_up');
     const { code } = parseBody(verifyCodeRequestSchema, req.body);
-    const { user, sessionToken, deviceToken } = await signUp.confirmSignUp({
+    const { user, ...tokens } = await signUp.confirmSignUp({
       token,
       code,
       oldSessionToken: readAuthCookie(req, 'loopline_session'),
     });
-    cookies.set(res, 'loopline_session', sessionToken);
-    cookies.set(res, 'loopline_device', deviceCookieValue(deviceToken, readDeviceTokens(req)));
+    setSignedIn(req, res, tokens);
     cookies.clear(res, 'loopline_sign_up');
     res.json(userResponse(user));
   });
 
   router.post('/sign-up/resend', limitResends, async (req, res) => {
-    res.json((await signUp.resendSignUpCode(signUpToken(req))) satisfies CodeSentResponse);
+    res.json(
+      (await signUp.resendSignUpCode(
+        attemptToken(req, 'loopline_sign_up'),
+      )) satisfies CodeSentResponse,
+    );
+  });
+
+  router.post('/sign-in', async (req, res) => {
+    const result = await signIn.startSignIn({
+      ...parseBody(signInRequestSchema, req.body),
+      deviceTokens: readDeviceTokens(req),
+      oldSessionToken: readAuthCookie(req, 'loopline_session'),
+    });
+    if (result.status === 'signed_in') {
+      setSignedIn(req, res, result);
+      cookies.clear(res, 'loopline_sign_in');
+      res.json({ status: 'signed_in', ...userResponse(result.user) } satisfies SignInResponse);
+      return;
+    }
+    // Before sending, as in sign-up: after EMAIL_FAILED the browser needs the cookie.
+    cookies.set(res, 'loopline_sign_in', result.token);
+    const { resendInSeconds } = await result.send();
+    res.json({ status: 'code_required', resendInSeconds } satisfies SignInResponse);
+  });
+
+  router.get('/sign-in', async (req, res) => {
+    const token = attemptToken(req, 'loopline_sign_in');
+    res.json((await signIn.findOpenSignIn(token)) satisfies OpenCodeResponse);
+  });
+
+  router.post('/sign-in/verify', async (req, res) => {
+    const token = attemptToken(req, 'loopline_sign_in');
+    const { code } = parseBody(verifyCodeRequestSchema, req.body);
+    const { user, ...tokens } = await signIn.confirmSignIn({
+      token,
+      code,
+      oldSessionToken: readAuthCookie(req, 'loopline_session'),
+    });
+    setSignedIn(req, res, tokens);
+    cookies.clear(res, 'loopline_sign_in');
+    res.json(userResponse(user));
+  });
+
+  router.post('/sign-in/resend', async (req, res) => {
+    const token = attemptToken(req, 'loopline_sign_in');
+    res.json((await signIn.resendSignInCode(token)) satisfies CodeSentResponse);
   });
 
   router.get('/me', createRequireUser(sessions), (req, res) => {

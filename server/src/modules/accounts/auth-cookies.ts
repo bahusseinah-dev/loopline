@@ -1,12 +1,14 @@
 import type { CookieOptions, Request, Response } from 'express';
 import { DEVICE_VALID_MS, SESSION_VALID_MS } from './session-service.ts';
+import { SIGN_IN_ATTEMPT_VALID_MS } from './sign-in-service.ts';
 import { ATTEMPT_VALID_MS } from './sign-up-service.ts';
 
-// How long the browser keeps each cookie. The server checks the session and the attempt itself.
+// How long the browser keeps each cookie. The server checks how old they are itself.
 const MAX_AGE_MS = {
   loopline_session: SESSION_VALID_MS,
   loopline_device: DEVICE_VALID_MS,
   loopline_sign_up: ATTEMPT_VALID_MS,
+  loopline_sign_in: SIGN_IN_ATTEMPT_VALID_MS,
 };
 
 export type AuthCookie = keyof typeof MAX_AGE_MS;
