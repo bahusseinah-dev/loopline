@@ -29,7 +29,7 @@ A field that does not apply is left out.
 
 These apply to every use case and are not repeated below.
 
-**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure.
+**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. Signing out (UC07) needs no session.
 
 **G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
 
@@ -216,9 +216,11 @@ These apply to every use case and are not repeated below.
 
 ### UC07 — Sign out · تسجيل الخروج
 - **Actor:** registered user
-- **Flow:** set `revoked_at` on the current session only. The device stays trusted.
+- **Flow:** set `revoked_at` on the session of this browser only → delete its cookie, and the cookies of an unfinished sign-up or sign-in → the client forgets all loaded data and opens the sign-in page. The device stays trusted, so the next sign-in here needs no code. Other open tabs of this browser are signed out too.
+- **Alt:** no session, or one that is unknown, expired or already revoked → the same success. This is an exception to G1: there is no `UNAUTHENTICATED`, because the user is already out (D146).
+- **Errors:** `INTERNAL`: nothing was saved, and the cookies stay, so that trying again works. The client must not say that the user is signed out, also when there is no connection.
 - **Writes:** `sessions`
-- **Refs:** S1.6
+- **Refs:** S1.6, D146
 
 ---
 

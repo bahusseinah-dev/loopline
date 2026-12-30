@@ -1,4 +1,9 @@
-import { openCodeResponseSchema, signInResponseSchema, userResponseSchema } from '@loopline/shared';
+import {
+  openCodeResponseSchema,
+  signInResponseSchema,
+  signOutResponseSchema,
+  userResponseSchema,
+} from '@loopline/shared';
 import { verify } from '@node-rs/argon2';
 import { eq, isNull, sql } from 'drizzle-orm';
 import type { Express } from 'express';
@@ -30,6 +35,7 @@ const SIGN_IN = '/api/auth/sign-in';
 const VERIFY = '/api/auth/sign-in/verify';
 const RESEND = '/api/auth/sign-in/resend';
 const ME = '/api/auth/me';
+const SIGN_OUT = '/api/auth/sign-out';
 
 const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 const LOGIN = { email: SARA.email, password: SARA.password };
@@ -797,5 +803,110 @@ it('FORBIDDEN: a sign-in sent by another site does nothing', async () => {
     expect(errorOf(res)).toEqual({ status: 403, code: 'FORBIDDEN' });
     expect(setCookies(res)).toEqual([]);
     expect(world.sent).toHaveLength(count);
+  });
+});
+
+describe('sign-out', () => {
+  const revokedAt = async (token: string) => {
+    const rows = await database.db
+      .select({ revokedAt: sessions.revokedAt })
+      .from(sessions)
+      .where(eq(sessions.tokenHash, hashToken(token)));
+    expect(rows).toHaveLength(1);
+    return rows[0]?.revokedAt;
+  };
+
+  function expectSignedOut(res: Response) {
+    expect(res.status).toBe(200);
+    expect(signOutResponseSchema.parse(res.body)).toEqual({});
+    // Also the unfinished attempts, and not the device.
+    expect(setCookies(res).map(({ name, value }) => [name, value])).toEqual([
+      ['loopline_session', ''],
+      ['loopline_sign_up', ''],
+      ['loopline_sign_in', ''],
+    ]);
+  }
+
+  it('closes the session of this browser only, also when the token was copied', async () => {
+    await inWorld(async (world) => {
+      const browser = await signedUp(world);
+      const { browser: elsewhere, code } = await waitingForCode(world);
+      await elsewhere.post(VERIFY, { code });
+      const somebody = await signedUp(world, { ...OTHER, email: 'omar@example.com' });
+      const token = browser.cookie('loopline_session');
+
+      expectSignedOut(await browser.post(SIGN_OUT));
+      expect(browser.cookies.has('loopline_session')).toBe(false);
+      expect(await revokedAt(token)).toEqual(new Date('2030-01-01T00:00:00.000Z'));
+      browser.cookies.set('loopline_session', token);
+      expect(errorOf(await browser.get(ME))).toEqual({ status: 401, code: 'UNAUTHENTICATED' });
+      expect(await meStatus(elsewhere)).toBe(200);
+      expect(await meStatus(somebody)).toBe(200);
+    });
+  });
+
+  it('keeps the device known: the next sign-in needs no code', async () => {
+    await inWorld(async (world) => {
+      const browser = await signedUp(world);
+      const device = browser.cookie('loopline_device');
+      await browser.post(SIGN_OUT);
+      expect(browser.cookie('loopline_device')).toBe(device);
+      expect((await browser.post(SIGN_IN, LOGIN)).body).toMatchObject({ status: 'signed_in' });
+    });
+  });
+
+  it('is the same success when there is nothing to close', async () => {
+    await inWorld(async (world) => {
+      expectSignedOut(await new Browser(world.app).post(SIGN_OUT));
+      for (const value of ['unknown', 'j:{"a":1}']) {
+        const browser = new Browser(world.app);
+        browser.cookies.set('loopline_session', value);
+        expectSignedOut(await browser.post(SIGN_OUT));
+      }
+
+      const browser = await signedUp(world);
+      const token = browser.cookie('loopline_session');
+      await browser.post(SIGN_OUT);
+      const first = await revokedAt(token);
+      world.advance(MINUTE);
+      // As when the first answer got lost.
+      browser.cookies.set('loopline_session', token);
+      expectSignedOut(await browser.post(SIGN_OUT));
+      expect(await revokedAt(token)).toEqual(first);
+
+      await browser.post(SIGN_IN, LOGIN);
+      world.advance(30 * DAY);
+      expect(await meStatus(browser)).toBe(401);
+      expectSignedOut(await browser.post(SIGN_OUT));
+    });
+  });
+
+  it('FORBIDDEN: another site cannot sign anybody out', async () => {
+    await inWorld(async (world) => {
+      const browser = await signedUp(world);
+      const res = await request(world.app)
+        .post(SIGN_OUT)
+        .set('Cookie', `loopline_session=${browser.cookie('loopline_session')}`)
+        .set('Sec-Fetch-Site', 'cross-site');
+      expect(errorOf(res)).toEqual({ status: 403, code: 'FORBIDDEN' });
+      expect(setCookies(res)).toEqual([]);
+      expect(await meStatus(browser)).toBe(200);
+    });
+  });
+
+  it('INTERNAL: keeps the cookies when the database fails, so trying again works', async () => {
+    await inWorld(async (world) => {
+      const browser = await signedUp(world);
+      const token = browser.cookie('loopline_session');
+      vi.spyOn(database.db, 'transaction').mockRejectedValueOnce(new Error('no connection'));
+      const failed = await browser.post(SIGN_OUT);
+      expect(errorOf(failed)).toEqual({ status: 500, code: 'INTERNAL' });
+      expect(setCookies(failed)).toEqual([]);
+      expect(await meStatus(browser)).toBe(200);
+      expect(world.log()).not.toContain(token);
+
+      expectSignedOut(await browser.post(SIGN_OUT));
+      expect(await revokedAt(token)).not.toBeNull();
+    });
   });
 });

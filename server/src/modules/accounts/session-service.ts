@@ -26,6 +26,8 @@ export type SessionService = {
   createSession: (tx: Tx, userId: string, oldToken?: string) => Promise<string>;
   /** Remembers this browser, so that signing in here needs no code. Returns its token. */
   trustDevice: (tx: Tx, userId: string) => Promise<string>;
+  /** Closes this session only (UC07). Does nothing when it is unknown or already over. */
+  endSession: (token: string) => Promise<void>;
   /** Throws UNAUTHENTICATED when the token opens no session. */
   requireSessionUser: (token: string) => Promise<SignedInUser>;
 };
@@ -61,6 +63,10 @@ export function createSessionService(options: {
         lastUsedAt: now,
       });
       return token;
+    },
+
+    endSession: async (token) => {
+      await db.transaction((tx) => revokeSession(tx, hashToken(token), clock()));
     },
 
     requireSessionUser: async (token) => {
