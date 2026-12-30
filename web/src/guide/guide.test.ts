@@ -20,7 +20,7 @@ function outline(text: string): string[] {
 
 describe('guide files', () => {
   it('has a file about every feature that exists', () => {
-    const features = ['sign-up.md', 'sign-in.md', 'sign-out.md', 'profile.md'];
+    const features = ['sign-up.md', 'sign-in.md', 'sign-out.md', 'profile.md', 'company.md'];
     expect(names).toEqual(expect.arrayContaining(features));
   });
 

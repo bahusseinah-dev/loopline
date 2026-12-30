@@ -10,7 +10,9 @@ Your profile has your name and your specialties. The people you work with see yo
 4. Choose your specialties, one or more.
 5. Press "Continue". If you saved your profile before, the button is called "Save".
 
-After "Save" you stay on the page and see "Saved.".
+When you create a company for the first time, this page opens by itself. Later, "Profile" is also in the menu beside the page. On a phone, press the button with three lines to open that menu.
+
+After "Continue" your company opens. After "Save" you stay on the page and see "Saved.".
 
 ## Which specialty do I choose?
 
