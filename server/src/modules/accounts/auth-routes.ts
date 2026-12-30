@@ -1,15 +1,20 @@
 import {
   signUpRequestSchema,
-  verifySignUpRequestSchema,
+  verifyCodeRequestSchema,
   type CodeSentResponse,
-  type OpenSignUpResponse,
+  type OpenCodeResponse,
   type UserResponse,
 } from '@loopline/shared';
 import { Router, type Request } from 'express';
 import { AppError } from '../../errors.ts';
 import { createIpLimit } from '../../middleware/ip-limit.ts';
 import { parseBody } from '../../parse-body.ts';
-import { createAuthCookies, readAuthCookie } from './auth-cookies.ts';
+import {
+  createAuthCookies,
+  deviceCookieValue,
+  readAuthCookie,
+  readDeviceTokens,
+} from './auth-cookies.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import { createRequireUser, currentUser } from './require-user.ts';
 import type { SessionService, SignedInUser } from './session-service.ts';
@@ -53,15 +58,19 @@ export function createAuthRouter(options: {
 
   // Lets the code page survive a refresh.
   router.get('/sign-up', async (req, res) => {
-    res.json((await signUp.findOpenSignUp(signUpToken(req))) satisfies OpenSignUpResponse);
+    res.json((await signUp.findOpenSignUp(signUpToken(req))) satisfies OpenCodeResponse);
   });
 
   router.post('/sign-up/verify', limitFailedChecks, async (req, res) => {
     const token = signUpToken(req);
-    const { code } = parseBody(verifySignUpRequestSchema, req.body);
-    const { user, sessionToken, deviceToken } = await signUp.confirmSignUp({ token, code });
+    const { code } = parseBody(verifyCodeRequestSchema, req.body);
+    const { user, sessionToken, deviceToken } = await signUp.confirmSignUp({
+      token,
+      code,
+      oldSessionToken: readAuthCookie(req, 'loopline_session'),
+    });
     cookies.set(res, 'loopline_session', sessionToken);
-    cookies.set(res, 'loopline_device', deviceToken);
+    cookies.set(res, 'loopline_device', deviceCookieValue(deviceToken, readDeviceTokens(req)));
     cookies.clear(res, 'loopline_sign_up');
     res.json(userResponse(user));
   });

@@ -433,7 +433,7 @@ function waitText(t: TFunction, seconds: number): string {
 ```ts
   const openSignUp = useQuery({
     queryKey: OPEN_SIGN_UP_KEY,
-    queryFn: ({ signal }) => apiRequest(openSignUpResponseSchema, '/api/auth/sign-up', { signal }),
+    queryFn: ({ signal }) => apiRequest(openCodeResponseSchema, '/api/auth/sign-up', { signal }),
     retry: false,
     networkMode: 'always',
     // Forget it when the page closes: the next sign-up must not show this email.
@@ -462,7 +462,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 ```ts
     // This also sets dataUpdatedAt, the time from which the countdown counts.
-    queryClient.setQueryData<OpenSignUpResponse>(OPEN_SIGN_UP_KEY, (old) =>
+    queryClient.setQueryData<OpenCodeResponse>(OPEN_SIGN_UP_KEY, (old) =>
       old === undefined ? undefined : { ...old, ...state },
     );
 ```

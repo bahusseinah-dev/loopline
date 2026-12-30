@@ -44,7 +44,7 @@ export function wrong(code: string, n = 1): string {
 }
 
 /** Everything real except the mail server and the clock, on an empty test database. */
-export async function inSignUpWorld(
+export async function inAuthWorld(
   database: Database,
   run: (world: World) => Promise<void>,
   options: { secureCookies?: boolean; limits?: Partial<Limits>; trustProxyHops?: number } = {},

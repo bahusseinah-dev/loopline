@@ -1,4 +1,4 @@
-import type { ErrorResponse, OpenSignUpResponse, UserResponse } from '@loopline/shared';
+import type { ErrorResponse, OpenCodeResponse, UserResponse } from '@loopline/shared';
 import { QueryClient } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -31,7 +31,7 @@ const success =
   () =>
     Promise.resolve(Response.json(body));
 const offline: Answer = () => Promise.reject(new TypeError('Failed to fetch'));
-const open = (state: Partial<OpenSignUpResponse> = {}) =>
+const open = (state: Partial<OpenCodeResponse> = {}) =>
   success({ email: STATE.email, resendInSeconds: 42, emailFailed: false, ...state });
 
 /** The answers of the server. A test replaces the ones it is about. */

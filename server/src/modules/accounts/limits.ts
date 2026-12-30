@@ -6,7 +6,7 @@ export type Limits = {
   /** After this many wrong tries a code is dead. */
   wrongTriesPerCode: number;
   /** Code emails and "account already exists" emails together. All of these apply at once. */
-  signUpEmailsPerAddress: readonly { max: number; windowMs: number }[];
+  codeEmailsPerAddress: readonly { max: number; windowMs: number }[];
   signUpsPerIp: IpLimit;
   resendsPerIp: IpLimit;
   /** Only wrong and expired codes count, not correct ones. */
@@ -20,7 +20,7 @@ export type Limits = {
 export const LIMITS: Limits = {
   wrongTriesPerCode: 5,
   // sign-up-service.ts deletes old emails. No window here may be longer than it keeps them: a day.
-  signUpEmailsPerAddress: [
+  codeEmailsPerAddress: [
     { max: 5, windowMs: HOUR_MS },
     { max: 10, windowMs: 24 * HOUR_MS },
   ],

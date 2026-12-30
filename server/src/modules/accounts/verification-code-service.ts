@@ -135,7 +135,7 @@ export function createVerificationCodeService(options: {
    * free place. The windows slide: a place is free again when the oldest email leaves the window.
    */
   async function checkAddressLimits(tx: Tx, address: string, now: Date): Promise<void> {
-    const rules = limits.signUpEmailsPerAddress;
+    const rules = limits.codeEmailsPerAddress;
     const longestMs = Math.max(...rules.map((rule) => rule.windowMs));
     const times = await findRecentEmailTimes(tx, {
       to: address,

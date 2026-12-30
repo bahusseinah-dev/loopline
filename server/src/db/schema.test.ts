@@ -6,6 +6,7 @@ import type { Database } from './client.ts';
 import {
   emails,
   sessions,
+  signInAttempts,
   signUpAttempts,
   trustedDevices,
   users,
@@ -114,6 +115,12 @@ const validRows: Record<string, (refs: Refs) => Row> = {
     locale: 'ar',
     expires_at: LATER.toISOString(),
   }),
+  sign_in_attempts: ({ userId }) => ({
+    id: randomUUID(),
+    user_id: userId,
+    token_hash: 'hash',
+    expires_at: LATER.toISOString(),
+  }),
   verification_codes: ({ userId, emailId }) => ({
     id: randomUUID(),
     user_id: userId,
@@ -215,6 +222,24 @@ describe('valid rows', () => {
     });
   });
 
+  it('sign_in_attempts: one person may have several', async () => {
+    await withRollback(database.db, async (tx) => {
+      const userId = await addUser(tx);
+      const add = (tokenHash: string) =>
+        tx.insert(signInAttempts).values({ userId, tokenHash, expiresAt: LATER }).returning();
+      await add('hash of another attempt');
+      const [attempt] = await add('hash');
+
+      expect(attempt).toEqual({
+        id: expect.stringMatching(UUID_V7) as string,
+        userId,
+        tokenHash: 'hash',
+        expiresAt: LATER,
+        createdAt: expect.any(Date) as Date,
+      });
+    });
+  });
+
   it('verification_codes', async () => {
     await withRollback(database.db, async (tx) => {
       const { attemptId, emailId } = await addRefs(tx);
@@ -307,7 +332,7 @@ describe('PostgreSQL refuses', () => {
     });
   });
 
-  it.each(['sessions', 'trusted_devices', 'sign_up_attempts'])(
+  it.each(['sessions', 'trusted_devices', 'sign_up_attempts', 'sign_in_attempts'])(
     '%s: a repeated token_hash',
     async (table) => {
       await withRollback(database.db, async (tx) => {
@@ -382,7 +407,7 @@ describe('PostgreSQL refuses', () => {
     });
   });
 
-  const children = ['sessions', 'trusted_devices', 'verification_codes'];
+  const children = ['sessions', 'trusted_devices', 'sign_in_attempts', 'verification_codes'];
 
   it.each(children)('%s: an unknown user_id', async (table) => {
     await withRollback(database.db, async (tx) => {

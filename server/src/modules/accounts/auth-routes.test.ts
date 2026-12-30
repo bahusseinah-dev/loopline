@@ -1,6 +1,6 @@
 import {
   codeSentResponseSchema,
-  openSignUpResponseSchema,
+  openCodeResponseSchema,
   userResponseSchema,
 } from '@loopline/shared';
 import { sql } from 'drizzle-orm';
@@ -10,7 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../db/client.ts';
 import { sessions, trustedDevices, users } from '../../db/schema.ts';
 import { openTestDatabase } from '../../db/test-database.ts';
-import { codeIn, inSignUpWorld, OTHER, SARA, wrong, type World } from './sign-up-test-world.ts';
+import { codeIn, inAuthWorld, OTHER, SARA, wrong, type World } from './auth-test-world.ts';
 import { hashToken } from './token-crypto.ts';
 
 const MINUTE = 60_000;
@@ -35,7 +35,7 @@ afterAll(async () => {
 });
 
 const inWorld = (run: (world: World) => Promise<void>, options?: { secureCookies: boolean }) =>
-  inSignUpWorld(database, run, options);
+  inAuthWorld(database, run, options);
 
 type SetCookie = { name: string; value: string; settings: string[] };
 
@@ -128,7 +128,7 @@ describe('sign-up through the API', () => {
         resendInSeconds: 60,
         emailFailed: false,
       });
-      expect(openSignUpResponseSchema.parse(first.body)).toEqual(first.body);
+      expect(openCodeResponseSchema.parse(first.body)).toEqual(first.body);
       advance(20_500);
       expect((await read()).body).toMatchObject({ resendInSeconds: 40 });
       advance(MINUTE);
@@ -444,6 +444,61 @@ describe('cookies and tokens', () => {
       const rows = JSON.stringify(stored.rows);
       for (const hash of hashes) expect(rows).toContain(hash);
       for (const token of tokens) expect(rows).not.toContain(token);
+    });
+  });
+});
+
+describe('a browser that is used again', () => {
+  const people = ['a', 'b', 'c', 'd', 'e', 'f'].map((name) => `${name}@example.com`);
+
+  /** Signs up in a browser that already has `cookies`, and returns the answer. */
+  async function signUpIn(world: World, email: string, cookies: string): Promise<Response> {
+    const { cookie, code } = await start(world, { ...SARA, email });
+    return post(world.app, VERIFY, `${cookie}; ${cookies}`, { code });
+  }
+
+  it('a sign-up closes the session that the browser had, and no other', async () => {
+    await inWorld(async (world) => {
+      const { app } = world;
+      const status = async (session: string) =>
+        (await request(app).get(ME).set('Cookie', session)).status;
+      const [first = '', second = '', third = ''] = people;
+      const old = cookieFrom(await signUpIn(world, first, ''), 'loopline_session');
+      const elsewhere = cookieFrom(await signUpIn(world, second, ''), 'loopline_session');
+
+      const { cookie, code } = await start(world, { ...SARA, email: third });
+      const failed = await post(app, VERIFY, `${cookie}; ${old}`, { code: wrong(code) });
+      expect(failed.status).toBe(400);
+      expect(await status(old)).toBe(200);
+
+      const verified = await post(app, VERIFY, `${cookie}; ${old}`, { code });
+      expect(await status(cookieFrom(verified, 'loopline_session'))).toBe(200);
+      expect(await status(old)).toBe(401);
+      expect(await status(elsewhere)).toBe(200);
+    });
+  });
+
+  it('the device cookie keeps the last 5 people, the newest first', async () => {
+    await inWorld(async (world) => {
+      let device = '';
+      const newest: string[] = [];
+      for (const email of people) {
+        device = cookieFrom(await signUpIn(world, email, device), 'loopline_device');
+        const tokens = tokenOf(device).split('.');
+        for (const token of tokens) expect(token).toMatch(TOKEN);
+        newest.unshift(tokens[0] ?? '');
+        expect(tokens).toEqual(newest.slice(0, 5));
+      }
+      expect(new Set(newest).size).toBe(6);
+    });
+  });
+
+  it('drops anything in the device cookie that is not a token', async () => {
+    await inWorld(async (world) => {
+      const known = 'k'.repeat(43);
+      const junk = `loopline_device=.short.${known}.${'x'.repeat(44)}`;
+      const device = cookieFrom(await signUpIn(world, SARA.email, junk), 'loopline_device');
+      expect(tokenOf(device).split('.')).toEqual([expect.stringMatching(TOKEN), known]);
     });
   });
 });

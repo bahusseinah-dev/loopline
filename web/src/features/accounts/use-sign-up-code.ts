@@ -1,8 +1,8 @@
 import {
   codeSentResponseSchema,
-  openSignUpResponseSchema,
+  openCodeResponseSchema,
   userResponseSchema,
-  type OpenSignUpResponse,
+  type OpenCodeResponse,
 } from '@loopline/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiRequest } from '@/lib/api.ts';
@@ -17,7 +17,7 @@ export function useSignUpCode() {
 
   const openSignUp = useQuery({
     queryKey: OPEN_SIGN_UP_KEY,
-    queryFn: ({ signal }) => apiRequest(openSignUpResponseSchema, '/api/auth/sign-up', { signal }),
+    queryFn: ({ signal }) => apiRequest(openCodeResponseSchema, '/api/auth/sign-up', { signal }),
     retry: false,
     networkMode: 'always',
     // Forget it when the page closes: the next sign-up must not show this email.
@@ -27,9 +27,9 @@ export function useSignUpCode() {
     refetchOnReconnect: false,
   });
 
-  function saveSendingState(state: Omit<OpenSignUpResponse, 'email'>) {
+  function saveSendingState(state: Omit<OpenCodeResponse, 'email'>) {
     // This also sets dataUpdatedAt, the time from which the countdown counts.
-    queryClient.setQueryData<OpenSignUpResponse>(OPEN_SIGN_UP_KEY, (old) =>
+    queryClient.setQueryData<OpenCodeResponse>(OPEN_SIGN_UP_KEY, (old) =>
       old === undefined ? undefined : { ...old, ...state },
     );
   }

@@ -334,13 +334,14 @@ export function hashToken(token: string): string {
           if (user === undefined) return undefined;
           return {
             user,
-            sessionToken: await sessions.createSession(tx, user.id),
+            sessionToken: await sessions.createSession(tx, user.id, oldSessionToken),
             deviceToken: await sessions.trustDevice(tx, user.id),
           };
         },
 ```
 
 - ثلاثة صفوف جديدة: المستخدم، والجلسة، والجهاز المعروف. كلها في transaction واحدة مع استخدام الرمز، فتنجح كلها أو تُلغى كلها.
+- `oldSessionToken` هو token الجلسة التي كانت في هذا المتصفح، إن وُجدت. الـ cookie الجديدة ستحل محلها، فلا يستطيع أحد الخروج منها بعد ذلك. لذلك تُلغى هنا، ولا تُمس الجلسات في المتصفحات الأخرى.
 - **الجهاز المعروف** يفيد لاحقًا: الدخول من هذا المتصفح لن يحتاج رمزًا (المهمة 13).
 
 وإنشاء المستخدم في `sign-up-repository.ts`:
@@ -364,7 +365,7 @@ export function hashToken(token: string): string {
 
 ```ts
     cookies.set(res, 'loopline_session', sessionToken);
-    cookies.set(res, 'loopline_device', deviceToken);
+    cookies.set(res, 'loopline_device', deviceCookieValue(deviceToken, readDeviceTokens(req)));
     cookies.clear(res, 'loopline_sign_up');
     res.json(userResponse(user));
 ```
@@ -374,6 +375,8 @@ export function hashToken(token: string): string {
 | `loopline_sign_up` | ساعة | محاولة تسجيل مفتوحة. تُحذف بعد النجاح |
 | `loopline_session` | 30 يومًا | هذا المتصفح داخل الموقع |
 | `loopline_device` | سنة | هذا المتصفح معروف |
+
+قد يستخدم أكثر من شخص متصفحًا واحدًا. لذلك تحمل `loopline_device` حتى 5 tokens، واحدًا لكل شخص، وبينها نقطة. `readDeviceTokens` تقرأ الموجود، و`deviceCookieValue` تضع الجديد أولًا، وتُخرج الأقدم إذا زاد العدد عن 5.
 
 وكلها بالإعدادات نفسها، من `auth-cookies.ts`:
 
@@ -423,7 +426,7 @@ export function hashToken(token: string): string {
 export const LIMITS: Limits = {
   wrongTriesPerCode: 5,
   // sign-up-service.ts deletes old emails. No window here may be longer than it keeps them: a day.
-  signUpEmailsPerAddress: [
+  codeEmailsPerAddress: [
     { max: 5, windowMs: HOUR_MS },
     { max: 10, windowMs: 24 * HOUR_MS },
   ],

@@ -7,7 +7,7 @@ import { emails, signUpAttempts, users } from '../../db/schema.ts';
 import { meetAtLock, openTestDatabase } from '../../db/test-database.ts';
 import { AppError } from '../../errors.ts';
 import { LIMITS } from './limits.ts';
-import { codeIn, inSignUpWorld, SARA, wrong, type World } from './sign-up-test-world.ts';
+import { codeIn, inAuthWorld, SARA, wrong, type World } from './auth-test-world.ts';
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
@@ -32,8 +32,8 @@ afterEach(() => {
 
 const inWorld = (
   run: (world: World) => Promise<void>,
-  options?: Parameters<typeof inSignUpWorld>[2],
-) => inSignUpWorld(database, run, options);
+  options?: Parameters<typeof inAuthWorld>[2],
+) => inAuthWorld(database, run, options);
 
 type Headers = Record<string, string>;
 
@@ -72,7 +72,7 @@ function stopIpClock(): (ms: number) => void {
 it('has the numbers of decision 141', () => {
   expect(LIMITS).toEqual({
     wrongTriesPerCode: 5,
-    signUpEmailsPerAddress: [
+    codeEmailsPerAddress: [
       { max: 5, windowMs: HOUR },
       { max: 10, windowMs: 24 * HOUR },
     ],

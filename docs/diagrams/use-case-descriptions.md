@@ -83,7 +83,8 @@ These apply to every use case and are not repeated below.
 | Sign-ups per IP | 20 per hour | D141 |
 | Code resends per IP | 20 per hour | D141 |
 | Failed code checks per IP | 30 per hour; correct codes do not count | D141 |
-| Known device cookie | 1 year | D140 |
+| Known device | 1 year since the last sign-in on it, in the cookie and on the server | D140, D144 |
+| People remembered in one browser | 5 | D144 |
 | Name length | 1 to 100 characters | D140 |
 | Verification code | 6 digits, valid 10 minutes, 5 wrong attempts, resend after 60 seconds | S1.3 |
 | Invitation validity | 7 days | S2.2 |
@@ -161,7 +162,7 @@ These apply to every use case and are not repeated below.
   1. User enters name, email and password.
   2. Save a `sign_up_attempts` row with a hashed password, valid for 1 hour. The browser gets a random token in a cookie; the row stores only its hash. No user exists yet (D139).
   3. Include UC05 with purpose `sign_up`. A code works only with the attempt it was sent for.
-  4. On success create `users` from the attempt, with `email_verified_at` set, `sessions` and a `trusted_devices` row, in the transaction that marks the code as used. The browser gets the session and device cookies, and its sign-up cookie is removed (D140). Continue as in UC01 step 5.
+  4. On success create `users` from the attempt, with `email_verified_at` set, `sessions` and a `trusted_devices` row, in the transaction that marks the code as used. The browser gets the session and device cookies, and its sign-up cookie is removed (D140). The session that this browser had before, if any, gets `revoked_at` in the same transaction, whoever it belongs to (D144). Continue as in UC01 step 5.
 - **Alt:**
   - The same email signs up again → a new attempt with its own code and password. The first correct code creates the account; any later correct code gives `CODE_EXPIRED`.
   - The email already has an account → every step and answer is the same, so the form does not reveal registered emails. Only the email differs: it goes to the account's owner, in their language, and says that an account already exists. The code is sent to nobody.
@@ -169,7 +170,7 @@ These apply to every use case and are not repeated below.
 - **Cleanup:** each sign-up also deletes attempts that expired more than a day ago, with their codes and emails.
 - **Errors:** `VALIDATION`: empty name or one over 100 characters, weak or common password, bad email, a code that is not 6 digits (it does not count as a wrong attempt). `NOT_FOUND`: no open attempt for this browser, so sign up again. `TOO_MANY_ATTEMPTS`: too many sign-ups from this IP or emails to this address, the same for a new and a registered email; nothing is saved or sent.
 - **Writes:** `sign_up_attempts`, `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
-- **Refs:** S1.3, D28, D29, D139, D140, D141
+- **Refs:** S1.3, D28, D29, D139, D140, D141, D144
 
 ### UC03 — Sign in with email and password · الدخول بإيميل وكلمة مرور
 - **Actor:** visitor

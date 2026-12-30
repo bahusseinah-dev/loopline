@@ -28,8 +28,8 @@ export const signUpRequestSchema = z.object({
 
 export type SignUpRequest = z.infer<typeof signUpRequestSchema>;
 
-/** POST /api/auth/sign-up/verify */
-export const verifySignUpRequestSchema = z.object({
+/** The code page sends this: POST /api/auth/sign-up/verify */
+export const verifyCodeRequestSchema = z.object({
   code: z.string().regex(/^[0-9]{6}$/),
 });
 
@@ -40,14 +40,14 @@ export const codeSentResponseSchema = z.object({
 
 export type CodeSentResponse = z.infer<typeof codeSentResponseSchema>;
 
-/** GET /api/auth/sign-up: the open sign-up of this browser. */
-export const openSignUpResponseSchema = codeSentResponseSchema.extend({
+/** What the code page shows after a refresh. GET /api/auth/sign-up: the open sign-up of this browser. */
+export const openCodeResponseSchema = codeSentResponseSchema.extend({
   email: z.string(),
   /** The last email could not be sent, so the page must not say "We sent a code" (D142). */
   emailFailed: z.boolean(),
 });
 
-export type OpenSignUpResponse = z.infer<typeof openSignUpResponseSchema>;
+export type OpenCodeResponse = z.infer<typeof openCodeResponseSchema>;
 
 /** The signed-in user, as the web app sees them. Facts only: the app picks the page (D133). */
 export const userResponseSchema = z.object({

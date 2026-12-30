@@ -4,6 +4,7 @@ import {
   findSessionUser,
   insertSession,
   insertTrustedDevice,
+  revokeSession,
   type SignedInUser,
 } from './session-repository.ts';
 import { createToken, hashToken } from './token-crypto.ts';
@@ -11,11 +12,18 @@ import { createToken, hashToken } from './token-crypto.ts';
 /** 30 days, fixed: using the site does not make a session longer (D139). */
 export const SESSION_VALID_MS = 30 * 24 * 60 * 60_000;
 
+/** A device that was not used for a year is a new one again (D144). */
+export const DEVICE_VALID_MS = 365 * 24 * 60 * 60_000;
+
 export type { SignedInUser };
 
 export type SessionService = {
-  /** Returns the token for the browser's cookie. Runs inside the use case's transaction. */
-  createSession: (tx: Tx, userId: string) => Promise<string>;
+  /**
+   * Returns the token for the browser's cookie. Runs inside the use case's transaction. The new
+   * token replaces `oldToken`, the one in this browser's cookie now, so that session is closed,
+   * whoever it belongs to: nobody could sign out of it any more (D144).
+   */
+  createSession: (tx: Tx, userId: string, oldToken?: string) => Promise<string>;
   /** Remembers this browser, so that signing in here needs no code. Returns its token. */
   trustDevice: (tx: Tx, userId: string) => Promise<string>;
   /** Throws UNAUTHENTICATED when the token opens no session. */
@@ -30,9 +38,10 @@ export function createSessionService(options: {
   const { db, now: clock = () => new Date() } = options;
 
   return {
-    createSession: async (tx, userId) => {
+    createSession: async (tx, userId, oldToken) => {
       const token = createToken();
       const now = clock();
+      if (oldToken !== undefined) await revokeSession(tx, hashToken(oldToken), now);
       await insertSession(tx, {
         userId,
         tokenHash: hashToken(token),

@@ -9,6 +9,14 @@ export async function insertSession(
   await tx.insert(sessions).values(session);
 }
 
+/** Does nothing when no open session has this token. */
+export async function revokeSession(tx: Tx, tokenHash: string, now: Date): Promise<void> {
+  await tx
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.tokenHash, tokenHash), isNull(sessions.revokedAt)));
+}
+
 export async function insertTrustedDevice(
   tx: Tx,
   device: { userId: string; tokenHash: string; createdAt: Date; lastUsedAt: Date },

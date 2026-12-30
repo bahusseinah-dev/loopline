@@ -13,7 +13,7 @@ import { meetAtLock, openTestDatabase } from '../../db/test-database.ts';
 import { AppError } from '../../errors.ts';
 import { hashPassword, passwordMatches } from './password-crypto.ts';
 import type { SignUpInput } from './sign-up-service.ts';
-import { codeIn, inSignUpWorld, OTHER, SARA, wrong, type World } from './sign-up-test-world.ts';
+import { codeIn, inAuthWorld, OTHER, SARA, wrong, type World } from './auth-test-world.ts';
 import { hashToken } from './token-crypto.ts';
 
 // The real functions, but the tests can count the calls.
@@ -37,7 +37,7 @@ beforeEach(() => {
   vi.clearAllMocks();
 });
 
-const inWorld = (run: (world: World) => Promise<void>) => inSignUpWorld(database, run);
+const inWorld = (run: (world: World) => Promise<void>) => inAuthWorld(database, run);
 
 /** What the browser would learn from a call: the result, or the error code and its details. */
 async function outcome(call: Promise<unknown>): Promise<unknown> {
