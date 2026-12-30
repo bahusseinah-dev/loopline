@@ -1,8 +1,8 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { isLocale, signUpRequestSchema } from '@loopline/shared';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router';
 import type { z } from 'zod';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
@@ -54,10 +54,11 @@ export function SignUpPage() {
   const { data: user } = useCurrentUser();
   const signUp = useSignUp();
   const texts = useFieldTexts();
-  const { register, handleSubmit, setError, formState } = useForm<FormValues>({
+  const { register, handleSubmit, setError, control, formState } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { name: entered.name ?? '', email: entered.email ?? '', password: '' },
   });
+  const typedEmail = useWatch({ control, name: 'email' });
 
   if (user) return <Navigate to={firstPageFor(user)} replace />;
 
@@ -141,6 +142,17 @@ export function SignUpPage() {
           </SubmitButton>
         </div>
       </form>
+
+      <p className="text-muted-foreground mt-5.5 text-[15px]">
+        {t('signUp.haveAccount')}{' '}
+        <Link
+          to="/sign-in"
+          state={{ email: typedEmail } satisfies FormState}
+          className="text-link font-medium underline underline-offset-4"
+        >
+          {t('signUp.signIn')}
+        </Link>
+      </p>
     </>
   );
 }

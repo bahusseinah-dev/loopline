@@ -86,7 +86,7 @@ sequenceDiagram
 | `use-sign-up.ts` | طلب إرسال النموذج |
 | `code-page.tsx` | صفحة الرمز: تقرر ماذا تعرض وإلى أين تنتقل. مشتركة مع الدخول |
 | `sign-up-code-page.tsx` | ما يخص التسجيل في صفحة الرمز: العنوان والنص والرابط الأخير |
-| `code-form.tsx` | حقل الرمز وأزراره. سيستخدمه الدخول أيضًا |
+| `code-form.tsx` | حقل الرمز وأزراره. يستخدمه الدخول أيضًا |
 | `use-open-code.ts` | طلبات صفحة الرمز الثلاثة |
 | `use-countdown.ts` | العدّ التنازلي |
 | `normalize-code.ts` | ينظف الرمز المكتوب: أرقام عربية ومسافات |
@@ -120,12 +120,15 @@ sequenceDiagram
     children: [
       { path: '/sign-up', Component: SignUpPage },
       { path: '/sign-up/code', Component: SignUpCodePage },
+      { path: '/sign-in', Component: SignInPage },
+      { path: '/sign-in/code', Component: SignInCodePage },
     ],
   },
 ```
 
 - كل سطر فيه `path` يربط عنوانًا بـ component.
-- `AuthLayout` ليس له `path`. هو إطار حول الصفحتين. هذا اسمه **layout route**.
+- `AuthLayout` ليس له `path`. هو إطار حول هذه الصفحات. هذا اسمه **layout route**.
+- آخر سطرين لصفحتي الدخول. ليستا موضوع هذا الملف.
 
 وداخل `AuthLayout` مكان فارغ تدخل فيه الصفحة الحالية:
 
@@ -141,7 +144,7 @@ sequenceDiagram
 تستطيع أن تكتب نموذجًا بـ `useState` لكل حقل، ثم `useState` لكل خطأ. مع ثلاثة حقول يصبح هذا طويلًا. مكتبة **React Hook Form** تحفظ القيم والأخطاء في مكان واحد، وتعطينا الـ hook المسمى `useForm`:
 
 ```tsx
-  const { register, handleSubmit, setError, formState } = useForm<FormValues>({
+  const { register, handleSubmit, setError, control, formState } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
     defaultValues: { name: entered.name ?? '', email: entered.email ?? '', password: '' },
   });
@@ -160,6 +163,7 @@ sequenceDiagram
 | `register` | يربط حقلًا بالنموذج |
 | `handleSubmit` | يفحص الحقول، ثم يستدعي دالتنا إذا كانت كلها صحيحة |
 | `setError` | يضع خطأ على حقل من عندنا |
+| `control` | يصل النموذج بـ hooks أخرى من المكتبة |
 | `formState` | حالة النموذج، ومنها الأخطاء |
 
 **ربط حقل:**
@@ -477,7 +481,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 | الطريقة | متى؟ | مثال عندنا |
 |---|---|---|
-| `<Link>` | المستخدم يضغط رابطًا | «العودة وتعديله» |
+| `<Link>` | المستخدم يضغط رابطًا | «العودة وتعديله»، و«تسجيل الدخول» تحت النموذج |
 | `navigate(...)` | الكود يقرر، بعد حدث | نجح إرسال النموذج |
 | `<Navigate>` | الصفحة لا تناسب هذا المستخدم أصلًا | هو داخل الموقع بالفعل |
 
@@ -766,7 +770,7 @@ const clockText = (seconds: number) =>
 | التسجيل كاملًا بالإنجليزية | الرحلة نفسها من اليسار إلى اليمين |
 | أخطاء ثم نجاح | كلمة مرور شائعة، ثم رمز خاطئ، ثم تبديل اللغة، ثم الرمز الصحيح |
 
-تشغّلها بهذا الأمر. لها قاعدة بيانات خاصة، فلا تلمس بياناتك، وتترك 3 رسائل في Mailpit:
+تشغّلها بهذا الأمر. لها قاعدة بيانات خاصة، فلا تلمس بياناتك، وتترك مع اختبار الدخول 5 رسائل في Mailpit:
 
 ```sh
 npx playwright install --only-shell chromium   # مرة واحدة فقط

@@ -13,10 +13,10 @@ async function getJson(path: string): Promise<unknown> {
 }
 
 /**
- * Waits for the one email to this address. Never delete anything here: the inbox is also the
+ * Waits until this address has `count` emails, and reads the newest. Never delete anything here: the inbox is also the
  * developer's, and Mailpit deletes every email when it gets an empty list.
  */
-async function readEmail(to: string): Promise<Email> {
+async function readEmail(to: string, count: number): Promise<Email> {
   const query = encodeURIComponent(`to:"${to}"`);
   let ids: string[] = [];
   await expect
@@ -28,15 +28,19 @@ async function readEmail(to: string): Promise<Email> {
         ids = found.messages.map((message) => message.ID);
         return ids.length;
       },
-      { message: 'one email arrives in Mailpit' },
+      { message: `email number ${String(count)} arrives in Mailpit` },
     )
-    .toBe(1);
+    .toBe(count);
+  // Mailpit lists the newest first.
   return (await getJson(`/api/v1/message/${ids[0] ?? ''}`)) as Email;
 }
 
-/** The subject shows the language of the email. */
-export async function readCodeEmail(to: string): Promise<{ subject: string; code: string }> {
-  const email = await readEmail(to);
+/** The subject shows what the email is for, and its language. */
+export async function readCodeEmail(
+  to: string,
+  count = 1,
+): Promise<{ subject: string; code: string }> {
+  const email = await readEmail(to, count);
   const code = /^\d{6}(?=\r?$)/m.exec(email.Text)?.[0];
   if (code === undefined) throw new Error('the email has no line with a 6-digit code');
   return { subject: email.Subject, code };

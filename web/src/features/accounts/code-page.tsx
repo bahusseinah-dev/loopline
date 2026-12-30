@@ -18,7 +18,9 @@ export function CodePage(props: {
   flow: CodeFlow;
   title: string;
   /** The keys of the text above the field: after a sent email, and after a failed one. */
-  introKeys: { sent: 'code.intro'; failed: 'code.introFailed' };
+  introKeys:
+    | { sent: 'code.intro'; failed: 'code.introFailed' }
+    | { sent: 'newDevice.intro'; failed: 'newDevice.introFailed' };
   /** The line under the form. It gets what the form in front of this page shows again. */
   footer: (back: FormState) => ReactNode;
 }) {

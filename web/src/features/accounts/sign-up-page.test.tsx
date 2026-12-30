@@ -118,9 +118,9 @@ describe('sign-up page', () => {
     },
   );
 
-  it('has no sign-in link until that page exists', () => {
+  it('links to the sign-in page', () => {
     openPage();
-    expect(screen.queryByRole('link', { name: 'Sign in' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Sign in' }).getAttribute('href')).toBe('/sign-in');
   });
 
   it('EMAIL_FAILED: opens the code page too, because the sign-up is saved', async () => {
@@ -288,7 +288,7 @@ describe('keyboard', () => {
   it('goes through the page in the order it is read', async () => {
     const { user } = openPage();
     const order: (string | null)[] = [];
-    for (let n = 0; n < 8; n += 1) {
+    for (let n = 0; n < 9; n += 1) {
       await user.tab();
       const element = document.activeElement;
       order.push(
@@ -306,6 +306,7 @@ describe('keyboard', () => {
       'Password',
       'Show',
       'Create account',
+      'Sign in',
     ]);
   });
 });
