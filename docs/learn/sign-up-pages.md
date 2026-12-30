@@ -220,6 +220,7 @@ type FormValues = z.infer<typeof formSchema>;
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(userId !== null && { [USER_ID_HEADER]: userId }),
+        ...(companyId !== undefined && { [COMPANY_ID_HEADER]: companyId }),
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
@@ -231,6 +232,7 @@ type FormValues = z.infer<typeof formSchema>;
 - `JSON.stringify` تحوّل الكائن إلى نص، لأن الطلب ينقل نصًا.
 - الكتابة `...(شرط && { ... })` تضيف الخصائص إذا تحقق الشرط فقط.
 - `userId` هو الشخص الذي فُتحت له الصفحة، ويُرسل في الـ header `X-User-Id` (القرار 147). في التسجيل لا يوجد مستخدم بعد، فهو `null` ولا يُرسل شيء.
+- `companyId` هو الشركة التي في عنوان الصفحة (القرار 150). التسجيل لا يخص شركة، فلا يُرسل. وTypeScript تطلبه في كل طلب يخص شركة.
 - `response.ok` صحيحة إذا كانت الحالة من 200 إلى 299.
 
 ثم تفحص الجواب:
@@ -241,8 +243,10 @@ type FormValues = z.infer<typeof formSchema>;
     if (answer.success) return answer.data;
   }
   const failure = errorResponseSchema.safeParse(json);
-  if (failure.success) throw new ApiError(failure.data.error.code, failure.data.error);
-  throw new ApiError('INTERNAL');
+  if (failure.success) {
+    throw new ApiError(failure.data.error.code, { ...failure.data.error, companyId });
+  }
+  throw new ApiError('INTERNAL', { companyId });
 ```
 
 - `safeParse` تقارن البيانات بالـ schema، وتقول هل نجحت، دون أن ترمي خطأ.

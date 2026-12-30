@@ -25,6 +25,7 @@ const SARA: UserResponse['user'] = {
   companyId: null,
 };
 const OMAR = { ...SARA, id: '01a2c3cb-f5a2-798a-93b0-b48ae2ee0deb', name: 'Omar' };
+const COMPANY = '01a2c3cb-f5a2-798a-93b0-b48ae2ee0dec';
 const ENDED = 'Your session has ended. Sign in again.';
 const GENERIC = 'Something went wrong. Try again.';
 
@@ -102,15 +103,19 @@ function DataPage() {
   const { data: user } = useCurrentUser();
   const tasks = useQuery({
     queryKey: ['tasks'],
-    queryFn: () => apiRequest(z.string(), '/api/tasks'),
+    queryFn: () => apiRequest(z.string(), '/api/tasks', { companyId: COMPANY }),
   });
   const notes = useQuery({
     queryKey: ['notes'],
-    queryFn: () => apiRequest(z.string(), '/api/notes'),
+    queryFn: () => apiRequest(z.string(), '/api/notes', { companyId: COMPANY }),
   });
   const save = useMutation({
     mutationFn: () =>
-      apiRequest(z.string(), '/api/save', { method: 'POST', userId: user?.id ?? null }),
+      apiRequest(z.string(), '/api/save', {
+        method: 'POST',
+        userId: user?.id ?? null,
+        companyId: COMPANY,
+      }),
   });
   const [openedBy] = useState(user?.name);
   const text = `${user?.name ?? 'nobody'}: ${tasks.data ?? '-'}, ${notes.data ?? '-'}, opened by ${openedBy ?? 'nobody'}`;
@@ -186,7 +191,10 @@ describe('a visitor', () => {
     await screen.findByLabelText('Email');
     await act(() =>
       queryClient
-        .query({ queryKey: ['x'], queryFn: () => apiRequest(z.string(), '/api/tasks') })
+        .query({
+          queryKey: ['x'],
+          queryFn: () => apiRequest(z.string(), '/api/tasks', { companyId: COMPANY }),
+        })
         .catch(() => undefined),
     );
     await askAgain(CURRENT_USER_KEY);

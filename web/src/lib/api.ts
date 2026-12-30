@@ -1,4 +1,5 @@
 import {
+  COMPANY_ID_HEADER,
   errorResponseSchema,
   USER_ID_HEADER,
   type ErrorCode,
@@ -12,15 +13,22 @@ export class ApiError extends Error {
   readonly code: ErrorCode;
   readonly fields: FieldError[];
   readonly retryAfterSeconds: number | undefined;
+  /** The company that the request was about. */
+  readonly companyId: string | undefined;
 
   constructor(
     code: ErrorCode,
-    details: { fields?: FieldError[] | undefined; retryAfterSeconds?: number | undefined } = {},
+    details: {
+      fields?: FieldError[] | undefined;
+      retryAfterSeconds?: number | undefined;
+      companyId?: string | undefined;
+    } = {},
   ) {
     super(code);
     this.code = code;
     this.fields = details.fields ?? [];
     this.retryAfterSeconds = details.retryAfterSeconds;
+    this.companyId = details.companyId;
   }
 }
 
@@ -39,16 +47,32 @@ type RequestOptions = { signal?: AbortSignal } & (
     }
 );
 
+/** The only addresses that are not about a company. */
+type PersonalPath = `/api/auth/${string}` | '/api/profile' | '/api/companies';
+
 /**
  * Sends a request and returns the answer, checked with `schema`. Throws an ApiError. No
  * connection, or an answer that is not ours, is INTERNAL: the user can only try again.
+ *
+ * Every other address needs `companyId`, the company in the address of the page. TypeScript
+ * refuses a request that forgets it (D150).
  */
+export function apiRequest<T>(
+  schema: z.ZodType<T>,
+  path: PersonalPath,
+  options?: RequestOptions,
+): Promise<T>;
+export function apiRequest<T>(
+  schema: z.ZodType<T>,
+  path: `/api/${string}`,
+  options: RequestOptions & { companyId: string },
+): Promise<T>;
 export async function apiRequest<T>(
   schema: z.ZodType<T>,
   path: `/api/${string}`,
-  options: RequestOptions = {},
+  options: RequestOptions & { companyId?: string } = {},
 ): Promise<T> {
-  const { method = 'GET', signal } = options;
+  const { method = 'GET', signal, companyId } = options;
   const { body, userId = null } = 'userId' in options ? options : {};
 
   let ok: boolean;
@@ -60,6 +84,7 @@ export async function apiRequest<T>(
       headers: {
         ...(body !== undefined && { 'Content-Type': 'application/json' }),
         ...(userId !== null && { [USER_ID_HEADER]: userId }),
+        ...(companyId !== undefined && { [COMPANY_ID_HEADER]: companyId }),
       },
       ...(body !== undefined && { body: JSON.stringify(body) }),
     });
@@ -68,7 +93,7 @@ export async function apiRequest<T>(
   } catch (error) {
     // Stopped on purpose, for example because the page was closed.
     if (signal?.aborted) throw error;
-    throw new ApiError('INTERNAL');
+    throw new ApiError('INTERNAL', { companyId });
   }
 
   if (ok) {
@@ -76,6 +101,8 @@ export async function apiRequest<T>(
     if (answer.success) return answer.data;
   }
   const failure = errorResponseSchema.safeParse(json);
-  if (failure.success) throw new ApiError(failure.data.error.code, failure.data.error);
-  throw new ApiError('INTERNAL');
+  if (failure.success) {
+    throw new ApiError(failure.data.error.code, { ...failure.data.error, companyId });
+  }
+  throw new ApiError('INTERNAL', { companyId });
 }
