@@ -11,7 +11,7 @@ import { SubmitButton } from '@/components/submit-button.tsx';
 import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { firstPageFor } from './first-page.ts';
-import { readSignUpState, type SignUpState } from './sign-up-state.ts';
+import { readFormState, type FormState } from './form-state.ts';
 import { useCurrentUser } from './use-current-user.ts';
 import { useSignUp } from './use-sign-up.ts';
 
@@ -50,7 +50,7 @@ export function SignUpPage() {
   const { t, i18n } = useTranslation(['accounts', 'common']);
   const { t: tCommon } = useTranslation();
   const navigate = useNavigate();
-  const entered = readSignUpState(useLocation().state);
+  const entered = readFormState(useLocation().state);
   const { data: user } = useCurrentUser();
   const signUp = useSignUp();
   const texts = useFieldTexts();
@@ -62,7 +62,7 @@ export function SignUpPage() {
   if (user) return <Navigate to={firstPageFor(user)} replace />;
 
   async function openCodePage({ name, email }: FormValues) {
-    const state: SignUpState = { name, email };
+    const state: FormState = { name, email };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });

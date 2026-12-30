@@ -1,5 +1,5 @@
 import { userResponseSchema } from '@loopline/shared';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, type QueryClient } from '@tanstack/react-query';
 import { ApiError, apiRequest } from '@/lib/api.ts';
 import type { User } from './first-page.ts';
 
@@ -23,4 +23,11 @@ export function useCurrentUser() {
     retry: false,
     networkMode: 'always',
   });
+}
+
+/** Call it after signing in. Every page that asks who the user is then draws itself again. */
+export async function saveCurrentUser(queryClient: QueryClient, user: User): Promise<void> {
+  // A "who am I?" that was sent before would answer "nobody" and overwrite the user.
+  await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
+  queryClient.setQueryData(CURRENT_USER_KEY, user);
 }

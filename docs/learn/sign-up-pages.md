@@ -84,14 +84,15 @@ sequenceDiagram
 |---|---|
 | `sign-up-page.tsx` | صفحة التسجيل: الحقول والأخطاء والانتقال |
 | `use-sign-up.ts` | طلب إرسال النموذج |
-| `sign-up-code-page.tsx` | صفحة الرمز: تقرر ماذا تعرض وإلى أين تنتقل |
+| `code-page.tsx` | صفحة الرمز: تقرر ماذا تعرض وإلى أين تنتقل. مشتركة مع الدخول |
+| `sign-up-code-page.tsx` | ما يخص التسجيل في صفحة الرمز: العنوان والنص والرابط الأخير |
 | `code-form.tsx` | حقل الرمز وأزراره. سيستخدمه الدخول أيضًا |
-| `use-sign-up-code.ts` | طلبات صفحة الرمز الثلاثة |
+| `use-open-code.ts` | طلبات صفحة الرمز الثلاثة |
 | `use-countdown.ts` | العدّ التنازلي |
 | `normalize-code.ts` | ينظف الرمز المكتوب: أرقام عربية ومسافات |
 | `use-current-user.ts` | يسأل الخادم: من أنا؟ |
 | `first-page.ts` | يختار الصفحة بعد الدخول |
-| `sign-up-state.ts` | ما تمرره كل صفحة إلى الأخرى |
+| `form-state.ts` | ما تمرره كل صفحة إلى الأخرى |
 
 وملفات مشتركة، في المجلد `web/src/`:
 
@@ -428,15 +429,15 @@ function waitText(t: TFunction, seconds: number): string {
 
 ### 4.7 قراءة البيانات: `useQuery`
 
-صفحة الرمز تبدأ بسؤال الخادم عن المحاولة المفتوحة. هذا في `use-sign-up-code.ts`:
+صفحة الرمز تبدأ بسؤال الخادم عن المحاولة المفتوحة. هذا في `use-open-code.ts`. والمتغير `flow` قيمته هنا `'sign-up'`:
 
 ```ts
-  const openSignUp = useQuery({
-    queryKey: OPEN_SIGN_UP_KEY,
-    queryFn: ({ signal }) => apiRequest(openCodeResponseSchema, '/api/auth/sign-up', { signal }),
+  const openCode = useQuery({
+    queryKey: openCodeKey,
+    queryFn: ({ signal }) => apiRequest(openCodeResponseSchema, `/api/auth/${flow}`, { signal }),
     retry: false,
     networkMode: 'always',
-    // Forget it when the page closes: the next sign-up must not show this email.
+    // Forget it when the page closes: the next attempt must not show this email.
     gcTime: 0,
     // An answer that arrives while a code is being sent would show the wrong screen.
     refetchOnWindowFocus: false,
@@ -450,7 +451,7 @@ function waitText(t: TFunction, seconds: number): string {
 - `retry: false` تعني: لا تعد المحاولة وحدك عند الفشل.
 - آخر سطرين يمنعان المكتبة من السؤال من جديد عندما يعود المستخدم إلى الـ tab أو يعود الاتصال.
 
-والنتيجة `openSignUp` فيها ما نحتاجه للعرض:
+والنتيجة `openCode` فيها ما نحتاجه للعرض:
 
 | الخاصية | معناها |
 |---|---|
@@ -462,7 +463,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 ```ts
     // This also sets dataUpdatedAt, the time from which the countdown counts.
-    queryClient.setQueryData<OpenCodeResponse>(OPEN_SIGN_UP_KEY, (old) =>
+    queryClient.setQueryData<OpenCodeResponse>(openCodeKey, (old) =>
       old === undefined ? undefined : { ...old, ...state },
     );
 ```
@@ -484,7 +485,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 ```tsx
   async function openCodePage({ name, email }: FormValues) {
-    const state: SignUpState = { name, email };
+    const state: FormState = { name, email };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });
@@ -500,10 +501,10 @@ function waitText(t: TFunction, seconds: number): string {
 والصفحة الأخرى تقرأ ما وصلها:
 
 ```tsx
-  const entered = readSignUpState(useLocation().state);
+  const entered = readFormState(useLocation().state);
 ```
 
-`useLocation` يعطي معلومات العنوان الحالي، ومنها `state`. و`readSignUpState` تفحصها بـ Zod، لأنها قد تكون فارغة أو من نسخة قديمة من الموقع.
+`useLocation` يعطي معلومات العنوان الحالي، ومنها `state`. و`readFormState` تفحصها بـ Zod، لأنها قد تكون فارغة أو من نسخة قديمة من الموقع.
 
 **عند الـ render:** صفحة الرمز لا تناسب من هو داخل الموقع:
 
@@ -513,14 +514,14 @@ function waitText(t: TFunction, seconds: number): string {
 
 `Navigate` component لا يعرض شيئًا. عندما يظهر، ينتقل فورًا. وبسبب `replace` لا يعيدك زر الرجوع إلى صفحة رمز انتهى عملها.
 
-وهذا السطر هو أيضًا **طريق الخروج بعد الرمز الصحيح**. لا يوجد `navigate` بعد التحقق. بدلًا منه نحفظ المستخدم في المخزن:
+وهذا السطر هو أيضًا **طريق الخروج بعد الرمز الصحيح**. لا يوجد `navigate` بعد التحقق. بدلًا منه نحفظ المستخدم في المخزن، بدالة من `use-current-user.ts`:
 
 ```ts
-    onSuccess: async ({ user }) => {
-      // A "who am I?" that was sent before the code would answer "nobody" and overwrite the user.
-      await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
-      queryClient.setQueryData(CURRENT_USER_KEY, user);
-    },
+export async function saveCurrentUser(queryClient: QueryClient, user: User): Promise<void> {
+  // A "who am I?" that was sent before would answer "nobody" and overwrite the user.
+  await queryClient.cancelQueries({ queryKey: CURRENT_USER_KEY });
+  queryClient.setQueryData(CURRENT_USER_KEY, user);
+}
 ```
 
 1. `cancelQueries` تلغي أي سؤال «من أنا؟» ما زال ينتظر جوابًا، حتى لا يصل متأخرًا ويقول «لا أحد».
@@ -531,7 +532,7 @@ function waitText(t: TFunction, seconds: number): string {
 **وإذا انتهت المحاولة؟** الخادم يعيد `NOT_FOUND`، فنعود إلى النموذج ومعنا الاسم والإيميل، وعلامة `ended` ليقول النموذج لماذا عاد المستخدم:
 
 ```tsx
-      <Navigate to="/sign-up" replace state={{ ...back, ended: true } satisfies SignUpState} />
+      <Navigate to={`/${flow}`} replace state={{ ...back, ended: true } satisfies FormState} />
 ```
 
 ### 4.9 حقل الرمز: `code-form.tsx`
@@ -705,7 +706,7 @@ const clockText = (seconds: number) =>
 ```tsx
               <Trans
                 t={t}
-                i18nKey={data.emailFailed ? 'code.introFailed' : 'code.intro'}
+                i18nKey={data.emailFailed ? introKeys.failed : introKeys.sent}
                 components={{
                   email: (
                     <strong dir="ltr" className="text-foreground font-semibold">
