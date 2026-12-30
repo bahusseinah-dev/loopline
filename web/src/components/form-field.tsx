@@ -10,11 +10,19 @@ export type FormFieldProps = ComponentProps<typeof Input> & {
 };
 
 /** A label, its field, and one line below: the error, or else the hint. */
-export function FormField({ label, hint, error, ...inputProps }: FormFieldProps) {
+export function FormField({
+  label,
+  hint,
+  error,
+  'aria-describedby': describedBy,
+  ...inputProps
+}: FormFieldProps) {
   // useId makes an id that no other field on the page has.
   const id = useId();
   const noteId = `${id}-note`;
   const hasNote = error !== undefined || hint !== undefined;
+  // The note first: an error is the news, and the other text was read before.
+  const describedByIds = [hasNote ? noteId : undefined, describedBy].filter(Boolean).join(' ');
 
   return (
     <div>
@@ -25,7 +33,7 @@ export function FormField({ label, hint, error, ...inputProps }: FormFieldProps)
       <Input
         id={id}
         aria-invalid={error !== undefined}
-        aria-describedby={hasNote ? noteId : undefined}
+        aria-describedby={describedByIds || undefined}
         {...inputProps}
       />
       {error !== undefined ? (

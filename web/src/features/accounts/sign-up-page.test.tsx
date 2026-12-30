@@ -37,6 +37,11 @@ beforeEach(() => {
     if (path === '/health') {
       return Promise.resolve(Response.json({ status: 'ok', database: 'ok' }));
     }
+    if (path === '/api/auth/sign-up' && init?.method === undefined) {
+      // The code page, which opens after the form.
+      const { email } = SARA;
+      return Promise.resolve(Response.json({ email, resendInSeconds: 60, emailFailed: false }));
+    }
     if (path === '/api/auth/sign-up' && init?.method === 'POST') {
       sentBodies.push(JSON.parse(init.body as string));
       return server.signUp();

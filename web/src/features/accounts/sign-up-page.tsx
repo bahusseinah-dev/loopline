@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { isLocale, signUpRequestSchema } from '@loopline/shared';
 import { useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Navigate, useNavigate } from 'react-router';
+import { Navigate, useLocation, useNavigate } from 'react-router';
 import type { z } from 'zod';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
@@ -11,6 +11,7 @@ import { SubmitButton } from '@/components/submit-button.tsx';
 import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { firstPageFor } from './first-page.ts';
+import { readSignUpState, type SignUpState } from './sign-up-state.ts';
 import { useCurrentUser } from './use-current-user.ts';
 import { useSignUp } from './use-sign-up.ts';
 
@@ -49,15 +50,23 @@ export function SignUpPage() {
   const { t, i18n } = useTranslation(['accounts', 'common']);
   const { t: tCommon } = useTranslation();
   const navigate = useNavigate();
+  const entered = readSignUpState(useLocation().state);
   const { data: user } = useCurrentUser();
   const signUp = useSignUp();
   const texts = useFieldTexts();
   const { register, handleSubmit, setError, formState } = useForm<FormValues>({
     resolver: zodResolver(formSchema),
-    defaultValues: { name: '', email: '', password: '' },
+    defaultValues: { name: entered.name ?? '', email: entered.email ?? '', password: '' },
   });
 
   if (user) return <Navigate to={firstPageFor(user)} replace />;
+
+  async function openCodePage({ name, email }: FormValues) {
+    const state: SignUpState = { name, email };
+    // Also into this page's own place in the history, for the Back button of the browser.
+    await navigate('/sign-up', { replace: true, state });
+    await navigate('/sign-up/code', { state });
+  }
 
   function send(values: FormValues) {
     if (signUp.isSending()) return;
@@ -66,11 +75,11 @@ export function SignUpPage() {
     signUp.mutate(
       { ...values, locale },
       {
-        onSuccess: () => void navigate('/sign-up/code'),
+        onSuccess: () => void openCodePage(values),
         onError: (error) => {
           // The sign-up is saved and only the email is missing. The code page offers to try again.
           if (error instanceof ApiError && error.code === 'EMAIL_FAILED') {
-            void navigate('/sign-up/code');
+            void openCodePage(values);
             return;
           }
           for (const [index, { field, rule }] of fieldErrorsOf(error).entries()) {
@@ -87,6 +96,8 @@ export function SignUpPage() {
   };
   const showBox = signUp.error !== null && fieldErrorsOf(signUp.error).length === 0;
 
+  const showEnded = entered.ended === true && signUp.isIdle;
+
   return (
     <>
       <title>{`${t('signUp.title')} · ${t('appName', { ns: 'common' })}`}</title>
@@ -98,6 +109,7 @@ export function SignUpPage() {
         onSubmit={(event) => void handleSubmit(send)(event)}
         className="mt-5.5 flex flex-col gap-5"
       >
+        {showEnded && <ErrorBox>{t('errors.signUpEnded')}</ErrorBox>}
         <FormField
           label={t('signUp.name')}
           error={errorOf('name')}

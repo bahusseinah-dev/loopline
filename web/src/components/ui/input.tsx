@@ -7,15 +7,17 @@ import { cn } from '@/lib/utils.ts';
  */
 export function Input({
   className,
+  frameClassName,
   action,
   ...props
-}: ComponentProps<'input'> & { action?: ReactNode }) {
+}: ComponentProps<'input'> & { frameClassName?: string; action?: ReactNode }) {
   return (
     <div
       className={cn(
         'border-input bg-background flex h-11.5 items-stretch rounded-md border',
         'has-[input:focus-visible]:outline-ring has-[input:focus-visible]:outline-2 has-[input:focus-visible]:outline-offset-2',
         'has-aria-invalid:border-destructive',
+        frameClassName,
       )}
     >
       <input

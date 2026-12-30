@@ -6,9 +6,9 @@ export function ErrorBox({ children }: { children: ReactNode }) {
   return (
     <div
       role="alert"
-      className="border-destructive/40 bg-destructive/5 text-destructive flex gap-2 rounded-md border px-4 py-3"
+      className="border-destructive/40 bg-destructive/5 text-destructive flex gap-2 rounded-md border px-3.75 py-3 text-[15px]/5.5"
     >
-      <AlertIcon className="mt-1" />
+      <AlertIcon className="mt-[3px]" />
       <p>{children}</p>
     </div>
   );
