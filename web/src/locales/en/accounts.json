@@ -44,6 +44,11 @@
     "introFailed": "We need to confirm this device with a 6-digit code sent to <email/>.",
     "goBack": "Back to sign in"
   },
+  "accountMenu": {
+    "label": "Account menu",
+    "signOut": "Sign out",
+    "signingOut": "Signing out…"
+  },
   "errors": {
     "nameRequired": "Enter your name.",
     "nameTooLong": "Use 100 characters or fewer.",
@@ -58,6 +63,7 @@
     "passwordRequired": "Enter your password.",
     "invalidCredentials": "Email or password is incorrect",
     "signInEnded": "This sign-in has ended. Sign in again.",
-    "sessionEnded": "Your session has ended. Sign in again."
+    "sessionEnded": "Your session has ended. Sign in again.",
+    "signOutFailed": "We could not sign you out. You may still be signed in. Try again."
   }
 }

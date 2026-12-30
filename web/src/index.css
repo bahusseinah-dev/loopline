@@ -19,6 +19,7 @@
   --color-muted-foreground: var(--muted-foreground);
   --color-accent: var(--accent);
   --color-accent-foreground: var(--accent-foreground);
+  --color-accent-strong: var(--accent-strong);
   --color-destructive: var(--destructive);
   --color-border: var(--border);
   --color-input: var(--input);
@@ -43,6 +44,7 @@
   --muted-foreground: #565e64;
   --accent: #e7f1ff;
   --accent-foreground: #212529;
+  --accent-strong: #084298;
   --destructive: #b02a37;
   --border: #dee2e6;
   --input: #868e96;
