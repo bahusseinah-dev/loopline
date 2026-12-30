@@ -26,7 +26,7 @@ rectangle "Loopline — الحسابات والدخول" {
   usecase "UC01\nالدخول بـ Google أو\nGitHub" as UC01
   usecase "UC02\nالتسجيل بإيميل وكلمة\nمرور" as UC02
   usecase "UC03\nالدخول بإيميل وكلمة مرور" as UC03
-  usecase "UC04\nاسترجاع كلمة المرور" as UC04
+  usecase "UC04\nإعادة تعيين كلمة المرور" as UC04
   usecase "UC05\nالتحقق برمز على الإيميل" as UC05
   usecase "UC06\nتعديل الاسم والتخصصات" as UC06
   usecase "UC07\nتسجيل الخروج" as UC07

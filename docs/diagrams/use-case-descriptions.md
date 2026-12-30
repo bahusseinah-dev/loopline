@@ -192,7 +192,7 @@ These apply to every use case and are not repeated below.
 - **Writes:** `sessions`, `trusted_devices`, `sign_in_attempts`, `verification_codes`, `emails`
 - **Refs:** S1.4, D28, D138, D144, D151
 
-### UC04 — Reset password · استرجاع كلمة المرور
+### UC04 — Reset password · إعادة تعيين كلمة المرور
 - **Actor:** visitor
 - **Flow:** enter email → UC05 with purpose `password_reset` → set the new password → revoke all other sessions of this user and delete their `sign_in_attempts` → sign in on this device.
 - **Alt:** unknown email → show the same "code sent" screen, send nothing.
