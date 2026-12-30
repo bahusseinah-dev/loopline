@@ -16,7 +16,12 @@ export function LanguageSwitch() {
   // Shows the other language in its own script, so someone who cannot read this page still
   // finds it. `lang` makes a screen reader pronounce it correctly.
   return (
-    <Button variant="outline" lang={other} onClick={switchLanguage}>
+    <Button
+      variant="outline"
+      lang={other}
+      onClick={switchLanguage}
+      className="h-11 text-[15px] shadow-none"
+    >
       {t(`language.${other}`)}
     </Button>
   );

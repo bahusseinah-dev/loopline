@@ -3,6 +3,7 @@ import { afterEach, vi } from 'vitest';
 
 afterEach(() => {
   cleanup();
-  localStorage.clear();
+  // dev-proxy.test.ts runs without the simulated browser.
+  if (typeof window !== 'undefined') window.localStorage.clear();
   vi.restoreAllMocks();
 });

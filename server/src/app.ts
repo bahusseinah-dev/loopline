@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import cookieParser from 'cookie-parser';
 import express, { type Express, type Router } from 'express';
 import helmet from 'helmet';
 import type { Logger } from 'pino';
@@ -8,6 +9,7 @@ import { createHealthRouter } from './health.ts';
 import { serializers } from './logger.ts';
 import { errorHandler } from './middleware/error-handler.ts';
 import { notFound } from './middleware/not-found.ts';
+import { requireSameOrigin } from './middleware/same-origin.ts';
 
 // Builds the app without listening on a port, so tests can send requests to it directly.
 // Order matters: Express runs middleware top to bottom.
@@ -16,11 +18,15 @@ import { notFound } from './middleware/not-found.ts';
 export function createApp(options: {
   logger: Logger;
   checkDatabase: () => Promise<void>;
+  authRouter: Router;
+  /** TRUST_PROXY_HOPS. With 0, req.ip is the connection's address and X-Forwarded-For is ignored. */
+  trustProxyHops?: number;
   extraRouter?: Router;
 }): Express {
   const app = express();
 
   app.disable('x-powered-by');
+  app.set('trust proxy', options.trustProxyHops ?? 0);
   app.use(helmet());
 
   app.use(
@@ -43,10 +49,13 @@ export function createApp(options: {
     }),
   );
 
+  // Before the body is read: a request from another site is refused without any work.
+  app.use(requireSameOrigin);
   app.use(express.json({ limit: '100kb' }));
+  app.use(cookieParser());
 
   app.use(createHealthRouter(options.checkDatabase));
-  app.use('/api', createApiRouter());
+  app.use('/api', createApiRouter({ authRouter: options.authRouter }));
   if (options.extraRouter) app.use(options.extraRouter);
 
   app.use(notFound);

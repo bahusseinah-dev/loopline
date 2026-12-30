@@ -98,7 +98,10 @@ describe('withCommits', () => {
       const left = await other.pool.query('select id from test_commits');
       expect(left.rows).toEqual([]);
     } finally {
-      await database.pool.query('drop table if exists test_commits');
+      // Under the lock too: another test may be emptying every table, this one included.
+      await withCommits(database.pool, async () => {
+        await database.pool.query('drop table if exists test_commits');
+      });
       await other.close();
     }
   });

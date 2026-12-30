@@ -7,6 +7,9 @@ const HEALTH_QUERY_TIMEOUT_MS = 2_000;
 
 export type Db = NodePgDatabase<typeof schema>;
 
+// The transaction object Drizzle hands to a callback. It has the same query methods as `db`.
+export type Tx = Parameters<Parameters<Db['transaction']>[0]>[0];
+
 export type Database = {
   db: Db;
   pool: Pool;

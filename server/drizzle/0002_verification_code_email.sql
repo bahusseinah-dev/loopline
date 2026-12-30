@@ -1,0 +1,2 @@
+ALTER TABLE "verification_codes" ADD COLUMN "email_id" uuid NOT NULL;--> statement-breakpoint
+ALTER TABLE "verification_codes" ADD CONSTRAINT "verification_codes_email_id_emails_id_fk" FOREIGN KEY ("email_id") REFERENCES "public"."emails"("id") ON DELETE no action ON UPDATE no action;

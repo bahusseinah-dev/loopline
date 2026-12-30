@@ -1,6 +1,9 @@
 node_modules/
 dist/
 coverage/
+# Browser tests
+playwright-report/
+test-results/
 *.tsbuildinfo
 
 .env

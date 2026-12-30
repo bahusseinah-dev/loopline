@@ -33,7 +33,7 @@ These apply to every use case and are not repeated below.
 
 **G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
 
-**G3. Atomic.** All writes of a use case, including its log rows and notifications, are one transaction. If logging fails, the action fails (D95). Emails are queued in `emails` inside the transaction and sent after commit.
+**G3. Atomic.** All writes of a use case, including its log rows and notifications, are one transaction. If logging fails, the action fails (D95). Emails are saved in `emails` as `pending` inside the transaction and sent after commit, in the same request, never while a transaction is open (D137).
 
 **G4. Roles are per scope.** Company: `memberships.role`. Team: `team_members.role` where `left_at IS NULL`. Project lead: `projects.lead_id`. One person can hold several.
 
@@ -64,18 +64,27 @@ These apply to every use case and are not repeated below.
 | Code | HTTP | When |
 |---|---|---|
 | `UNAUTHENTICATED` | 401 | No valid session |
-| `FORBIDDEN` | 403 | Signed in, but not allowed |
+| `FORBIDDEN` | 403 | Signed in, but not allowed. Also a request that changes data and comes from another site; this is checked before anything else (D140) |
 | `NOT_FOUND` | 404 | Missing, deleted, or in another company |
 | `VALIDATION` | 400 (413 for a body that is too large) | Bad or missing input; names the field. Malformed JSON or a body that is too large has no field, so it names none |
 | `PROJECT_ENDED` | 409 | Write inside an ended project |
 | `STALE_STATE` | 409 | The row is no longer in the state this action needs |
+| `TOO_MANY_ATTEMPTS` | 429 | A limit was reached; carries `retryAfterSeconds`. The answer never says which limit (D141) |
 | `INTERNAL` | 500 | Unexpected server failure; details go to the log only, never to the client |
 
 ### Constants
 
 | Name | Value | Source |
 |---|---|---|
-| Password length | at least 8 characters, not a common password | S1.3 |
+| Password length | 8 to 128 characters, not a common password | S1.3, D139 |
+| Sign-up attempt validity | 1 hour | D139 |
+| Session validity | 30 days, fixed | D139 |
+| Sign-up emails per address | 5 per hour and 10 per day, in any letter case; failed emails do not count | D141 |
+| Sign-ups per IP | 20 per hour | D141 |
+| Code resends per IP | 20 per hour | D141 |
+| Failed code checks per IP | 30 per hour; correct codes do not count | D141 |
+| Known device cookie | 1 year | D140 |
+| Name length | 1 to 100 characters | D140 |
 | Verification code | 6 digits, valid 10 minutes, 5 wrong attempts, resend after 60 seconds | S1.3 |
 | Invitation validity | 7 days | S2.2 |
 | Points | 1, 2, 3, 5, 8, 13 | S5.4 |
@@ -140,7 +149,7 @@ These apply to every use case and are not repeated below.
   2. Provider returns `provider_user_id`, name, avatar and emails. For GitHub, read the verified emails from the emails API, even if hidden on the public profile.
   3. If a `user_identities` row matches, sign that user in.
   4. Otherwise create a user with a verified email, plus the identity.
-  5. Create a session. A new user goes to UC06 to pick specialties, then to company choice (UC08 or UC09).
+  5. Create a session. Then open the first page that applies: no active membership → company choice (UC08 or UC09); `users.profile_completed_at` is null → UC06; otherwise → the company's welcome page (D133, D135).
 - **Alt:** an existing user has the same email, and it is verified on both sides → link the identity to that user, do not create another (D33).
 - **Errors:** `PROVIDER_CANCELLED`: user cancelled at the provider, return to sign-in with a friendly message. `EMAIL_NOT_VERIFIED`: the email is unverified at the provider or on the existing account, ask the user to sign in the original way.
 - **Writes:** `users`, `user_identities`, `sessions`
@@ -150,18 +159,22 @@ These apply to every use case and are not repeated below.
 - **Actor:** visitor
 - **Flow:**
   1. User enters name, email and password.
-  2. Create `users` with `email_verified_at` null and a hashed password.
-  3. Include UC05 with purpose `sign_up`.
-  4. On success set `email_verified_at`, create `sessions` and a `trusted_devices` row. Continue as in UC01 step 5.
-- **Alt:** the email belongs to an unverified user → replace the password hash and name, send a new code. The email belongs to a verified user → show the same "code sent" screen, but email them that an account already exists, so the form does not reveal registered emails.
-- **Errors:** `VALIDATION`: weak or common password, bad email.
-- **Writes:** `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
-- **Refs:** S1.3, D28, D29
+  2. Save a `sign_up_attempts` row with a hashed password, valid for 1 hour. The browser gets a random token in a cookie; the row stores only its hash. No user exists yet (D139).
+  3. Include UC05 with purpose `sign_up`. A code works only with the attempt it was sent for.
+  4. On success create `users` from the attempt, with `email_verified_at` set, `sessions` and a `trusted_devices` row, in the transaction that marks the code as used. The browser gets the session and device cookies, and its sign-up cookie is removed (D140). Continue as in UC01 step 5.
+- **Alt:**
+  - The same email signs up again → a new attempt with its own code and password. The first correct code creates the account; any later correct code gives `CODE_EXPIRED`.
+  - The email already has an account → every step and answer is the same, so the form does not reveal registered emails. Only the email differs: it goes to the account's owner, in their language, and says that an account already exists. The code is sent to nobody.
+  - The person stops before the code → nothing to continue later; they sign up again.
+- **Cleanup:** each sign-up also deletes attempts that expired more than a day ago, with their codes and emails.
+- **Errors:** `VALIDATION`: empty name or one over 100 characters, weak or common password, bad email, a code that is not 6 digits (it does not count as a wrong attempt). `NOT_FOUND`: no open attempt for this browser, so sign up again. `TOO_MANY_ATTEMPTS`: too many sign-ups from this IP or emails to this address, the same for a new and a registered email; nothing is saved or sent.
+- **Writes:** `sign_up_attempts`, `users`, `verification_codes`, `emails`, `sessions`, `trusted_devices`
+- **Refs:** S1.3, D28, D29, D139, D140, D141
 
 ### UC03 — Sign in with email and password · الدخول بإيميل وكلمة مرور
 - **Actor:** visitor
 - **Flow:** check the credentials → the device token matches a `trusted_devices` row → create a session, update `last_used_at`.
-- **Alt:** unknown device → UC05 with purpose `new_device`, then store the device. Email not verified yet → UC05 with purpose `sign_up`.
+- **Alt:** unknown device → UC05 with purpose `new_device`, then store the device.
 - **Errors:** `INVALID_CREDENTIALS`: the same message whether the email is unknown, the password is wrong, or the account has no password.
 - **Writes:** `sessions`, `trusted_devices`
 - **Refs:** S1.4, D28
@@ -176,20 +189,20 @@ These apply to every use case and are not repeated below.
 
 ### UC05 — Verify an emailed code · التحقق برمز على الإيميل
 - **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
-- **Flow:** invalidate older unused codes with the same purpose → create a code, store only its hash → queue the email → user enters the code → set `used_at`.
-- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code.
-- **Errors:** `CODE_INVALID`: wrong code, increment `failed_attempts`. `CODE_EXPIRED`: past `expires_at`, already used, or 5 wrong attempts; a new code is needed. `RESEND_TOO_SOON`: under 60 seconds. `EMAIL_FAILED`: the email failed 3 times.
+- **Flow:** lock the owner's row (the attempt for `sign_up`, otherwise the user) → invalidate older unused codes with the same purpose by setting `expires_at` to now → create a code, store only its HMAC → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
+- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Signing in again within the 60 seconds sends nothing: the last code still counts, and the screen shows the seconds that remain. Registering again is a new attempt with its own code (D139). The API returns `resendInSeconds` after sending (D138). For a refreshed code page, `GET /sign-up` also returns `emailFailed`: the newest code's email could not be sent (D142).
+- **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed. `TOO_MANY_ATTEMPTS` (HTTP 429): too many resends or failed checks from this IP, or, for `sign_up`, too many emails to this address.
 - **Writes:** `verification_codes`, `emails`
 - **Rule:** never write the code to `emails`, `error_logs` or any log.
-- **Refs:** S1.3, S1.4, S1.5, S9.3
+- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138, D139, D141
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user
-- **Flow:** edit the name; pick one or more of `frontend`, `backend`, `database`, `mobile`.
-- **Alt:** the "Full-stack" option in the UI selects `frontend` and `backend`. The badge shows whenever both are present. It is never stored.
-- **Errors:** `VALIDATION`: empty name, or no specialty.
-- **Writes:** `users.name`, `user_specialties`
-- **Refs:** S1.7, D35
+- **Flow:** edit the name; pick one or more of `frontend`, `backend`, `database`, `mobile` → save, and set `profile_completed_at` if it is null. A new user does this right after creating or joining a company, then sees the welcome page (D133).
+- **Alt:** the "Full-stack" option in the UI selects `frontend` and `backend`. The badge shows whenever both are present. It is never stored. "I don't code" cannot be combined with a specialty: the client sends an empty `specialties` list and no `user_specialties` rows remain (D134).
+- **Errors:** `VALIDATION`: empty name, an unknown specialty, or `specialties` missing from the request. If nothing is chosen, not even "I don't code", the client shows the error and does not send.
+- **Writes:** `users.name`, `users.profile_completed_at`, `user_specialties`
+- **Refs:** S1.7, D35, D133, D134
 
 ### UC07 — Sign out · تسجيل الخروج
 - **Actor:** registered user
@@ -203,16 +216,16 @@ These apply to every use case and are not repeated below.
 
 ### UC08 — Create a company · إنشاء شركة
 - **Actor:** registered user
-- **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open the new company.
+- **Flow:** enter a name → create the company → create the creator's membership with role `ceo` → open UC06 if `profile_completed_at` is null, then the welcome page of the new company (D133, D135).
 - **Alt:** a user with no company and no pending invitation sees the choice "Create a company" or "I have an invitation". A pending invitation for their email is shown first (D34).
 - **Errors:** `VALIDATION`: empty name.
 - **Writes:** `companies`, `memberships`, `users.last_company_id`
-- **Refs:** S2.1, D34
+- **Refs:** S2.1, D34, D133, D135
 
 ### UC09 — Respond to an invitation · الرد على دعوة: قبول أو رفض
 - **Actor:** registered user whose email is the invited email
 - **Pre:** `invitations.status = 'pending'` and `expires_at` is in the future; the user's verified email equals `invitations.email`, ignoring case (D38)
-- **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer`.
+- **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer` → open UC06 if `profile_completed_at` is null (D133).
 - **Alt:** decline → status `declined`, the inviter sees it in the invitations list. The team was archived meanwhile → join the company without a team.
 - **Errors:** `INVITATION_EMAIL_MISMATCH`: signed in with another email. `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_ALREADY_ANSWERED`: a clear message for each. `ALREADY_MEMBER`: an active membership exists.
 - **Writes:** `invitations.status`, `responded_at`; on accept `memberships`, `team_members`, `users.last_company_id`

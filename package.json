@@ -14,15 +14,18 @@
     "dev": "concurrently --kill-others --names server,web \"npm run dev -w server\" \"npm run dev -w web\"",
     "db:generate": "npm run db:generate -w server --",
     "db:migrate": "npm run db:migrate -w server",
+    "email:test": "npm run email:test -w server --",
     "lint": "eslint .",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "tsc --noEmit && npm run typecheck --workspaces",
     "test": "vitest run --passWithNoTests",
+    "test:e2e": "playwright test",
     "check": "npm run lint && npm run format:check && npm run typecheck && npm run test"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "concurrently": "^10.1.0",
     "eslint": "^10.17.0",

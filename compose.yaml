@@ -29,6 +29,7 @@ services:
       start_period: 10s
 
   mail:
+    # Keep the same version in .github/workflows/ci.yml.
     image: axllent/mailpit:v1.35.1
     restart: unless-stopped
     ports:

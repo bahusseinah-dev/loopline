@@ -1,6 +1,6 @@
 import type { ErrorRequestHandler } from 'express';
-import type { ErrorCode, ErrorResponse, FieldError } from '@loopline/shared';
-import { AppError } from '../errors.ts';
+import type { ErrorCode, ErrorResponse } from '@loopline/shared';
+import { AppError, type ErrorDetails } from '../errors.ts';
 
 const STATUS_BY_CODE: Record<ErrorCode, number> = {
   UNAUTHENTICATED: 401,
@@ -9,6 +9,12 @@ const STATUS_BY_CODE: Record<ErrorCode, number> = {
   VALIDATION: 400,
   PROJECT_ENDED: 409,
   STALE_STATE: 409,
+  CODE_INVALID: 400,
+  CODE_EXPIRED: 400,
+  RESEND_TOO_SOON: 429,
+  TOO_MANY_ATTEMPTS: 429,
+  // The mail server is the problem, not the request: trying again later can work.
+  EMAIL_FAILED: 503,
   INTERNAL: 500,
 };
 
@@ -31,9 +37,9 @@ export function sendError(
   status: number,
   code: ErrorCode,
   requestId: string,
-  fields?: FieldError[],
+  details: ErrorDetails = {},
 ): void {
-  const body: ErrorResponse = { error: { code, requestId, ...(fields ? { fields } : {}) } };
+  const body: ErrorResponse = { error: { code, requestId, ...details } };
   res.status(status).json(body);
 }
 
@@ -48,7 +54,9 @@ export const errorHandler: ErrorRequestHandler = (err: unknown, req, res, next) 
   const requestId = requestIdOf(req);
 
   if (err instanceof AppError) {
-    sendError(res, STATUS_BY_CODE[err.code], err.code, requestId, err.fields);
+    // For ip-limit.ts, which counts some errors only after the answer.
+    res.locals.errorCode = err.code;
+    sendError(res, STATUS_BY_CODE[err.code], err.code, requestId, err.details);
     return;
   }
 

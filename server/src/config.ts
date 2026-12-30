@@ -7,21 +7,46 @@ const databaseSchema = z.object({
   }),
 });
 
+// A bare address, or a name with the address in angle brackets.
+const FROM_ADDRESS = /^(?:[^<>\r\n]+ <[^<>\s@]+@[^<>\s@]+>|[^<>\s@]+@[^<>\s@]+)$/;
+
+// No defaults: a wrong mail server should stop the start, not fail on the first sign-up.
+const emailSchema = z.object({
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+  EMAIL_FROM: z.string().regex(FROM_ADDRESS, 'must look like: Name <address@example.com>'),
+});
+
 const configSchema = databaseSchema.extend({
+  ...emailSchema.shape,
+  // No default, so a server can never run with a secret that everybody can read in the code.
+  VERIFICATION_CODE_SECRET: z.string().min(32),
   NODE_ENV: z.enum(['development', 'test', 'production']),
   HOST: z.string().min(1).default('127.0.0.1'),
   // Environment variables are always strings, so coerce turns "3000" into 3000 before checking.
   PORT: z.coerce.number().int().min(1).max(65535).default(3000),
+  // How many proxies stand in front of the server. Each adds the address it saw to
+  // X-Forwarded-For. A number that is too high lets anybody invent their IP address.
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(0),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
 });
 
-export type Config = {
+export type EmailConfig = {
+  smtpHost: string;
+  smtpPort: number;
+  emailFrom: string;
+};
+
+export type Config = EmailConfig & {
   nodeEnv: z.infer<typeof configSchema>['NODE_ENV'];
   host: string;
   port: number;
+  trustProxyHops: number;
   logLevel: z.infer<typeof configSchema>['LOG_LEVEL'];
   /** Holds the password. Never log or print it. */
   databaseUrl: string;
+  /** Key for the hashes of verification codes. Never log or print it. */
+  verificationCodeSecret: string;
 };
 
 export class ConfigError extends Error {
@@ -44,6 +69,14 @@ function parseEnvironment<T>(schema: z.ZodType<T>, env: Env): T {
   return result.data;
 }
 
+function emailConfigOf(values: z.infer<typeof emailSchema>): EmailConfig {
+  return {
+    smtpHost: values.SMTP_HOST,
+    smtpPort: values.SMTP_PORT,
+    emailFrom: values.EMAIL_FROM,
+  };
+}
+
 // Takes the environment as a parameter, not process.env directly, so tests can pass their own.
 export function loadConfig(env: Env): Config {
   const values = parseEnvironment(configSchema, env);
@@ -51,12 +84,20 @@ export function loadConfig(env: Env): Config {
     nodeEnv: values.NODE_ENV,
     host: values.HOST,
     port: values.PORT,
+    trustProxyHops: values.TRUST_PROXY_HOPS,
     logLevel: values.LOG_LEVEL,
     databaseUrl: values.DATABASE_URL,
+    verificationCodeSecret: values.VERIFICATION_CODE_SECRET,
+    ...emailConfigOf(values),
   };
 }
 
 // For the migration command, which needs the database and nothing else from the config.
 export function loadDatabaseUrl(env: Env): string {
   return parseEnvironment(databaseSchema, env).DATABASE_URL;
+}
+
+// For the test email command.
+export function loadEmailConfig(env: Env): EmailConfig {
+  return emailConfigOf(parseEnvironment(emailSchema, env));
 }

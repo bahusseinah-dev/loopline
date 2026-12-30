@@ -8,6 +8,34 @@
       "when": 1798249765585,
       "tag": "0000_init",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1798581399197,
+      "tag": "0001_account_tables",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798582690620,
+      "tag": "0002_verification_code_email",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798584525464,
+      "tag": "0003_sign_up_attempts",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798585753170,
+      "tag": "0004_email_address_limit",
+      "breakpoints": true
     }
   ]
 }

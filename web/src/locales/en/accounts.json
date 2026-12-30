@@ -1,0 +1,42 @@
+{
+  "signUp": {
+    "title": "Create your account",
+    "name": "Name",
+    "email": "Email",
+    "password": "Password",
+    "passwordHint": "At least 8 characters",
+    "submit": "Create account",
+    "submitting": "Creating account…"
+  },
+  "code": {
+    "title": "Enter the code",
+    "intro": "We sent a 6-digit code to <email/>. It works for 10 minutes.",
+    "introFailed": "We need to confirm <email/> with a 6-digit code.",
+    "label": "Code",
+    "confirm": "Confirm",
+    "checking": "Checking…",
+    "resend": "Resend the code",
+    "resendIn": "Resend the code in {{time}}",
+    "sendNew": "Send a new code",
+    "sendNewIn": "Send a new code in {{time}}",
+    "sending": "Sending…",
+    "newCodeSent": "We sent a new code.",
+    "emailFailed": "We could not send the email. Try again in a moment.",
+    "tryAgain": "Try again",
+    "wrongEmail": "Wrong email?",
+    "goBack": "Go back and change it",
+    "loading": "Loading…"
+  },
+  "errors": {
+    "nameRequired": "Enter your name.",
+    "nameTooLong": "Use 100 characters or fewer.",
+    "emailInvalid": "Enter a valid email, like name@example.com",
+    "passwordTooShort": "Use at least 8 characters.",
+    "passwordTooLong": "Use 128 characters or fewer.",
+    "passwordCommon": "This password is common and easy to guess. Choose another one.",
+    "codeIncomplete": "Enter all 6 digits.",
+    "codeInvalid": "That code is not correct. Check the digits and try again.",
+    "codeExpired": "This code no longer works. Request a new one.",
+    "signUpEnded": "This sign-up has ended. Fill in the form again."
+  }
+}

@@ -2,7 +2,7 @@
 
 > الحالة: معتمد · 2026-12-26 · المخرج 7 من Sprint 0
 
-28 جدولًا تغطي الإصدار الأول. كل جدول مكتوب معه مصدره من الـ Stories والقرارات.
+29 جدولًا تغطي الإصدار الأول. كل جدول مكتوب معه مصدره من الـ Stories والقرارات.
 
 ## قواعد عامة
 
@@ -58,6 +58,7 @@ erDiagram
         text locale
         boolean is_system_admin
         uuid last_company_id FK
+        timestamptz profile_completed_at
         timestamptz created_at
     }
     user_identities {
@@ -86,9 +87,21 @@ erDiagram
         timestamptz revoked_at
         timestamptz created_at
     }
+    sign_up_attempts {
+        uuid id PK
+        text token_hash UK
+        text email
+        text name
+        text password_hash
+        text locale
+        timestamptz expires_at
+        timestamptz created_at
+    }
     verification_codes {
         uuid id PK
         uuid user_id FK
+        uuid sign_up_attempt_id FK
+        uuid email_id FK
         text purpose
         text code_hash
         int failed_attempts
@@ -127,7 +140,9 @@ erDiagram
     users ||--o{ user_specialties : user_id
     users ||--o{ trusted_devices : user_id
     users ||--o{ sessions : user_id
-    users ||--o{ verification_codes : user_id
+    users |o--o{ verification_codes : user_id
+    sign_up_attempts |o--o{ verification_codes : sign_up_attempt_id
+    emails ||--o{ verification_codes : email_id
     users ||--o{ guide_views : user_id
     users |o--o{ error_logs : user_id
 ```
@@ -140,13 +155,14 @@ erDiagram
 |---|---|---|---|
 | `id` | uuid | PK |  |
 | `email` | text | إجباري | فريد دون اعتبار حالة الأحرف (القرار 33) |
-| `email_verified_at` | timestamptz |  | فارغ = الإيميل غير مؤكد |
+| `email_verified_at` | timestamptz |  | فارغ = الإيميل غير مؤكد. التسجيل بكلمة مرور يُنشئ الحساب مؤكدًا (القرار 139) |
 | `password_hash` | text |  | فارغ لمن يدخل بـ Google أو GitHub فقط |
 | `name` | text | إجباري |  |
 | `avatar_url` | text |  |  |
 | `locale` | text | إجباري؛ القيم: `ar`، `en` | لغة الواجهة والإشعارات والإيميلات (القرار 90) |
 | `is_system_admin` | boolean | إجباري؛ افتراضي `false` | مدير النظام (القرار 90) |
 | `last_company_id` | uuid | FK → `companies` | آخر شركة استُخدمت (S2.8) |
+| `profile_completed_at` | timestamptz |  | فارغ = لم يحفظ الاسم والتخصصات بعد (القرار 133) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `UNIQUE INDEX (lower(email))`
@@ -173,7 +189,7 @@ erDiagram
 | العمود | النوع | القيود | ملاحظة |
 |---|---|---|---|
 | `user_id` | uuid | PK؛ FK → `users` |  |
-| `specialty` | text | PK؛ القيم: `frontend`، `backend`، `database`، `mobile` | شارة Full-stack تُحسب ولا تُخزَّن |
+| `specialty` | text | PK؛ القيم: `frontend`، `backend`، `database`، `mobile` | شارة Full-stack تُحسب ولا تُخزَّن؛ ولا صفوف لمن اختار «لا أبرمج» (القرار 134) |
 
 ### `trusted_devices` — الأجهزة المعروفة
 
@@ -202,14 +218,33 @@ erDiagram
 
 - `INDEX (user_id)`
 
-### `verification_codes` — رموز التحقق
+### `sign_up_attempts` — محاولات التسجيل
 
-المصدر: S1.3–S1.5، القرار 28
+المصدر: S1.3، القرار 139
 
 | العمود | النوع | القيود | ملاحظة |
 |---|---|---|---|
 | `id` | uuid | PK |  |
-| `user_id` | uuid | FK → `users`؛ إجباري |  |
+| `token_hash` | text | فريد؛ إجباري | المتصفح يحمل الرمز المميز في cookie، وهنا تشفيره فقط |
+| `email` | text | إجباري | ليس فريدًا: لكل شخص محاولته ولو كان الإيميل نفسه |
+| `name` | text | إجباري |  |
+| `password_hash` | text | إجباري | ينتقل إلى `users` بعد الرمز الصحيح |
+| `locale` | text | إجباري؛ القيم: `ar`، `en` |  |
+| `expires_at` | timestamptz | إجباري | بعد ساعة |
+| `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+
+- كل تسجيل جديد يحذف المحاولات التي انتهت قبل أكثر من يوم، مع رموزها وإيميلاتها.
+
+### `verification_codes` — رموز التحقق
+
+المصدر: S1.3–S1.5، القرارات 28 و138 و139
+
+| العمود | النوع | القيود | ملاحظة |
+|---|---|---|---|
+| `id` | uuid | PK |  |
+| `user_id` | uuid | FK → `users` | فارغ في رموز التسجيل، لأن الحساب لم يُنشأ بعد |
+| `sign_up_attempt_id` | uuid | FK → `sign_up_attempts` | لرموز التسجيل فقط |
+| `email_id` | uuid | FK → `emails`؛ إجباري | الإيميل الذي حمل الرمز؛ حالته تحدد متى يُسمح برمز جديد (القرار 138) |
 | `purpose` | text | إجباري؛ القيم: `sign_up`، `new_device`، `password_reset` |  |
 | `code_hash` | text | إجباري | الرمز لا يُخزَّن كما هو |
 | `failed_attempts` | int | إجباري؛ افتراضي `0` | 5 محاولات تُلغي الرمز |
@@ -218,6 +253,8 @@ erDiagram
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `INDEX (user_id, purpose)`
+- `INDEX (sign_up_attempt_id)`
+- `CHECK`: رمز `sign_up` له `sign_up_attempt_id` دون `user_id`، وكل رمز آخر له `user_id` دون `sign_up_attempt_id`
 
 ### `emails` — الإيميلات المرسلة
 
@@ -232,7 +269,9 @@ erDiagram
 | `attempts` | int | إجباري؛ افتراضي `0` | حتى 3 محاولات (القرار 84) |
 | `last_error` | text |  |  |
 | `sent_at` | timestamptz |  |  |
-| `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
+| `created_at` | timestamptz | إجباري؛ افتراضي `now()` | منه يُحسب حد الإيميلات لكل عنوان (القرار 141) |
+
+- `INDEX (lower(to_email), created_at)`
 
 ### `guide_views` — استخدام الدليل
 
