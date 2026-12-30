@@ -102,7 +102,7 @@ One helper, `expectIsolated`, takes a request and checks:
 - **Welcome page and sidebar:** `GET /api/company`.
 - **Left for task 20:** sending `X-Company-Id`, reacting to `NOT_A_MEMBER`, and returning to the same page after sign-in (D147).
 
-**Open question for task 20, not solved here:** later, emails will link to pages, and a person can be in two companies. How will a link say which company it belongs to? The header `X-Company-Id` is sent by a page that is already open, and a link cannot carry it.
+**Open question for task 20 (answered in [`task-20-plan.md`](task-20-plan.md), section 4):** later, emails will link to pages, and a person can be in two companies. How will a link say which company it belongs to? The header `X-Company-Id` is sent by a page that is already open, and a link cannot carry it.
 
 ## 7. Commits
 
