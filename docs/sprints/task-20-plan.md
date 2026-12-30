@@ -91,7 +91,7 @@ Texts in the pictures are copied as they are. These are new:
 | Where | English | Arabic |
 |---|---|---|
 | Sending | Creating company… | جارٍ إنشاء الشركة… |
-| Name too long | Use 100 characters or fewer. | استخدم 100 محرف أو أقل. |
+| Name too long | Use 100 characters or fewer. | استخدم 100 حرف على الأكثر. |
 | Employee | You are a member of this company. | أنت عضو في هذه الشركة. |
 | Not a member, title | You are not a member of this company | لست عضوًا في هذه الشركة |
 | Not a member, text | Your membership may have ended, or the link is not correct. | ربما انتهت عضويتك، أو أن الرابط غير صحيح. |

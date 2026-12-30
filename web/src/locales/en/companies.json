@@ -1,0 +1,28 @@
+{
+  "start": {
+    "title": "How do you want to start?",
+    "create": {
+      "title": "Create a company",
+      "hint": "Start a new company and invite your team later."
+    },
+    "invitation": {
+      "title": "I have an invitation",
+      "hint": "Join a company that already exists.",
+      "how": "Your company sends the invitation by email. Open the link in it to join.",
+      "email": "It must be sent to <email/>, the email of this account."
+    }
+  },
+  "create": {
+    "title": "Create a company",
+    "intro": "You will be the CEO of this company.",
+    "name": "Company name",
+    "submit": "Create company",
+    "submitting": "Creating company…",
+    "back": "Back"
+  },
+  "errors": {
+    "nameRequired": "Enter the company name.",
+    "nameTooLong": "Use 100 characters or fewer.",
+    "userChanged": "Another person signed in on this browser, so the company was not created. You are now signed in as {{name}}."
+  }
+}

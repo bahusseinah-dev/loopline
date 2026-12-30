@@ -7,6 +7,8 @@ import { SignInCodePage } from '@/features/accounts/sign-in-code-page.tsx';
 import { SignInPage } from '@/features/accounts/sign-in-page.tsx';
 import { SignUpCodePage } from '@/features/accounts/sign-up-code-page.tsx';
 import { SignUpPage } from '@/features/accounts/sign-up-page.tsx';
+import { CreateCompanyPage } from '@/features/companies/create-company-page.tsx';
+import { StartPage } from '@/features/companies/start-page.tsx';
 import { HomePage } from '@/features/home/home-page.tsx';
 import { NotFoundPage } from '@/features/not-found/not-found-page.tsx';
 
@@ -30,6 +32,8 @@ export const routes: RouteObject[] = [
         Component: RequireUser,
         children: [
           { path: '/', Component: HomePage },
+          { path: '/start', Component: StartPage },
+          { path: '/companies/new', Component: CreateCompanyPage },
           { path: '/profile', Component: ProfilePage },
         ],
       },

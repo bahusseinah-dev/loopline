@@ -440,6 +440,8 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
         Component: RequireUser,
         children: [
           { path: '/', Component: HomePage },
+          { path: '/start', Component: StartPage },
+          { path: '/companies/new', Component: CreateCompanyPage },
           { path: '/profile', Component: ProfilePage },
         ],
       },

@@ -10,7 +10,7 @@ import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
 import { SubmitButton } from '@/components/submit-button.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { ApiError } from '@/lib/api.ts';
+import { fieldRuleOf } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { firstLetter } from '@/lib/first-letter.ts';
 import { firstPageFor, type User } from './first-page.ts';
@@ -25,12 +25,6 @@ const formSchema = saveProfileRequestSchema
   .omit({ specialties: true })
   .extend({ choices: choicesSchema });
 type FormValues = z.infer<typeof formSchema>;
-
-/** The server's error that belongs under the name. */
-function nameRuleOf(error: Error | null): string | undefined {
-  if (!(error instanceof ApiError) || error.code !== 'VALIDATION') return undefined;
-  return error.fields.find(({ path }) => path === 'name')?.rule;
-}
 
 export function ProfilePage() {
   const { data: user } = useCurrentUser();
@@ -112,7 +106,7 @@ function ProfileForm({ user, profile }: { user: User; profile: ProfileResponse }
           setSaved(true);
         },
         onError: (error) => {
-          const rule = nameRuleOf(error);
+          const rule = fieldRuleOf(error, 'name');
           if (rule !== undefined) setError('name', { type: rule }, { shouldFocus: true });
         },
       },
@@ -181,7 +175,7 @@ function ProfileForm({ user, profile }: { user: User; profile: ProfileResponse }
             />
           )}
         />
-        {save.error && nameRuleOf(save.error) === undefined && (
+        {save.error && fieldRuleOf(save.error, 'name') === undefined && (
           <ErrorBox>{errorText(tCommon, save.error)}</ErrorBox>
         )}
         <div>

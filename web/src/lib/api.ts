@@ -32,6 +32,12 @@ export class ApiError extends Error {
   }
 }
 
+/** The rule that a field broke, when the server refused the form because of it. */
+export function fieldRuleOf(error: Error | null, path: string): string | undefined {
+  if (!(error instanceof ApiError) || error.code !== 'VALIDATION') return undefined;
+  return error.fields.find((field) => field.path === path)?.rule;
+}
+
 type RequestOptions = { signal?: AbortSignal } & (
   | { method?: 'GET' }
   | {

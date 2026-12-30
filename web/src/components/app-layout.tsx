@@ -14,7 +14,7 @@ export function AppLayout() {
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="border-b">
-        <TopBar className="mx-auto max-w-5xl px-4">
+        <TopBar className="px-4 sm:px-8">
           {/* A visitor can see the not-found page, and has no account to show. */}
           {user && <AccountMenu user={user} signOut={signOut} />}
         </TopBar>
