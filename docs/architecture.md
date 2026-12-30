@@ -76,7 +76,7 @@ flowchart LR
 | الحماية | helmet، express-rate-limit | رؤوس أمان، وحد للمحاولات على الدخول والرموز |
 | قراءة الـ cookies | cookie-parser | Express يكتب الـ cookies لكنه لا يقرؤها |
 | السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
-| الاختبار | Vitest، Supertest، Playwright | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة (القرار 97) |
+| الاختبار | Vitest، Supertest، Playwright (`@playwright/test`) | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة في متصفح حقيقي (القراران 97 و143) |
 | اختبار مكونات الواجهة | Testing Library (`react`، `dom`، `user-event`)، jsdom | تختبر الصفحة كما يستخدمها الناس، بالدور والاسم، دون متصفح حقيقي |
 | أسلوب الكود | ESLint مع `eslint-plugin-react-hooks`، Prettier | الأشيع؛ والإضافة تكشف أخطاء React الشائعة |
 | أمر التطوير | concurrently | يشغّل الخادم والواجهة بأمر واحد ويوقفهما معًا |

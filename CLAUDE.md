@@ -63,6 +63,7 @@ Talk to the owner in English, short and clear: plans, explanations and questions
 server/   Express API: src/modules/<area>/ with routes, service, repository, tests
 web/      React app: src/features/<area>/, src/locales/{ar,en}/
 shared/   Zod schemas, types, constants
+e2e/      browser tests: the built app with a server and database of their own (D143)
 docs/     planning and design
 ```
 
@@ -79,5 +80,5 @@ npm run db:generate      # write a migration from the changes in server/src/db/s
 npm run db:migrate       # apply migrations
 npm run check            # lint, types and tests; run before every commit. Needs PostgreSQL and Mailpit up
 npm run email:test -- ar  # send a test email to Mailpit (ar or en)
-npm run test:e2e         # Playwright
+npm run test:e2e         # browser tests (Playwright), not part of check. Needs PostgreSQL and Mailpit up. First time: npx playwright install --only-shell chromium
 ```
