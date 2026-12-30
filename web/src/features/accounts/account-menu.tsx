@@ -1,14 +1,14 @@
 import { DropdownMenu } from 'radix-ui';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router';
+import { firstLetter } from '@/lib/first-letter.ts';
+import { cn } from '@/lib/utils.ts';
 import type { User } from './first-page.ts';
 import type { useSignOut } from './use-sign-out.ts';
 
-/** What a reader sees as one letter can be several characters, for example with a vowel mark. */
-function firstLetter(name: string): string {
-  const [first] = new Intl.Segmenter().segment(name);
-  return first?.segment.toLocaleUpperCase() ?? '';
-}
+const ITEM_CLASSES =
+  'data-highlighted:bg-accent flex h-11 cursor-pointer items-center rounded-md px-3 text-[15px] outline-none';
 
 /** The circle at the end of the top bar, and its menu. */
 export function AccountMenu(props: { user: User; signOut: ReturnType<typeof useSignOut> }) {
@@ -50,6 +50,10 @@ export function AccountMenu(props: { user: User; signOut: ReturnType<typeof useS
             </span>
           </DropdownMenu.Label>
           <DropdownMenu.Separator className="bg-border mb-2 h-px" />
+          {/* asChild: the item is the link itself, so it also opens in a new tab. */}
+          <DropdownMenu.Item asChild className={ITEM_CLASSES}>
+            <Link to="/profile">{t('accountMenu.profile')}</Link>
+          </DropdownMenu.Item>
           <DropdownMenu.Item
             // Not `disabled`: that would lose the keyboard focus.
             aria-disabled={signOut.isPending}
@@ -58,7 +62,7 @@ export function AccountMenu(props: { user: User; signOut: ReturnType<typeof useS
               event.preventDefault();
               send();
             }}
-            className="data-highlighted:bg-accent flex h-11 cursor-pointer items-center rounded-md px-3 text-[15px] outline-none aria-disabled:cursor-progress"
+            className={cn(ITEM_CLASSES, 'aria-disabled:cursor-progress')}
           >
             <span aria-live="polite">
               {t(signOut.isPending ? 'accountMenu.signingOut' : 'accountMenu.signOut')}

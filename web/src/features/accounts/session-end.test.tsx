@@ -108,7 +108,8 @@ function DataPage() {
     queryFn: () => apiRequest(z.string(), '/api/notes'),
   });
   const save = useMutation({
-    mutationFn: () => apiRequest(z.string(), '/api/save', { method: 'POST' }),
+    mutationFn: () =>
+      apiRequest(z.string(), '/api/save', { method: 'POST', userId: user?.id ?? null }),
   });
   const [openedBy] = useState(user?.name);
   const text = `${user?.name ?? 'nobody'}: ${tasks.data ?? '-'}, ${notes.data ?? '-'}, opened by ${openedBy ?? 'nobody'}`;

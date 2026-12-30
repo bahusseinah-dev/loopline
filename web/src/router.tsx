@@ -1,6 +1,7 @@
 import type { RouteObject } from 'react-router';
 import { AppLayout } from '@/components/app-layout.tsx';
 import { AuthLayout } from '@/components/auth-layout.tsx';
+import { ProfilePage } from '@/features/accounts/profile-page.tsx';
 import { RequireUser } from '@/features/accounts/require-user.tsx';
 import { SignInCodePage } from '@/features/accounts/sign-in-code-page.tsx';
 import { SignInPage } from '@/features/accounts/sign-in-page.tsx';
@@ -27,7 +28,10 @@ export const routes: RouteObject[] = [
       {
         // No path either: every page in it needs a signed-in user.
         Component: RequireUser,
-        children: [{ path: '/', Component: HomePage }],
+        children: [
+          { path: '/', Component: HomePage },
+          { path: '/profile', Component: ProfilePage },
+        ],
       },
       // Matches any address that no other route matched.
       { path: '*', Component: NotFoundPage },

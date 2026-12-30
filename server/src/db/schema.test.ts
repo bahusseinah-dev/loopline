@@ -10,6 +10,7 @@ import {
   signUpAttempts,
   trustedDevices,
   users,
+  userSpecialties,
   verificationCodes,
 } from './schema.ts';
 import { openTestDatabase, withRollback, type Tx } from './test-database.ts';
@@ -106,6 +107,7 @@ const validRows: Record<string, (refs: Refs) => Row> = {
     expires_at: LATER.toISOString(),
   }),
   trusted_devices: ({ userId }) => ({ id: randomUUID(), user_id: userId, token_hash: 'hash' }),
+  user_specialties: ({ userId }) => ({ user_id: userId, specialty: 'backend' }),
   sign_up_attempts: () => ({
     id: randomUUID(),
     token_hash: 'hash',
@@ -198,6 +200,20 @@ describe('valid rows', () => {
         lastUsedAt: expect.any(Date) as Date,
         createdAt: expect.any(Date) as Date,
       });
+    });
+  });
+
+  it('user_specialties: one person may have several, and two people the same one', async () => {
+    await withRollback(database.db, async (tx) => {
+      const sara = await addUser(tx);
+      const omar = await addUser(tx, 'omar@example.com');
+      const rows = [
+        { userId: sara, specialty: 'frontend' as const },
+        { userId: sara, specialty: 'backend' as const },
+        { userId: omar, specialty: 'backend' as const },
+      ];
+
+      expect(await tx.insert(userSpecialties).values(rows).returning()).toEqual(rows);
     });
   });
 
@@ -302,6 +318,7 @@ describe('valid rows', () => {
     ['sign_up_attempts', 'locale', ['ar', 'en']],
     ['verification_codes', 'purpose', ['new_device', 'password_reset', 'sign_up']],
     ['emails', 'status', ['pending', 'sent', 'failed']],
+    ['user_specialties', 'specialty', ['frontend', 'backend', 'database', 'mobile']],
   ])('%s.%s accepts every value in the ERD', async (table, column, values) => {
     await withRollback(database.db, async (tx) => {
       const refs = await addRefs(tx);
@@ -347,11 +364,30 @@ describe('PostgreSQL refuses', () => {
     },
   );
 
+  it('user_specialties: the same specialty twice for one person', async () => {
+    await withRollback(database.db, async (tx) => {
+      const statement = insertRow(
+        'user_specialties',
+        validRow('user_specialties', await addRefs(tx)),
+      );
+      await tx.execute(statement);
+
+      expect(await refusal(tx, statement)).toMatchObject({
+        code: '23505',
+        constraint: 'user_specialties_pk',
+      });
+    });
+  });
+
   it.each([
     ['users', 'locale', 'fr'],
     ['sign_up_attempts', 'locale', 'fr'],
     ['verification_codes', 'purpose', 'other'],
     ['emails', 'status', 'lost'],
+    // A task can be general (D36), a person cannot.
+    ['user_specialties', 'specialty', 'general'],
+    // Only a shortcut in the page (D35).
+    ['user_specialties', 'specialty', 'fullstack'],
   ])('%s.%s = %j', async (table, column, value) => {
     await withRollback(database.db, async (tx) => {
       const row = { ...validRow(table, await addRefs(tx)), [column]: value };
@@ -407,7 +443,13 @@ describe('PostgreSQL refuses', () => {
     });
   });
 
-  const children = ['sessions', 'trusted_devices', 'sign_in_attempts', 'verification_codes'];
+  const children = [
+    'user_specialties',
+    'sessions',
+    'trusted_devices',
+    'sign_in_attempts',
+    'verification_codes',
+  ];
 
   it.each(children)('%s: an unknown user_id', async (table) => {
     await withRollback(database.db, async (tx) => {

@@ -6,6 +6,7 @@ import {
   index,
   integer,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   uniqueIndex,
@@ -54,6 +55,26 @@ const userId = () =>
   uuid('user_id')
     .notNull()
     .references(() => users.id);
+
+/**
+ * No rows can mean two things: "I don't code", or not saved yet. users.profile_completed_at tells
+ * them apart (D134).
+ */
+export const userSpecialties = pgTable(
+  'user_specialties',
+  {
+    userId: userId(),
+    specialty: text('specialty', { enum: ['frontend', 'backend', 'database', 'mobile'] }).notNull(),
+  },
+  (table) => [
+    // Starts with user_id, so it is also the index for finding the rows of one user.
+    primaryKey({ name: 'user_specialties_pk', columns: [table.userId, table.specialty] }),
+    check(
+      'user_specialties_specialty_check',
+      sql`${table.specialty} in ('frontend', 'backend', 'database', 'mobile')`,
+    ),
+  ],
+);
 
 export const sessions = pgTable(
   'sessions',

@@ -6,7 +6,6 @@ import {
   type OpenCodeResponse,
   type SignInResponse,
   type SignOutResponse,
-  type UserResponse,
 } from '@loopline/shared';
 import { Router, type Request, type Response } from 'express';
 import { AppError } from '../../errors.ts';
@@ -20,9 +19,10 @@ import {
 } from './auth-cookies.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import { createRequireUser, currentUser } from './require-user.ts';
-import type { SessionService, SignedInUser } from './session-service.ts';
+import type { SessionService } from './session-service.ts';
 import type { SignInService } from './sign-in-service.ts';
 import type { SignUpService } from './sign-up-service.ts';
+import { userResponse } from './user-response.ts';
 
 /** The token of the sign-up or sign-in that waits for its code. */
 function attemptToken(req: Request, name: 'loopline_sign_up' | 'loopline_sign_in'): string {
@@ -30,11 +30,6 @@ function attemptToken(req: Request, name: 'loopline_sign_up' | 'loopline_sign_in
   // The same answer as for an attempt that is over: the app goes back to the form.
   if (token === undefined) throw new AppError('NOT_FOUND');
   return token;
-}
-
-function userResponse(user: SignedInUser): UserResponse {
-  const { id, name, email, locale, profileCompletedAt } = user;
-  return { user: { id, name, email, locale, profileCompleted: profileCompletedAt !== null } };
 }
 
 /** Everything under /api/auth. */

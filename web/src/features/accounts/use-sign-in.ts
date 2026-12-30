@@ -11,7 +11,7 @@ export function useSignIn() {
   const mutation = useMutation({
     mutationKey: SIGN_IN_KEY,
     mutationFn: (body: SignInRequest) =>
-      apiRequest(signInResponseSchema, '/api/auth/sign-in', { method: 'POST', body }),
+      apiRequest(signInResponseSchema, '/api/auth/sign-in', { method: 'POST', body, userId: null }),
     onSuccess: async (answer) => {
       if (answer.status === 'signed_in') await saveCurrentUser(queryClient, answer.user);
     },

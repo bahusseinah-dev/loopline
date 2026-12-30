@@ -85,3 +85,31 @@ export type SignInResponse = z.infer<typeof signInResponseSchema>;
 export const signOutResponseSchema = z.strictObject({});
 
 export type SignOutResponse = z.infer<typeof signOutResponseSchema>;
+
+/**
+ * The id of the user that a page was opened for, on requests that change data. The server answers
+ * USER_CHANGED when somebody else is signed in by now (D147).
+ */
+export const USER_ID_HEADER = 'X-User-Id';
+
+/** What a person can do (D35). Full-stack is only a name for the first two together. */
+export const SPECIALTIES = ['frontend', 'backend', 'database', 'mobile'] as const;
+
+export const specialtySchema = z.enum(SPECIALTIES);
+
+export type Specialty = z.infer<typeof specialtySchema>;
+
+/** PUT /api/profile. An empty list means "I don't code" (D134), so the list is required. */
+export const saveProfileRequestSchema = z.object({
+  name: nameSchema,
+  specialties: z.array(specialtySchema),
+});
+
+export type SaveProfileRequest = z.infer<typeof saveProfileRequestSchema>;
+
+/** GET and PUT /api/profile */
+export const profileResponseSchema = userResponseSchema.extend({
+  specialties: z.array(specialtySchema),
+});
+
+export type ProfileResponse = z.infer<typeof profileResponseSchema>;

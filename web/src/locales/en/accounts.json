@@ -46,8 +46,45 @@
   },
   "accountMenu": {
     "label": "Account menu",
+    "profile": "Profile",
     "signOut": "Sign out",
     "signingOut": "Signing out…"
+  },
+  "profile": {
+    "title": "Your profile",
+    "intro": "We use your specialties to show you tasks that fit. You can change them later.",
+    "name": "Name",
+    "specialties": "Your specialties (one or more)",
+    "choices": {
+      "fullStack": {
+        "title": "Full-stack",
+        "hint": "Selects Frontend and Backend together"
+      },
+      "frontend": {
+        "title": "Frontend",
+        "hint": "What users see"
+      },
+      "backend": {
+        "title": "Backend",
+        "hint": "Server and business rules"
+      },
+      "database": {
+        "title": "Database",
+        "hint": "Storing the data"
+      },
+      "mobile": {
+        "title": "Mobile",
+        "hint": "Phone apps"
+      },
+      "noCode": {
+        "title": "I don't code",
+        "hint": "For example, a company manager or project lead"
+      }
+    },
+    "continue": "Continue",
+    "save": "Save",
+    "saving": "Saving…",
+    "saved": "Saved."
   },
   "errors": {
     "nameRequired": "Enter your name.",
@@ -64,6 +101,8 @@
     "invalidCredentials": "Email or password is incorrect",
     "signInEnded": "This sign-in has ended. Sign in again.",
     "sessionEnded": "Your session has ended. Sign in again.",
-    "signOutFailed": "We could not sign you out. You may still be signed in. Try again."
+    "signOutFailed": "We could not sign you out. You may still be signed in. Try again.",
+    "nothingChosen": "Choose at least one specialty, or \"I don't code\".",
+    "userChanged": "Another person signed in on this browser, so the last changes were not saved. This is now the profile of {{name}}."
   }
 }

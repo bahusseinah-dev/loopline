@@ -36,7 +36,7 @@
 
 **الصفحات:** `/sign-in` للإيميل وكلمة المرور، و`/sign-in/code` للرمز.
 
-> **الوضع الآن:** الميزة تعمل من المتصفح. الصفحة الوحيدة المحمية هي الصفحة الرئيسية `/`. وتسجيل الخروج له ملف خاص: [`sign-out.md`](sign-out.md).
+> **الوضع الآن:** الميزة تعمل من المتصفح. الصفحتان المحميتان هما الصفحة الرئيسية `/` و[الملف الشخصي](profile.md) `/profile`. وتسجيل الخروج له ملف خاص: [`sign-out.md`](sign-out.md).
 
 ---
 
@@ -432,13 +432,16 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
 
 ### 4.10 الصفحة المحمية: `RequireUser`
 
-في `router.tsx` نضع الصفحة الرئيسية داخل `RequireUser`:
+في `router.tsx` نضع الصفحة الرئيسية وصفحة الملف الشخصي داخل `RequireUser`:
 
 ```tsx
       {
         // No path either: every page in it needs a signed-in user.
         Component: RequireUser,
-        children: [{ path: '/', Component: HomePage }],
+        children: [
+          { path: '/', Component: HomePage },
+          { path: '/profile', Component: ProfilePage },
+        ],
       },
 ```
 

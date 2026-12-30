@@ -10,6 +10,9 @@ export const SIGN_OUT_KEY = ['sign-out'];
 // Only in memory, and not in the router's state: that would bring the message back after a refresh.
 const SESSION_ENDED_KEY = ['session-ended'];
 
+// As the one above: only in memory.
+const USER_CHANGED_KEY = ['user-changed'];
+
 /** Checks our code and not the HTTP status: a wrong password is a 401 too. */
 export function isUnauthenticated(error: unknown): boolean {
   return error instanceof ApiError && error.code === 'UNAUTHENTICATED';
@@ -56,6 +59,27 @@ export async function leaveSession(queryClient: QueryClient, userId: string): Pr
   if (signedInUser(queryClient)?.id !== userId) return;
   forgetLoadedData(queryClient);
   queryClient.setQueryData(CURRENT_USER_KEY, null);
+}
+
+/**
+ * A form was refused because `next` is signed in now (D147). Their page opens instead, and says
+ * why. Without the message when the app had already noticed the change by itself.
+ */
+export function replaceUser(queryClient: QueryClient, next: User): void {
+  const isOther = signedInUser(queryClient)?.id !== next.id;
+  forgetPreviousUser(queryClient, next);
+  if (isOther) queryClient.setQueryData(USER_CHANGED_KEY, true);
+  // RequireUser sees this and builds the page again.
+  queryClient.setQueryData(CURRENT_USER_KEY, next);
+}
+
+export function hasUserChanged(queryClient: QueryClient): boolean {
+  return queryClient.getQueryData(USER_CHANGED_KEY) === true;
+}
+
+/** Call it when the message is on the screen, so it does not come back later. */
+export function forgetUserChanged(queryClient: QueryClient): void {
+  queryClient.removeQueries({ queryKey: USER_CHANGED_KEY });
 }
 
 export function hasSessionEnded(queryClient: QueryClient): boolean {

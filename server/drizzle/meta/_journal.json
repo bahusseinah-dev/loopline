@@ -43,6 +43,13 @@
       "when": 1798593158615,
       "tag": "0005_sign_in_attempts",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798645182317,
+      "tag": "0006_user_specialties",
+      "breakpoints": true
     }
   ]
 }

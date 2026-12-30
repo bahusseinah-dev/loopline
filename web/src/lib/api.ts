@@ -1,4 +1,9 @@
-import { errorResponseSchema, type ErrorCode, type FieldError } from '@loopline/shared';
+import {
+  errorResponseSchema,
+  USER_ID_HEADER,
+  type ErrorCode,
+  type FieldError,
+} from '@loopline/shared';
 import type { z } from 'zod';
 
 /** A request that failed. It carries a code, and the screen turns it into text (G12). */
@@ -19,6 +24,21 @@ export class ApiError extends Error {
   }
 }
 
+type RequestOptions = { signal?: AbortSignal } & (
+  | { method?: 'GET' }
+  | {
+      method: 'POST' | 'PUT';
+      body?: unknown;
+      /**
+       * The user that the page was opened for, remembered since then and not read again when
+       * sending. If somebody else signed in from another tab meanwhile, the server answers
+       * USER_CHANGED and saves nothing (D147). Null only for signing up, in and out. It must
+       * always be written, so that no new form can forget it.
+       */
+      userId: string | null;
+    }
+);
+
 /**
  * Sends a request and returns the answer, checked with `schema`. Throws an ApiError. No
  * connection, or an answer that is not ours, is INTERNAL: the user can only try again.
@@ -26,9 +46,10 @@ export class ApiError extends Error {
 export async function apiRequest<T>(
   schema: z.ZodType<T>,
   path: `/api/${string}`,
-  options: { method?: 'GET' | 'POST'; body?: unknown; signal?: AbortSignal } = {},
+  options: RequestOptions = {},
 ): Promise<T> {
-  const { method = 'GET', body, signal } = options;
+  const { method = 'GET', signal } = options;
+  const { body, userId = null } = 'userId' in options ? options : {};
 
   let ok: boolean;
   let json: unknown;
@@ -36,10 +57,11 @@ export async function apiRequest<T>(
     const response = await fetch(path, {
       method,
       ...(signal && { signal }),
-      ...(body !== undefined && {
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(body),
-      }),
+      headers: {
+        ...(body !== undefined && { 'Content-Type': 'application/json' }),
+        ...(userId !== null && { [USER_ID_HEADER]: userId }),
+      },
+      ...(body !== undefined && { body: JSON.stringify(body) }),
     });
     ok = response.ok;
     json = await response.json();

@@ -21,6 +21,7 @@
 | developer | A team member who requests and does tasks | المطوّر | employee |
 | project lead (`lead`) | The product owner of one project; owns the backlog order and acceptance | قائد المشروع | Scrum Master |
 | system admin | Owner of the platform; sees guide usage and errors only | مدير النظام | CEO |
+| profile | A user's own name and specialties; completed after the first save | الملف الشخصي | user, membership |
 | specialty | Frontend, backend, database or mobile; a trait of people and tasks | تخصص | role |
 | permission grant | A revocable extra right given to a member | منح صلاحية | role |
 | invitation | An offer to join a company, tied to one email | دعوة | task request |

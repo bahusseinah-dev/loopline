@@ -13,7 +13,8 @@ export function useSignOut() {
   // The user is only for onSuccess. The server knows them from the cookie.
   const mutation = useMutation<SignOutResponse, Error, User>({
     mutationKey: SIGN_OUT_KEY,
-    mutationFn: () => apiRequest(signOutResponseSchema, '/api/auth/sign-out', { method: 'POST' }),
+    mutationFn: () =>
+      apiRequest(signOutResponseSchema, '/api/auth/sign-out', { method: 'POST', userId: null }),
     onSuccess: async (_answer, user) => {
       tellOtherTabs(user.id);
       await leaveSession(queryClient, user.id);

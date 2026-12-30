@@ -99,10 +99,19 @@ async function expectEmptySignInPage(router: Opened['router']) {
 
 describe('account menu', () => {
   it.each([
-    ['en', 'ltr', 'sara Alahmad', 'S', 'Account menu', 'Sign out', 'Sign in'],
-    ['ar', 'rtl', 'سارة الأحمد', 'س', 'قائمة الحساب', 'تسجيل الخروج', 'تسجيل الدخول'],
+    ['en', 'ltr', 'sara Alahmad', 'S', 'Account menu', 'Profile', 'Sign out', 'Sign in'],
+    [
+      'ar',
+      'rtl',
+      'سارة الأحمد',
+      'س',
+      'قائمة الحساب',
+      'الملف الشخصي',
+      'تسجيل الخروج',
+      'تسجيل الدخول',
+    ],
   ])('shows who is signed in, and signs out (%s)', async (...row) => {
-    const [browser, dir, name, letter, label, signOut, signIn] = row;
+    const [browser, dir, name, letter, label, profile, signOut, signIn] = row;
     server.me.mockImplementation(success({ user: { ...SARA, name } }));
     const { user, router, queryClient } = openApp({ browser });
     expect((await circle(label)).textContent).toBe(letter);
@@ -112,8 +121,8 @@ describe('account menu', () => {
     expect(menu.getAttribute('dir')).toBe(dir);
     expect(within(menu).getByText(name)).toBeTruthy();
     expect(within(menu).getByText(SARA.email)).toBeTruthy();
-    // "Profile" is in the picture, but there is no such page before task 17.
-    expect(within(menu).getAllByRole('menuitem')).toHaveLength(1);
+    const items = within(menu).getAllByRole('menuitem');
+    expect(items.map((item) => item.textContent)).toEqual([profile, signOut]);
 
     queryClient.setQueryData(['tasks'], 'tasks of Sara');
     await user.click(within(menu).getByRole('menuitem', { name: signOut }));
@@ -130,7 +139,7 @@ describe('account menu', () => {
     for (let n = 0; n < 4; n += 1) await user.tab();
     expect(document.activeElement).toBe(button);
     await user.keyboard('{Enter}');
-    const item = await screen.findByRole('menuitem');
+    const item = await screen.findByRole('menuitem', { name: 'Profile' });
     await waitFor(() => {
       expect(document.activeElement).toBe(item);
     });
@@ -142,8 +151,11 @@ describe('account menu', () => {
     expect(server.signOut).not.toHaveBeenCalled();
 
     await user.keyboard('{Enter}');
-    await screen.findByRole('menuitem');
-    await user.keyboard('{Enter}');
+    const profile = await screen.findByRole('menuitem', { name: 'Profile' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(profile);
+    });
+    await user.keyboard('{ArrowDown}{Enter}');
     await expectEmptySignInPage(router);
   });
 
