@@ -3,7 +3,9 @@
 **Agile project management for software teams — built around Scrum, with task ownership that
 goes through the Scrum Master, and (on the roadmap) meetings that turn into task updates.**
 
-> 🚧 Status: **planning and design done, Sprint 1 starting.** No application code yet.
+> 🚧 Status: **Sprint 1 in progress.** A new user can sign up with an email and password, confirm
+> the email with a 6-digit code, and is then signed in, in Arabic or English. Signing in again,
+> companies and everything after them are not built yet.
 
 ## The idea
 
@@ -39,13 +41,43 @@ development team and me as Product Owner / Scrum Master. Every task is reviewed 
 before the next one starts. All planning lives in [`docs/`](docs/) — vision, backlog,
 diagrams, decisions and a record of every sprint.
 
+## Run it locally
+
+You need Node.js 26 and Docker with Compose.
+
+```sh
+npm install
+cp .env.example .env
+node -p "require('node:crypto').randomBytes(32).toString('hex')"
+```
+
+Put the printed value after `VERIFICATION_CODE_SECRET=` in `.env`. Then:
+
+```sh
+docker compose up -d     # PostgreSQL and Mailpit
+npm run db:migrate       # create the tables
+npm run dev              # server and web
+```
+
+Open <http://localhost:5173/sign-up>. Emails are not really sent: read them in Mailpit at
+<http://localhost:8025>.
+
+**Tests**, with Docker running:
+
+```sh
+npm run check                                 # lint, format, types and tests
+npx playwright install --only-shell chromium  # once, before the first browser tests
+npm run test:e2e                              # sign-up in a real browser
+```
+
 ## Repository structure
 
     CLAUDE.md    Working rules for Claude Code
     docs/        Planning, design and sprint records
-    server/      Backend API (Node.js)       — from Sprint 1
-    web/         Frontend (React)            — from Sprint 1
-    shared/      Validation and shared types — from Sprint 1
+    server/      Backend API (Node.js)
+    web/         Frontend (React)
+    shared/      Validation and shared types
+    e2e/         Browser tests (Playwright)
 
 ## License
 
