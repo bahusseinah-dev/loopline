@@ -16,6 +16,7 @@ import type { SessionService } from '../modules/accounts/session-service.ts';
 import { createCompanyArea } from '../modules/companies/company-area.ts';
 import { createCompaniesRouter } from '../modules/companies/company-routes.ts';
 import { createCompanyService } from '../modules/companies/company-service.ts';
+import { createReceivedInvitationRouter } from '../modules/companies/received-invitation-routes.ts';
 import { createMemoryLogger } from '../test-utils.ts';
 import { createDocsRouter, ROUTE_DOCS } from './docs-router.ts';
 import { bodyExample, buildDocument, errorExample, fieldsOf, statusOf } from './document.ts';
@@ -43,6 +44,10 @@ function buildApp(options: { extraRouter?: Router; docsRouter?: Router } = {}): 
     }),
     profileRouter: createProfileRouter({ profiles: missing, sessions }),
     companiesRouter: createCompaniesRouter({ companies, sessions }),
+    receivedInvitationsRouter: createReceivedInvitationRouter({
+      receivedInvitations: missing,
+      sessions,
+    }),
     companyArea: createCompanyArea({ companies, invitations: missing, sessions }),
     ...options,
   });
@@ -133,12 +138,18 @@ describe.each(ROUTE_DOCS.map((doc) => [nameOf(doc), doc] as const))('%s', (_name
   });
 
   it('describes every field, with an example that passes its schema', () => {
-    const schemas = [...(doc.body ? [doc.body] : []), ...doc.answers.map((one) => one.schema)];
+    const schemas = [
+      ...(doc.params ? [doc.params] : []),
+      ...(doc.body ? [doc.body] : []),
+      ...doc.answers.map((one) => one.schema),
+    ];
     for (const field of schemas.flatMap(fieldsOf)) {
       expect(field.description, `${field.path} has no description`).not.toBe('');
       expect(field.example, `${field.path} has no example`).toBeDefined();
     }
     if (doc.body) expect(doc.body.safeParse(bodyExample(doc.body)).error).toBeUndefined();
+    const parts = [...doc.path.matchAll(/:(\w+)/g)].map(([, name]) => name);
+    expect(Object.keys(doc.params?.shape ?? {}), 'the parts of the address').toEqual(parts);
   });
 
   it('has an example of each successful answer that passes its schema', () => {
@@ -183,6 +194,16 @@ describe('the OpenAPI document', () => {
     expect(headers('/api/auth/sign-up')).toEqual([]);
     expect(headers('/api/profile')).toEqual([USER_ID_HEADER]);
     expect(headers('/api/company')).toEqual([USER_ID_HEADER, COMPANY_ID_HEADER]);
+  });
+
+  it('shows the parts of an address, and the fields inside a list', () => {
+    const answered = document.paths?.['/api/received-invitations/{id}/accept']?.post;
+    const listed = document.paths?.['/api/received-invitations']?.get;
+
+    expect(answered?.parameters).toContainEqual(
+      expect.objectContaining({ name: 'id', in: 'path', required: true }),
+    );
+    expect(listed?.description).toContain('invitations[].companyName');
   });
 
   it('is served as a page and as JSON', async () => {

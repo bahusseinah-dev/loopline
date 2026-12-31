@@ -43,7 +43,7 @@ Talk to the owner in English, short and clear: plans, explanations and questions
 ## Code rules
 
 - **Layers:** route (HTTP and input shape) → service (one function per use case: permission, preconditions, writes) → repository (queries). No SQL in routes, no HTTP in services.
-- **Tenant isolation:** every repository function on a company-owned table takes `{ tenantId, ... }` as one object and filters by it: lint then refuses a `tenantId` that is not used. The value comes only from `currentMembership(req)`. Routes of a company are added in `company-area.ts`, and each one gets an `expectIsolated` test. A row of another company is `NOT_FOUND`.
+- **Tenant isolation:** every repository function on a company-owned table takes `{ tenantId, ... }` as one object and filters by it: lint then refuses a `tenantId` that is not used. The value comes only from `currentMembership(req)`; the one exception is answering an invitation, where it comes from the invitation after the email check (D174). Routes of a company are added in `company-area.ts`, and each one gets an `expectIsolated` test. A row of another company is `NOT_FOUND`.
 - **Transactions:** a use case's writes, log rows and notifications go in one transaction. Lock with `FOR UPDATE` before deciding on a row.
 - **Logs:** never update or delete `change_log` or `activity_log`.
 - **Names:** use the names in the ERD and glossary. Database `snake_case`, TypeScript `camelCase`. A new domain term goes in the glossary first.

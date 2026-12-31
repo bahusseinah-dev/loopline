@@ -1,4 +1,9 @@
-import type { CompanyResponse, InvitationResponse, UserResponse } from '@loopline/shared';
+import type {
+  CompanyResponse,
+  InvitationResponse,
+  ReceivedInvitation,
+  UserResponse,
+} from '@loopline/shared';
 
 // The same person and the same company on the whole page, so a reader can follow them.
 
@@ -25,6 +30,27 @@ export const INVITATION = {
   teamId: null,
   expiresAt: '2027-01-07T09:30:00.000Z',
 } satisfies InvitationResponse;
+
+/** The same invitation, as Omar sees it. */
+export const RECEIVED_INVITATION = {
+  id: INVITATION.id,
+  companyName: COMPANY.name,
+  inviterName: NEW_USER.name,
+  message: 'Hi Omar, we would love to have you on the platform team.',
+  role: 'employee',
+  teamName: null,
+  expiresAt: INVITATION.expiresAt,
+} satisfies ReceivedInvitation;
+
+/** After accepting it. */
+export const OMAR = {
+  id: '0197a3d8-0c1d-7e2f-8a3b-4c5d6e7f8091',
+  name: 'Omar Haddad',
+  email: INVITATION.email,
+  locale: 'en',
+  profileCompleted: false,
+  companyId: COMPANY.id,
+} satisfies UserResponse['user'];
 
 /** After creating the company. */
 export const USER_WITH_COMPANY = { ...NEW_USER, companyId: COMPANY.id };

@@ -13,6 +13,8 @@ import {
   createInvitationService,
   type InvitationService,
 } from '../companies/invitation-service.ts';
+import { createReceivedInvitationRouter } from '../companies/received-invitation-routes.ts';
+import { createReceivedInvitationService } from '../companies/received-invitation-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import {
@@ -132,13 +134,15 @@ export async function inAuthWorld(
     });
     const profiles = createProfileService({ db, now });
     const companies = createCompanyService({ db, now });
+    const invitationLimits = { ...INVITATION_LIMITS, ...options.invitationLimits };
     const invitations = createInvitationService({
       db,
       emailService,
       appUrl: APP_URL,
-      limits: { ...INVITATION_LIMITS, ...options.invitationLimits },
+      limits: invitationLimits,
       now,
     });
+    const receivedInvitations = createReceivedInvitationService({ db, now });
     const startServer = () =>
       createApp({
         logger,
@@ -155,6 +159,11 @@ export async function inAuthWorld(
         }),
         profileRouter: createProfileRouter({ profiles, sessions }),
         companiesRouter: createCompaniesRouter({ companies, sessions }),
+        receivedInvitationsRouter: createReceivedInvitationRouter({
+          receivedInvitations,
+          sessions,
+          limits: invitationLimits,
+        }),
         companyArea: createCompanyArea({
           companies,
           invitations,

@@ -18,6 +18,8 @@ import { createCompanyArea } from './modules/companies/company-area.ts';
 import { createCompaniesRouter } from './modules/companies/company-routes.ts';
 import { createCompanyService } from './modules/companies/company-service.ts';
 import { createInvitationService } from './modules/companies/invitation-service.ts';
+import { createReceivedInvitationRouter } from './modules/companies/received-invitation-routes.ts';
+import { createReceivedInvitationService } from './modules/companies/received-invitation-service.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -88,6 +90,10 @@ const app = createApp({
   }),
   profileRouter: createProfileRouter({ profiles: createProfileService({ db }), sessions }),
   companiesRouter: createCompaniesRouter({ companies, sessions }),
+  receivedInvitationsRouter: createReceivedInvitationRouter({
+    receivedInvitations: createReceivedInvitationService({ db }),
+    sessions,
+  }),
   companyArea: createCompanyArea({ companies, invitations, sessions }),
   docsRouter,
 });

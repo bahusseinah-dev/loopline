@@ -1,10 +1,21 @@
-import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
-import type { Tx } from '../../db/client.ts';
-import { activityLog, companies, memberships, users, type TenantId } from '../../db/schema.ts';
+import { and, desc, eq, gt, inArray, isNull, sql } from 'drizzle-orm';
+import type { Db, Tx } from '../../db/client.ts';
+import {
+  activityLog,
+  companies,
+  invitations,
+  memberships,
+  teams,
+  users,
+  type TenantId,
+} from '../../db/schema.ts';
 import { INVITING } from './activity-log-repository.ts';
+import type { InvitationStatus } from './invitation-repository.ts';
 
 // The only queries that look into more than one company. They have no tenant filter, so each one
-// is about one person's own memberships and nothing else.
+// is about one person's own memberships, or about invitations that this person received: they have
+// the token of the email, or an account with the invited email. An invited person is not in the
+// company yet, so the company comes from the invitation and not from a membership (D174).
 
 /**
  * The company to open for a user, as a column of a query on `users`: the last one they used if
@@ -79,4 +90,76 @@ export async function findInvitingTimesOfPerson(
     .orderBy(desc(activityLog.createdAt))
     .limit(limit);
   return rows.map((row) => row.createdAt);
+}
+
+export type FoundInvitation = {
+  id: string;
+  tenantId: TenantId;
+  companyName: string;
+  email: string;
+  inviterName: string;
+  message: string | null;
+  role: (typeof memberships.$inferSelect)['role'];
+  /** Null also when the team was archived since: the person then joins without one (UC09). */
+  teamName: string | null;
+  status: InvitationStatus;
+  expiresAt: Date;
+};
+
+function selectInvitations(db: Db) {
+  return (
+    db
+      .select({
+        id: invitations.id,
+        tenantId: invitations.tenantId,
+        companyName: companies.name,
+        email: invitations.email,
+        inviterName: users.name,
+        message: invitations.message,
+        role: invitations.role,
+        teamName: teams.name,
+        status: invitations.status,
+        expiresAt: invitations.expiresAt,
+      })
+      .from(invitations)
+      .innerJoin(companies, eq(companies.id, invitations.tenantId))
+      // Also an inviter who left since.
+      .innerJoin(memberships, eq(memberships.id, invitations.invitedBy))
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .leftJoin(teams, and(eq(teams.id, invitations.teamId), isNull(teams.archivedAt)))
+  );
+}
+
+/** In any letter case (D33). */
+const sentTo = (email: string) => eq(sql`lower(${invitations.email})`, sql`lower(${email})`);
+
+/** In every state, because an old link has to say what happened to it. */
+export async function findInvitationByToken(
+  db: Db,
+  { tokenHash }: { tokenHash: string },
+): Promise<FoundInvitation | undefined> {
+  const [invitation] = await selectInvitations(db).where(eq(invitations.tokenHash, tokenHash));
+  return invitation;
+}
+
+/** What this email can answer now, the newest first. */
+export async function findOpenInvitations(
+  db: Db,
+  { email, now }: { email: string; now: Date },
+): Promise<FoundInvitation[]> {
+  return selectInvitations(db)
+    .where(and(sentTo(email), eq(invitations.status, 'pending'), gt(invitations.expiresAt, now)))
+    .orderBy(desc(invitations.expiresAt), desc(invitations.id));
+}
+
+/** Undefined also for an invitation to another email, so nobody learns that it exists. */
+export async function findInvitationSentTo(
+  tx: Tx,
+  { id, email }: { id: string; email: string },
+): Promise<{ tenantId: TenantId; teamId: string | null } | undefined> {
+  const [invitation] = await tx
+    .select({ tenantId: invitations.tenantId, teamId: invitations.teamId })
+    .from(invitations)
+    .where(and(eq(invitations.id, id), sentTo(email)));
+  return invitation;
 }

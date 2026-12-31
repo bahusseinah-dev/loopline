@@ -101,6 +101,7 @@ These apply to every use case and are not repeated below.
 | Invitation validity | 7 days | S2.2 |
 | Invitation message | up to 1,000 characters, line breaks allowed | D166 |
 | Invitations in 24 hours | 30 per person in all their companies, 100 per company, and 5 per invited address from all companies. Renewed and resent ones count too. For the address, failed emails do not count. Apart from every code email | D167 |
+| Unknown invitation links per IP | 30 per hour; a link that is known does not count, whatever its state | D170 |
 | Points | 1, 2, 3, 5, 8, 13 | S5.4 |
 | Sprint length | 1–4 weeks, default 2 | D62 |
 | Busy warning | 2 or more tasks `in_progress` | D71 |
@@ -133,7 +134,8 @@ These apply to every use case and are not repeated below.
 | Action | Raised by |
 |---|---|
 | `invitation_sent` | UC13 |
-| `invitation_resent`, `invitation_cancelled` | UC14 |
+| `invitation_resent` | UC14 |
+| `invitation_cancelled` | UC12, UC14, UC15, UC16 |
 | `invitation_accepted`, `invitation_declined` | UC09 |
 | `membership_ended` | UC15 |
 | `membership_left` | UC12 |
@@ -276,11 +278,13 @@ These apply to every use case and are not repeated below.
 - **Pre:** `invitations.status = 'pending'` and `expires_at` is in the future; the user's verified email equals `invitations.email`, ignoring case (D38)
 - **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer` → open UC06 if `profile_completed_at` is null (D133).
 - **Alt:** decline → status `declined`, the inviter sees it in the invitations list. The team was archived meanwhile → join the company without a team.
-- **Before signing in:** the link shows the sign-in page if the invited email has an account, and the sign-up page if not, with the company name above the form and the invited email filled in (D164).
-- **Errors:** `INVITATION_EMAIL_MISMATCH`: signed in with another email; the answer names the invited email (D164). `NOT_FOUND`: an unknown token, which includes the old link after a resend. `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_ALREADY_ANSWERED`: a clear message for each. `ALREADY_MEMBER`: an active membership exists.
+- **Before signing in:** the link shows the sign-in page if the invited email has an account, and the sign-up page if not, with the company name above the form and the invited email filled in (D164). The answer for a visitor has nothing else.
+- **Without the link:** a signed-in person sees every valid invitation to their email, and answers it there (D34, D169).
+- **Order of the checks:** unknown token → already a member → answered, cancelled or expired → another email (D171).
+- **Errors:** `INVITATION_EMAIL_MISMATCH` (HTTP 403): signed in with another email; carries `invitedEmail` (D164). `NOT_FOUND`: an unknown token, which includes the old link after a resend; or, when answering, an invitation that is not to the verified email of this person. `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_ALREADY_ANSWERED` (HTTP 409): a clear message for each. `ALREADY_MEMBER`: an active membership exists; carries `company`. `TOO_MANY_ATTEMPTS`: too many unknown links from this IP (D170).
 - **Writes:** `invitations.status`, `responded_at`; on accept `memberships`, `team_members`, `users.last_company_id`
-- **Logs:** `invitation_accepted` or `invitation_declined`; `team_member_added` if a team was set
-- **Refs:** S2.3, D34, D38, D102, D164
+- **Logs:** `invitation_accepted`, with `teamArchived: true` in the details when the person joined without the team; or `invitation_declined`, without an actor and with the email in the details (D172). `team_member_added` if the person joined a team
+- **Refs:** S2.3, D34, D38, D102, D164, D169–D174
 
 ### UC10 — Switch company · التنقل بين شركاتي
 - **Actor:** registered user
@@ -298,9 +302,9 @@ These apply to every use case and are not repeated below.
 ### UC12 — Leave the company · مغادرة الشركة
 - **Actor:** company member, for themself
 - **Pre:** not the last active `ceo` (D37)
-- **Flow:** confirm → the same writes, logs and notifications as UC15, with action `membership_left` instead of `membership_ended`.
+- **Flow:** confirm → the same writes, logs and notifications as UC15, with action `membership_left` instead of `membership_ended`. So the pending `ceo` invitations that a leaving `ceo` sent are cancelled too (D173).
 - **Errors:** `LAST_CEO`: promote someone else first.
-- **Refs:** S2.7, D37
+- **Refs:** S2.7, D37, D173
 
 ### UC13 — Invite a person · دعوة شخص إلى الشركة
 - **Actor:** `ceo`, or a member holding `invite_members`. External: email service
@@ -337,21 +341,22 @@ These apply to every use case and are not repeated below.
   4. Their active grants → set `revoked_at`.
   5. Their active team memberships → set `left_at`. If they were a Scrum Master the post is now vacant (G5).
   6. Projects they lead → `lead_id` null (G5).
+  7. Pending invitations with role `ceo` that they sent, expired ones too → `cancelled` (D173). Those with role `employee` stay valid.
 - **Errors:** `LAST_CEO`. `STALE_STATE`: already ended.
-- **Writes:** `memberships`, `tasks`, `task_requests`, `permission_grants`, `team_members`, `projects`
-- **Logs:** `membership_ended`; plus `permission_revoked`, `scrum_master_changed`, `project_lead_changed` when they apply; `change_log` field `assignee` per task and `request` per request
+- **Writes:** `memberships`, `tasks`, `task_requests`, `permission_grants`, `team_members`, `projects`, `invitations`
+- **Logs:** `membership_ended`; plus `permission_revoked`, `scrum_master_changed`, `project_lead_changed` when they apply, and `invitation_cancelled` for each cancelled invitation; `change_log` field `assignee` per task and `request` per request
 - **Notifies:** `tasks_orphaned` → Scrum Master of each affected team, one notification listing the tasks
 - **Rule:** done tasks and comments keep their name, shown with a "former member" tag. Coming back later creates a new membership.
-- **Refs:** S2.6, D42, D54
+- **Refs:** S2.6, D42, D54, D173
 
 ### UC16 — Promote or demote a CEO · ترقية مدير تنفيذي أو تنزيله
 - **Actor:** `ceo`
-- **Flow:** set the target's `memberships.role` to `ceo` or `employee`. On a promotion, also revoke their active `invite_members` grant (D162).
+- **Flow:** set the target's `memberships.role` to `ceo` or `employee`. On a promotion, also revoke their active `invite_members` grant (D162). On a demotion, also cancel the pending invitations with role `ceo` that they sent, expired ones too (D173).
 - **Alt:** transferring ownership = promote another person, then demote yourself.
 - **Errors:** `LAST_CEO`: demoting the only active `ceo`.
-- **Writes:** `memberships.role`, `permission_grants`
-- **Logs:** `member_promoted` or `member_demoted`; `permission_revoked` when a grant was revoked
-- **Refs:** S2.9, D37, D162
+- **Writes:** `memberships.role`, `permission_grants`, `invitations`
+- **Logs:** `member_promoted` or `member_demoted`; `permission_revoked` when a grant was revoked; `invitation_cancelled` for each cancelled invitation
+- **Refs:** S2.9, D37, D162, D173
 
 ### UC17 — Grant or revoke the invite permission · منح صلاحية الدعوة أو سحبها
 - **Actor:** `ceo`

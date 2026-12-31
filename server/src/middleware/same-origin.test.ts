@@ -17,6 +17,7 @@ function setup() {
     authRouter: Router(),
     profileRouter: Router(),
     companiesRouter: Router(),
+    receivedInvitationsRouter: Router(),
     companyArea: Router(),
     extraRouter,
   });

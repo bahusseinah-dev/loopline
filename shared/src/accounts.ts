@@ -132,7 +132,7 @@ export const userResponseSchema = z.object({
     }),
     companyId: z.uuid().nullable().meta({
       description:
-        'The company to open first. Send it in the header `X-Company-Id`. `null`: the person has no company yet, so open the "Create a company" screen (UC08).',
+        'The company to open first. Send it in the header `X-Company-Id`. `null`: the person has no company yet, so show their invitations from `GET /api/received-invitations`, or the "Create a company" screen when there is none (UC08).',
       example: null,
     }),
   }),

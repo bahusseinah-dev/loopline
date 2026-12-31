@@ -21,6 +21,7 @@ export function createApp(options: {
   authRouter: Router;
   profileRouter: Router;
   companiesRouter: Router;
+  receivedInvitationsRouter: Router;
   companyArea: Router;
   /** The page that documents the API. Without it, its address is NOT_FOUND. */
   docsRouter?: Router | undefined;
@@ -60,11 +61,7 @@ export function createApp(options: {
   app.use(cookieParser());
 
   app.use(createHealthRouter(options.checkDatabase));
-  const { authRouter, profileRouter, companiesRouter, companyArea, docsRouter } = options;
-  app.use(
-    '/api',
-    createApiRouter({ authRouter, profileRouter, companiesRouter, companyArea, docsRouter }),
-  );
+  app.use('/api', createApiRouter(options));
   if (options.extraRouter) app.use(options.extraRouter);
 
   app.use(notFound);

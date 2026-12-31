@@ -32,6 +32,7 @@ function setup(checkDatabase: () => Promise<void> = () => Promise.resolve()) {
     authRouter: Router(),
     profileRouter: Router(),
     companiesRouter: Router(),
+    receivedInvitationsRouter: Router(),
     companyArea: Router(),
     extraRouter,
   });

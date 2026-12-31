@@ -15,7 +15,7 @@ const membershipColumns = {
 export type Membership = Pick<typeof memberships.$inferSelect, keyof typeof membershipColumns>;
 
 export async function findActiveMembership(
-  db: Db,
+  db: Pick<Db, 'select'>,
   { tenantId, userId }: { tenantId: TenantId; userId: string },
 ): Promise<Membership | undefined> {
   const [membership] = await db
@@ -58,8 +58,13 @@ export async function insertMembership(
     tenantId,
     ...membership
   }: { tenantId: TenantId; userId: string; role: Membership['role']; startedAt: Date },
-): Promise<void> {
-  await tx.insert(memberships).values({ tenantId, ...membership });
+): Promise<string> {
+  const [row] = await tx
+    .insert(memberships)
+    .values({ tenantId, ...membership })
+    .returning({ id: memberships.id });
+  if (row === undefined) throw new Error('the membership was not returned');
+  return row.id;
 }
 
 /** The company that this person's next sign-in opens. */

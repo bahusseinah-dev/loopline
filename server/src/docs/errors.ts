@@ -22,6 +22,8 @@ export type ErrorDoc = {
   /** For the example. */
   fields?: FieldError[];
   retryAfterSeconds?: number;
+  invitedEmail?: string;
+  company?: { id: string; name: string };
 };
 
 /** VALIDATION for a body with fields. `why` adds what is special about this route. */
