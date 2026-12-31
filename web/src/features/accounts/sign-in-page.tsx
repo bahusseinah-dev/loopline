@@ -107,6 +107,15 @@ export function SignInPage() {
           autoComplete="current-password"
           {...register('password')}
         />
+        <p className="text-[15px]">
+          <Link
+            to="/password-reset"
+            state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
+            className="text-link font-medium underline underline-offset-4"
+          >
+            {t('signIn.forgotPassword')}
+          </Link>
+        </p>
         <div className="mt-0.5">
           <SubmitButton pending={signIn.isPending} pendingText={t('signIn.submitting')}>
             {t('signIn.submit')}

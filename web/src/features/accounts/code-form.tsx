@@ -1,16 +1,23 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { verifyCodeRequestSchema } from '@loopline/shared';
+import { confirmPasswordResetRequestSchema, verifyCodeRequestSchema } from '@loopline/shared';
 import { useId, useState, type ReactNode } from 'react';
 import { useController, useForm } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
+import { z } from 'zod';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
+import { PasswordField } from '@/components/password-field.tsx';
 import { SubmitButton } from '@/components/submit-button.tsx';
 import { Button } from '@/components/ui/button.tsx';
-import { ApiError } from '@/lib/api.ts';
+import { ApiError, fieldRuleOf } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { normalizeCode } from './normalize-code.ts';
 import { useCountdown } from './use-countdown.ts';
+import { useNewPasswordText } from './use-new-password-text.ts';
+import type { CodeInput } from './use-open-code.ts';
+
+// Without the password field its value stays empty, and is never sent.
+const codeOnlySchema = verifyCodeRequestSchema.extend({ password: z.literal('') });
 
 /** The part of a React Query mutation that this form uses. */
 type Action<Input> = {
@@ -26,12 +33,14 @@ type Action<Input> = {
 export type CodeFormProps = {
   /** The text above the field. */
   intro: ReactNode;
+  /** Also asks for a new password, and sends both together. */
+  withNewPassword: boolean;
   /** The last email could not be sent: no code to type, only "Try again". */
   emailFailed: boolean;
   /** A new code may be sent this many seconds after `waitStartedAt`. */
   resendInSeconds: number;
   waitStartedAt: number;
-  verify: Action<string>;
+  verify: Action<CodeInput>;
   resend: Action<void>;
   isBusy: () => boolean;
 };
@@ -52,23 +61,27 @@ const codeOf = (error: Error | null) => (error instanceof ApiError ? error.code 
 const clockText = (seconds: number) =>
   `${String(Math.floor(seconds / 60))}:${String(seconds % 60).padStart(2, '0')}`;
 
-/** Typing an emailed code, and asking for a new one. */
+/** Typing an emailed code, for a password reset also the new password, and asking for a new code. */
 export function CodeForm(props: CodeFormProps) {
-  const { intro, emailFailed, verify, resend, isBusy } = props;
+  const { intro, withNewPassword, emailFailed, verify, resend, isBusy } = props;
   const { t } = useTranslation('accounts');
   const { t: tCommon } = useTranslation();
   const introId = useId();
   const secondsLeft = useCountdown(props.waitStartedAt, props.resendInSeconds);
   const [newCodeSent, setNewCodeSent] = useState(false);
 
-  const { control, handleSubmit, setError, clearErrors, setValue, setFocus } = useForm({
-    resolver: zodResolver(verifyCodeRequestSchema),
-    defaultValues: { code: '' },
+  const passwordText = useNewPasswordText();
+
+  const form = useForm({
+    resolver: zodResolver(withNewPassword ? confirmPasswordResetRequestSchema : codeOnlySchema),
+    defaultValues: { code: '', password: '' },
     // Not on every key: "Enter all 6 digits" while the user types them would only disturb.
     reValidateMode: 'onSubmit',
   });
+  const { control, handleSubmit, setError, clearErrors, setValue, setFocus } = form;
   const { field, fieldState } = useController({ name: 'code', control });
   const expired = fieldState.error?.type === 'CODE_EXPIRED';
+  const passwordRule = form.formState.errors.password?.type;
 
   function sendNewCode() {
     if (secondsLeft > 0 || isBusy()) return;
@@ -89,16 +102,19 @@ export function CodeForm(props: CodeFormProps) {
     });
   }
 
-  function checkCode({ code }: { code: string }) {
+  function checkCode({ code, password }: { code: string; password: string }) {
     if (isBusy()) return;
     resend.reset();
     setNewCodeSent(false);
-    verify.mutate(code, {
+    verify.mutate(withNewPassword ? { code, password } : { code }, {
       onError: (error) => {
         const type = codeOf(error);
         if (type === 'CODE_INVALID' || type === 'CODE_EXPIRED') {
           setError('code', { type }, { shouldFocus: true });
         }
+        // The code was not checked, so it still works and stays in its field.
+        const rule = fieldRuleOf(error, 'password');
+        if (rule !== undefined) setError('password', { type: rule }, { shouldFocus: true });
       },
     });
   }
@@ -118,7 +134,10 @@ export function CodeForm(props: CodeFormProps) {
   }
 
   const boxError = [verify.error, resend.error].find(
-    (error) => error !== null && !SHOWN_ELSEWHERE.includes(codeOf(error) ?? ''),
+    (error) =>
+      error !== null &&
+      !SHOWN_ELSEWHERE.includes(codeOf(error) ?? '') &&
+      fieldRuleOf(error, 'password') === undefined,
   );
   const introText = (
     <p id={introId} className="text-muted-foreground mt-1.5 leading-6.5 wrap-anywhere">
@@ -182,6 +201,20 @@ export function CodeForm(props: CodeFormProps) {
           </p>
         </div>
 
+        {withNewPassword && (
+          <PasswordField
+            label={t('passwordReset.password')}
+            hint={t('signUp.passwordHint')}
+            error={passwordRule && passwordText(passwordRule)}
+            autoComplete="new-password"
+            {...form.register('password', {
+              onChange: () => {
+                clearErrors('password');
+              },
+            })}
+          />
+        )}
+
         {boxError && <ErrorBox>{errorText(tCommon, boxError)}</ErrorBox>}
 
         {expired ? (
@@ -190,8 +223,11 @@ export function CodeForm(props: CodeFormProps) {
           </SendButton>
         ) : (
           <>
-            <SubmitButton pending={verify.isPending} pendingText={t('code.checking')}>
-              {t('code.confirm')}
+            <SubmitButton
+              pending={verify.isPending}
+              pendingText={t(withNewPassword ? 'passwordReset.saving' : 'code.checking')}
+            >
+              {t(withNewPassword ? 'passwordReset.save' : 'code.confirm')}
             </SubmitButton>
             <SendButton
               secondary

@@ -25,6 +25,7 @@ describe('firstPageFor', () => {
     '/companies/new',
     // Only looks like one of the pages for a visitor.
     '/sign-inside',
+    '/password-resets',
   ])('returns to %s', (path) => {
     expect(firstPageFor(sara, { path })).toBe(path);
     expect(firstPageFor(sara, { path, userId: 'u1' })).toBe(path);
@@ -60,6 +61,8 @@ describe('firstPageFor', () => {
     '/a/../sign-in',
     '/sign-up',
     '/sign-up/code',
+    '/password-reset',
+    '/password-reset/code',
   ])('does not accept the address %j', (path) => {
     expect(firstPageFor(sara, { path })).toBe('/companies/c1');
   });

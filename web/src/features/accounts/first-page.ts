@@ -20,7 +20,7 @@ function pageInsideApp(path: string): string | undefined {
   const { origin, pathname, search, hash } = new URL(path, APP_ORIGIN);
   if (origin !== APP_ORIGIN || pathname.startsWith('//')) return undefined;
   // The pages for a visitor would only send a signed-in user on.
-  if (/^\/sign-(in|up)(\/|$)/i.test(pathname)) return undefined;
+  if (/^\/(sign-in|sign-up|password-reset)(\/|$)/i.test(pathname)) return undefined;
   // `/` is no page: it asks this file again.
   return pathname === '/' ? undefined : `${pathname}${search}${hash}`;
 }

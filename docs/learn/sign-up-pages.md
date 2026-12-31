@@ -86,7 +86,7 @@ sequenceDiagram
 | `use-sign-up.ts` | طلب إرسال النموذج |
 | `code-page.tsx` | صفحة الرمز: تقرر ماذا تعرض وإلى أين تنتقل. مشتركة مع الدخول |
 | `sign-up-code-page.tsx` | ما يخص التسجيل في صفحة الرمز: العنوان والنص والرابط الأخير |
-| `code-form.tsx` | حقل الرمز وأزراره. يستخدمه الدخول أيضًا |
+| `code-form.tsx` | حقل الرمز وأزراره. يستخدمه الدخول وإعادة تعيين كلمة المرور أيضًا |
 | `use-open-code.ts` | طلبات صفحة الرمز الثلاثة |
 | `use-countdown.ts` | العدّ التنازلي |
 | `normalize-code.ts` | ينظف الرمز المكتوب: أرقام عربية ومسافات |
@@ -123,13 +123,15 @@ sequenceDiagram
       { path: '/sign-up/code', Component: SignUpCodePage },
       { path: '/sign-in', Component: SignInPage },
       { path: '/sign-in/code', Component: SignInCodePage },
+      { path: '/password-reset', Component: PasswordResetPage },
+      { path: '/password-reset/code', Component: PasswordResetCodePage },
     ],
   },
 ```
 
 - كل سطر فيه `path` يربط عنوانًا بـ component.
 - `AuthLayout` ليس له `path`. هو إطار حول هذه الصفحات. هذا اسمه **layout route**.
-- آخر سطرين لصفحتي الدخول. شرحهما في [`sign-in.md`](sign-in.md).
+- السطران التاليان لصفحتي الدخول، وشرحهما في [`sign-in.md`](sign-in.md). وآخر سطرين لصفحتي إعادة تعيين كلمة المرور.
 
 وداخل `AuthLayout` مكان فارغ تدخل فيه الصفحة الحالية:
 
@@ -375,10 +377,14 @@ export function useSignUp() {
 ```tsx
     name: (rule: string) => t(rule === 'too_big' ? 'errors.nameTooLong' : 'errors.nameRequired'),
     email: () => t('errors.emailInvalid'),
-    password: (rule: string) => {
-      if (rule === 'too_common') return t('errors.passwordCommon');
-      return t(rule === 'too_big' ? 'errors.passwordTooLong' : 'errors.passwordTooShort');
-    },
+    password: useNewPasswordText(),
+```
+
+ونص كلمة المرور في ملف وحده، `use-new-password-text.ts`، لأن صفحة إعادة التعيين تستخدمه أيضًا:
+
+```tsx
+    if (rule === 'too_common') return t('errors.passwordCommon');
+    return t(rule === 'too_big' ? 'errors.passwordTooLong' : 'errors.passwordTooShort');
 ```
 
 `t` دالة من مكتبة **i18next**. نعطيها مفتاحًا، فتعيد النص بلغة الصفحة. المفتاح `errors.nameRequired` موجود في الملفين `ar/accounts.json` و`en/accounts.json`.

@@ -326,6 +326,7 @@ describe('links between the pages', () => {
       'Email',
       'Password',
       'Show',
+      'Forgot your password?',
       'Sign in',
       'Create an account',
     ]);
