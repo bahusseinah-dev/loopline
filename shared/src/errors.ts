@@ -27,19 +27,37 @@ export type ErrorCode = z.infer<typeof errorCodeSchema>;
 
 // `rule` is a stable machine name such as 'too_small', so the client can pick the message.
 export const fieldErrorSchema = z.object({
-  path: z.string(),
-  rule: z.string(),
+  path: z.string().meta({
+    description: 'The name of the field, as in the request.',
+    example: 'password',
+  }),
+  rule: z.string().meta({
+    description: 'The rule that it broke. "Start here" lists them.',
+    example: 'too_small',
+  }),
 });
 
 export type FieldError = z.infer<typeof fieldErrorSchema>;
 
 export const errorResponseSchema = z.object({
   error: z.object({
-    code: errorCodeSchema,
-    requestId: z.string(),
-    fields: z.array(fieldErrorSchema).optional(),
-    /** How long to wait before trying again. Seconds, because the user's clock may be wrong. */
-    retryAfterSeconds: z.int().positive().optional(),
+    code: errorCodeSchema.meta({
+      description: 'What went wrong. The app turns it into text in the language of the person.',
+      example: 'VALIDATION',
+    }),
+    requestId: z.string().meta({
+      description: 'The number of this request. The log of the server has the same one.',
+      example: '7b0c3f0e-4a55-4f3f-9a59-0c1c7c1f2a11',
+    }),
+    fields: z.array(fieldErrorSchema).optional().meta({
+      description: 'Only with `VALIDATION`: the fields that are wrong.',
+    }),
+    // Seconds and not a time, because the user's clock may be wrong.
+    retryAfterSeconds: z.int().positive().optional().meta({
+      description:
+        'Only with `RESEND_TOO_SOON` and `TOO_MANY_ATTEMPTS`: how many seconds to wait before trying again.',
+      example: 42,
+    }),
   }),
 });
 
