@@ -17,8 +17,20 @@ const emailSchema = z.object({
   EMAIL_FROM: z.string().regex(FROM_ADDRESS, 'must look like: Name <address@example.com>'),
 });
 
+const APP_URL_RULE = 'must be an address such as https://loopline.example, without a path';
+
 const configSchema = databaseSchema.extend({
   ...emailSchema.shape,
+  // Where people open the app: links in emails begin with it. Not taken from the `Host` header of
+  // a request, because anybody can write there what they want.
+  APP_URL: z
+    .url({ protocol: /^https?$/, error: APP_URL_RULE })
+    // The href of an origin is the origin and a slash. Anything else in the address makes it longer.
+    .refine(
+      (url) => URL.canParse(url) && new URL(url).href === `${new URL(url).origin}/`,
+      APP_URL_RULE,
+    )
+    .transform((url) => new URL(url).origin),
   // No default, so a server can never run with a secret that everybody can read in the code.
   VERIFICATION_CODE_SECRET: z.string().min(32),
   NODE_ENV: z.enum(['development', 'test', 'production']),
@@ -43,6 +55,8 @@ export type Config = EmailConfig & {
   port: number;
   trustProxyHops: number;
   logLevel: z.infer<typeof configSchema>['LOG_LEVEL'];
+  /** The origin of the web app, without a slash at the end. */
+  appUrl: string;
   /** Holds the password. Never log or print it. */
   databaseUrl: string;
   /** Key for the hashes of verification codes. Never log or print it. */
@@ -86,6 +100,7 @@ export function loadConfig(env: Env): Config {
     port: values.PORT,
     trustProxyHops: values.TRUST_PROXY_HOPS,
     logLevel: values.LOG_LEVEL,
+    appUrl: values.APP_URL,
     databaseUrl: values.DATABASE_URL,
     verificationCodeSecret: values.VERIFICATION_CODE_SECRET,
     ...emailConfigOf(values),

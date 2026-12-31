@@ -5,6 +5,7 @@ import { healthDocs } from '../health-docs.ts';
 import { authDocs } from '../modules/accounts/auth-docs.ts';
 import { profileDocs } from '../modules/accounts/profile-docs.ts';
 import { companyDocs } from '../modules/companies/company-docs.ts';
+import { invitationDocs } from '../modules/companies/invitation-docs.ts';
 import { buildDocument, type RouteDoc } from './document.ts';
 
 /** The documentation of every route, one list per area. In the order of the page. */
@@ -12,6 +13,7 @@ export const ROUTE_DOCS: readonly RouteDoc[] = [
   ...authDocs,
   ...profileDocs,
   ...companyDocs,
+  ...invitationDocs,
   ...healthDocs,
 ];
 

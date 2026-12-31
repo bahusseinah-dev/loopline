@@ -118,7 +118,8 @@ cp .env.example .env
 node -p "require('node:crypto').randomBytes(32).toString('hex')"
 ```
 
-Put the printed value after `VERIFICATION_CODE_SECRET=` in `.env`. Then:
+Put the printed value after `VERIFICATION_CODE_SECRET=` in `.env`. `APP_URL` there is the address that
+links in emails open: change it only if you use another port. Then:
 
 ```sh
 docker compose up -d     # PostgreSQL and Mailpit

@@ -4,7 +4,7 @@ import {
   readTestSetting,
   readTestUrl,
 } from '../server/src/db/prepare-test-database.ts';
-import { API_PORT } from './ports.ts';
+import { API_PORT, WEB_PORT } from './ports.ts';
 
 // The API for the browser tests, on an empty database of its own (decision 143). It starts here
 // and not in Playwright's global setup, because Playwright starts its servers before that.
@@ -28,6 +28,7 @@ Object.assign(process.env, {
   SMTP_HOST: '127.0.0.1',
   SMTP_PORT: readTestSetting('SMTP_PORT') ?? '1025',
   EMAIL_FROM: 'Loopline <no-reply@loopline.test>',
+  APP_URL: `http://127.0.0.1:${String(WEB_PORT)}`,
   VERIFICATION_CODE_SECRET: randomBytes(32).toString('hex'),
 });
 await import('../server/src/index.ts');

@@ -1,6 +1,7 @@
-import { and, desc, eq, gt, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, sql } from 'drizzle-orm';
 import type { Tx } from '../../db/client.ts';
-import { companies, memberships, users, type TenantId } from '../../db/schema.ts';
+import { activityLog, companies, memberships, users, type TenantId } from '../../db/schema.ts';
+import { INVITING } from './activity-log-repository.ts';
 
 // The only queries that look into more than one company. They have no tenant filter, so each one
 // is about one person's own memberships and nothing else.
@@ -54,4 +55,28 @@ export async function findCreatedCompanies(
     .where(and(eq(memberships.userId, userId), gt(companies.createdAt, after)))
     .orderBy(desc(companies.createdAt))
     .limit(limit);
+}
+
+/** When this person last invited somebody, newest first, in all their companies together. */
+export async function findInvitingTimesOfPerson(
+  tx: Tx,
+  { userId, after, limit }: { userId: string; after: Date; limit: number },
+): Promise<Date[]> {
+  const rows = await tx
+    .select({ createdAt: activityLog.createdAt })
+    .from(memberships)
+    .innerJoin(
+      activityLog,
+      // The company too, although the member alone would do: the index begins with it.
+      and(
+        eq(activityLog.tenantId, memberships.tenantId),
+        eq(activityLog.actorId, memberships.id),
+        gt(activityLog.createdAt, after),
+        inArray(activityLog.action, INVITING),
+      ),
+    )
+    .where(eq(memberships.userId, userId))
+    .orderBy(desc(activityLog.createdAt))
+    .limit(limit);
+  return rows.map((row) => row.createdAt);
 }

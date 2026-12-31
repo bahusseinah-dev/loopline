@@ -99,6 +99,8 @@ These apply to every use case and are not repeated below.
 | Name length | 1 to 100 characters | D140 |
 | Verification code | 6 digits, valid 10 minutes, 5 wrong attempts, resend after 60 seconds | S1.3 |
 | Invitation validity | 7 days | S2.2 |
+| Invitation message | up to 1,000 characters, line breaks allowed | D166 |
+| Invitations in 24 hours | 30 per person in all their companies, 100 per company, and 5 per invited address from all companies. Renewed and resent ones count too. For the address, failed emails do not count. Apart from every code email | D167 |
 | Points | 1, 2, 3, 5, 8, 13 | S5.4 |
 | Sprint length | 1–4 weeks, default 2 | D62 |
 | Busy warning | 2 or more tasks `in_progress` | D71 |
@@ -305,12 +307,13 @@ These apply to every use case and are not repeated below.
 - **Flow:** enter email, optional message, optional team, and role → create the invitation, valid 7 days → queue the email. If the email has an account, also notify it.
 - **Alt:** no account → the email has the inviter's message, a fixed introduction to Loopline and a registration link carrying the token, in the inviter's language with one line in the other language (D90).
 - **Team:** a `ceo` may choose any active team. Another inviter may choose only a team where they are the Scrum Master (D158).
-- **Errors:** `FORBIDDEN`: a non-`ceo` inviting with role `ceo` (D40), or to a team where they are not the Scrum Master (D158). `ALREADY_MEMBER`. `INVITATION_PENDING`: one is already pending for this email; if it is expired, renew it as in UC14 instead. `VALIDATION`: bad email, or an archived team.
+- **Errors:** `FORBIDDEN`: a non-`ceo` inviting with role `ceo` (D40), or to a team where they are not the Scrum Master (D158). `ALREADY_MEMBER`. `INVITATION_PENDING`: one is already pending for this email; if it is expired, renew it instead: the same row with a new token and 7 new days, and the role, team, message and inviter of this request (D166). `NOT_FOUND`: the team is not in this company. `VALIDATION`: bad email, a message that is too long, or an archived team. `TOO_MANY_ATTEMPTS`: a limit was reached (D167). `EMAIL_FAILED`: all 3 attempts failed; the invitation stays saved, and a resend (UC14) tries again.
 - **Writes:** `invitations`, `emails`, `notifications`
 - **Email rule:** From is "{inviter name} via Loopline", Reply-To is the inviter's email (D39).
-- **Logs:** `invitation_sent`
+- **Link:** `APP_URL` + `/invitations#` + the token. Only its hash is stored (D168).
+- **Logs:** `invitation_sent`, with `renewed: true` in the details when an expired one was renewed (D166)
 - **Notifies:** `invitation_received` → invited user, if they have an account
-- **Refs:** S2.2, S9.3, D39, D40, D41, D158
+- **Refs:** S2.2, S9.3, D39, D40, D41, D158, D166–D168
 
 ### UC14 — Cancel or resend an invitation · إلغاء دعوة أو إعادة إرسالها
 - **Actor:** any `ceo`; the inviter, for their own invitations, while they hold `invite_members` (D159)

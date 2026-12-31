@@ -5,6 +5,7 @@ import request, { type Response } from 'supertest';
 import { expect } from 'vitest';
 import type { Database } from '../../db/client.ts';
 import { companies, memberships, type TenantId } from '../../db/schema.ts';
+import type { InvitationLimits } from './invitation-limits.ts';
 import { inAuthWorld, SARA, type World } from '../accounts/auth-test-world.ts';
 
 type Method = 'get' | 'post' | 'put' | 'patch' | 'delete';
@@ -46,7 +47,10 @@ function idOf(rows: { id: string }[]): string {
 export async function inTwoCompanies(
   database: Database,
   run: (world: CompanyWorld) => Promise<void>,
-  options: { companyRouters?: Record<`/${string}`, Router> } = {},
+  options: {
+    companyRouters?: Record<`/${string}`, Router>;
+    invitationLimits?: Partial<InvitationLimits>;
+  } = {},
 ): Promise<void> {
   const { db } = database;
   await inAuthWorld(

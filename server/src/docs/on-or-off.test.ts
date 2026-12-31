@@ -37,6 +37,7 @@ async function startServer(nodeEnv: string, nodeOptions: string[] = []) {
       SMTP_HOST: '127.0.0.1',
       SMTP_PORT: '1',
       EMAIL_FROM: 'test@example.com',
+      APP_URL: 'http://localhost:5173',
       VERIFICATION_CODE_SECRET: 'only-for-this-test'.repeat(2),
     },
   });

@@ -3,10 +3,13 @@ import { createDatabase } from '../db/client.ts';
 import { AppError } from '../errors.ts';
 import { createLogger } from '../logger.ts';
 import { renderCodeEmail } from './code-email.ts';
+import type { EmailTemplate } from './email-repository.ts';
+import type { EmailContent } from './email-sender.ts';
 import { createEmailService } from './email-service.ts';
+import { renderInvitationEmail } from './invitation-email.ts';
 import { createSmtpSender } from './smtp-sender.ts';
 
-// `npm run email:test -- ar`: sends one real email with a made-up code, to look at in Mailpit.
+// `npm run email:test -- ar`: sends a code and both invitations, all made up, to look at in Mailpit.
 
 function stop(message: string): never {
   console.error(message);
@@ -42,11 +45,26 @@ try {
     sender: createSmtpSender({ host: email.smtpHost, port: email.smtpPort, from: email.emailFrom }),
     logger,
   });
-  const queued = await service.queue(database.db, {
-    to: 'test@example.com',
-    template: 'sign_up_code',
-  });
-  await service.deliver(queued, renderCodeEmail({ purpose: 'sign_up', locale, code: '123456' }));
+  const invitation = {
+    locale: locale === 'ar' ? ('ar' as const) : ('en' as const),
+    inviter: { name: locale === 'ar' ? 'سارة الأحمد' : 'Sara Alahmad', email: 'sara@example.com' },
+    companyName: locale === 'ar' ? 'نسق للبرمجيات' : 'Nasaq Software',
+    message:
+      locale === 'ar'
+        ? 'أهلًا عمر، بانتظارك في فريق المنصة.'
+        : 'Hi Omar, we would love to have you on the platform team.',
+    // Opens nothing: there is no such invitation.
+    link: 'http://localhost:5173/invitations#example',
+  };
+  const examples: [EmailTemplate, EmailContent][] = [
+    ['sign_up_code', renderCodeEmail({ purpose: 'sign_up', locale, code: '123456' })],
+    ['invitation_new', renderInvitationEmail({ ...invitation, kind: 'new' })],
+    ['invitation_account', renderInvitationEmail({ ...invitation, kind: 'account' })],
+  ];
+  for (const [template, content] of examples) {
+    const queued = await service.queue(database.db, { to: 'test@example.com', template });
+    await service.deliver(queued, content);
+  }
 } catch (err) {
   // EMAIL_FAILED was already logged, with its reason.
   if (!(err instanceof AppError)) logger.error({ err }, 'the test email was not sent');
