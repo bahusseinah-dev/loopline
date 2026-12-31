@@ -31,6 +31,8 @@ export type CompanyWorld = World & {
   zain: Person;
   /** CEO of the other company. */
   lina: Person;
+  /** Somebody new, `<name>@example.com`, without a company. */
+  signedUp: (name: string) => Promise<Person>;
   addMembership: (values: typeof memberships.$inferInsert) => Promise<string>;
 };
 
@@ -100,7 +102,7 @@ export async function inTwoCompanies(
       });
       await addMembership({ tenantId: other, userId: lina.id, role: 'ceo', startedAt });
 
-      await run({ ...world, nasaq, other, sara, omar, zain, lina, addMembership });
+      await run({ ...world, nasaq, other, sara, omar, zain, lina, signedUp, addMembership });
     },
     options,
   );

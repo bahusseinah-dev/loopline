@@ -51,7 +51,8 @@ async function cleanTestDatabase(client: PoolClient): Promise<void> {
 /**
  * Makes calls really meet, so a test does not depend on luck: `hold` takes a lock, the calls
  * start, and the lock is let go only when PostgreSQL shows that all of them are waiting.
- * `waiting` is a LIKE pattern for the query they wait in. What `hold` wrote is rolled back.
+ * `waiting` is a LIKE pattern for the query they wait in. What `hold` wrote is rolled back, or
+ * saved with `keep`: then the calls meet a change that somebody else has just made.
  */
 export async function meetAtLock<T>(
   pool: Pool,
@@ -59,6 +60,9 @@ export async function meetAtLock<T>(
     hold: (client: PoolClient) => Promise<unknown>;
     waiting: string;
     calls: (() => Promise<T>)[];
+    keep?: boolean;
+    /** Runs when all of them are waiting, before the lock is let go. */
+    whileWaiting?: () => void;
   },
 ): Promise<PromiseSettledResult<T>[]> {
   const holder = await pool.connect();
@@ -80,7 +84,8 @@ export async function meetAtLock<T>(
       await new Promise((resolve) => setTimeout(resolve, 5));
     }
 
-    await holder.query('rollback');
+    options.whileWaiting?.();
+    await holder.query(options.keep === true ? 'commit' : 'rollback');
     released = true;
     return await results;
   } finally {

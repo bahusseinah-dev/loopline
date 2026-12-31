@@ -123,7 +123,13 @@ sequenceDiagram
 ```tsx
           <Link
             to="/password-reset"
-            state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
+            state={
+              {
+                email: typedEmail,
+                returnTo: entered.returnTo,
+                invited: entered.invited,
+              } satisfies FormState
+            }
             className="text-link font-medium underline underline-offset-4"
           >
             {t('signIn.forgotPassword')}
@@ -132,7 +138,8 @@ sequenceDiagram
 
 - `typedEmail` ما كتبه المستخدم في حقل الإيميل، فلا يكتبه مرتين.
 - `returnTo` الصفحة التي أرادها قبل الدخول. تبقى معه حتى نهاية الرحلة.
-- كلاهما في `state` الـ router، لا في العنوان. وكلمة المرور لا تدخل فيها أبدًا.
+- `invited` علامة على أنه جاء من رابط دعوة، فتُفتح الدعوة بعد الدخول.
+- كلها في `state` الـ router، لا في العنوان. وكلمة المرور لا تدخل فيها أبدًا.
 
 ### 4.2 المحاولة المفتوحة: `startPasswordReset`
 

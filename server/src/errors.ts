@@ -6,6 +6,10 @@ export type ErrorDetails = {
   fields?: FieldError[];
   /** For errors that go away by waiting, such as RESEND_TOO_SOON and TOO_MANY_ATTEMPTS. */
   retryAfterSeconds?: number;
+  /** For INVITATION_EMAIL_MISMATCH (D164). */
+  invitedEmail?: string;
+  /** For ALREADY_MEMBER, only when it is about the signed-in person. */
+  company?: { id: string; name: string };
 };
 
 export class AppError extends Error {

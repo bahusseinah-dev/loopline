@@ -26,7 +26,7 @@ Send these requests in this order. Each one is explained below.
 |---|---|---|
 | 1 | \`POST /api/auth/sign-up\` | The app sends the name, email and password. A 6-digit code goes to the email. The answer sets the cookie \`loopline_sign_up\`. |
 | 2 | \`POST /api/auth/sign-up/verify\` | The app sends the code. The account is created, and the person is signed in: the answer sets \`loopline_session\` and \`loopline_device\`. |
-| 3 | \`POST /api/companies\` | \`user.companyId\` is \`null\`, so the person creates a company. The answer has its id. |
+| 3 | \`POST /api/companies\` | \`user.companyId\` is \`null\`, so the person creates a company. The answer has its id. Somebody who was invited joins one instead: see "With an invitation" below. |
 | 4 | \`PUT /api/profile\` | \`user.profileCompleted\` is \`false\`, so the person confirms their name and chooses their specialties. |
 | 5 | \`GET /api/company\` | With the id of the company in \`${COMPANY_ID_HEADER}\`. This is the first request about a company. |
 
@@ -37,9 +37,22 @@ If no email arrives in step 2, call \`POST /api/auth/sign-up/resend\`.
 | Answer | Screen |
 |---|---|
 | \`UNAUTHENTICATED\` | Sign in |
-| \`companyId\` is \`null\` | Create a company |
+| \`companyId\` is \`null\` | The invitations of \`GET /api/received-invitations\`, and "Create a company" |
 | \`profileCompleted\` is \`false\` | Profile |
 | Anything else | The company of \`companyId\` |
+
+## With an invitation
+
+The email of an invitation has a link such as \`https://<address of the web app>/invitations#<token>\`. The part after \`#\` is secret: never log it, and send it only in a body.
+
+| # | Request | What happens |
+|---|---|---|
+| 1 | \`POST /api/received-invitations/open\` | The app sends the token. Without a session the answer says which email was invited, and whether it has an account. |
+| 2 | Sign up or sign in | With exactly this email. The app keeps the token until then. |
+| 3 | \`POST /api/received-invitations/open\` | The same request again. Now the answer is the whole invitation, with its id. |
+| 4 | \`POST /api/received-invitations/:id/accept\` | The person is in the company, and \`user.companyId\` is its id. |
+
+Somebody who lost the link signs in and calls \`GET /api/received-invitations\` instead of 1 and 3.
 
 ## Sessions and cookies
 
@@ -94,7 +107,7 @@ Every error has the same shape:
 
 - **Decide by \`code\`, not by the status.** Different errors can have the same status.
 - **The server never sends text for the person.** The app writes the message for each code, in its own language.
-- \`fields\` comes only with \`VALIDATION\`, and \`retryAfterSeconds\` only with \`RESEND_TOO_SOON\` and \`TOO_MANY_ATTEMPTS\`.
+- \`fields\` comes only with \`VALIDATION\`, \`retryAfterSeconds\` only with \`RESEND_TOO_SOON\` and \`TOO_MANY_ATTEMPTS\`, and \`invitedEmail\` and \`company\` only with two errors of an invitation.
 - An address that does not exist answers \`NOT_FOUND\`.
 - An answer without this shape, or no answer, means that something between the app and the server failed. Handle it like \`INTERNAL\`.
 

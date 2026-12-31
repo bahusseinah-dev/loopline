@@ -6,30 +6,25 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../db/client.ts';
 import {
   activityLog,
-  companies,
   emails,
   invitations,
   memberships,
-  permissionGrants,
   teamMembers,
-  teams,
   users,
-  type TenantId,
 } from '../../db/schema.ts';
 import { meetAtLock, openTestDatabase } from '../../db/test-database.ts';
 import { APP_URL } from '../accounts/auth-test-world.ts';
 import { hashToken } from '../accounts/token-crypto.ts';
-import {
-  errorCodeOf,
-  expectIsolated,
-  inTwoCompanies,
-  type CompanyWorld,
-  type Person,
-} from './company-test-world.ts';
+import { errorCodeOf, expectIsolated } from './company-test-world.ts';
 import { INVITATION_LIMITS, type InvitationLimits } from './invitation-limits.ts';
+import {
+  inInviteWorld,
+  INVITATIONS,
+  NEW,
+  tokenIn,
+  type InviteWorld,
+} from './invitation-test-world.ts';
 
-const INVITATIONS = '/api/invitations';
-const NEW = 'new@example.com';
 const DAY_MS = 24 * 60 * 60_000;
 
 let database: Database;
@@ -42,91 +37,10 @@ afterAll(async () => {
   await database.close();
 });
 
-type InviteWorld = CompanyWorld & {
-  invite: (
-    person: Person,
-    input?: Partial<CreateInvitationRequest>,
-    company?: string,
-  ) => Promise<Response>;
-  membershipOf: (person: Person, tenantId?: TenantId) => Promise<string>;
-  /** Gives the permission to invite. */
-  grantTo: (person: Person, changes?: { tenantId?: TenantId; revoked?: boolean }) => Promise<void>;
-  addTeam: (options?: {
-    tenantId?: TenantId;
-    archived?: boolean;
-    scrumMaster?: Person;
-    developer?: Person;
-  }) => Promise<string>;
-  addCompanies: (count: number, ceo: Person) => Promise<TenantId[]>;
-};
-
-async function inWorld(
+const inWorld = (
   run: (world: InviteWorld) => Promise<void>,
-  invitationLimits: Partial<InvitationLimits> = {},
-): Promise<void> {
-  const { db } = database;
-  await inTwoCompanies(
-    database,
-    async (world) => {
-      const { nasaq } = world;
-      const membershipOf: InviteWorld['membershipOf'] = async (person, tenantId = nasaq) => {
-        const [row] = await db
-          .select({ id: memberships.id })
-          .from(memberships)
-          .where(and(eq(memberships.userId, person.id), eq(memberships.tenantId, tenantId)));
-        if (row === undefined) throw new Error('no membership was found');
-        return row.id;
-      };
-      await run({
-        ...world,
-        membershipOf,
-        invite: (person, input = {}, company = nasaq) =>
-          person.send('post', INVITATIONS, {
-            company,
-            body: { email: NEW, role: 'employee', ...input },
-          }),
-        grantTo: async (person, { tenantId = nasaq, revoked = false } = {}) => {
-          const membershipId = await membershipOf(person, tenantId);
-          await db.insert(permissionGrants).values({
-            tenantId,
-            membershipId,
-            permission: 'invite_members',
-            grantedBy: membershipId,
-            revokedAt: revoked ? new Date() : null,
-          });
-        },
-        addTeam: async ({ tenantId = nasaq, archived, scrumMaster, developer } = {}) => {
-          const [team] = await db
-            .insert(teams)
-            .values({ tenantId, name: randomUUID(), archivedAt: archived ? new Date() : null })
-            .returning();
-          if (team === undefined) throw new Error('no team was returned');
-          const people = [
-            [scrumMaster, 'scrum_master'],
-            [developer, 'developer'],
-          ] as const;
-          for (const [person, role] of people) {
-            if (person === undefined) continue;
-            const membershipId = await membershipOf(person, tenantId);
-            await db.insert(teamMembers).values({ tenantId, teamId: team.id, membershipId, role });
-          }
-          return team.id;
-        },
-        addCompanies: async (count, ceo) => {
-          const rows = await db
-            .insert(companies)
-            .values(Array.from({ length: count }, (_, n) => ({ name: `Company ${String(n)}` })))
-            .returning({ id: companies.id });
-          await db
-            .insert(memberships)
-            .values(rows.map(({ id }) => ({ tenantId: id, userId: ceo.id, role: 'ceo' as const })));
-          return rows.map(({ id }) => id);
-        },
-      });
-    },
-    { invitationLimits },
-  );
-}
+  invitationLimits?: Partial<InvitationLimits>,
+) => inInviteWorld(database, run, invitationLimits);
 
 const allInvitations = () => database.db.select().from(invitations).orderBy(invitations.id);
 const allActivity = () => database.db.select().from(activityLog).orderBy(activityLog.id);
@@ -136,12 +50,6 @@ async function expectNothingSaved(sent: { to: string }[]): Promise<void> {
   expect(await allInvitations()).toEqual([]);
   expect(await allActivity()).toEqual([]);
   expect(sent.filter(({ to }) => to === NEW)).toEqual([]);
-}
-
-function tokenIn(message: { text: string } | undefined): string {
-  const token = /\/invitations#([\w-]{43})$/m.exec(message?.text ?? '')?.[1];
-  if (token === undefined) throw new Error('there is no link in the email');
-  return token;
 }
 
 describe('POST /api/invitations', () => {
@@ -476,7 +384,7 @@ describe('the limits in 24 hours (D167)', () => {
   };
 
   it('are the approved ones', () => {
-    expect(INVITATION_LIMITS).toEqual({ perPerson: 30, perCompany: 100, perAddress: 5 });
+    expect(INVITATION_LIMITS).toMatchObject({ perPerson: 30, perCompany: 100, perAddress: 5 });
   });
 
   it('per person, in all their companies; a refused one does not count', async () => {

@@ -8,8 +8,18 @@
     "invitation": {
       "title": "I have an invitation",
       "hint": "Join a company that already exists.",
-      "how": "Your company sends the invitation by email. Open the link in it to join.",
+      "how": "Someone in the company sends you the invitation by email. Open the link in it to join.",
       "email": "It must be sent to <email/>, the email of this account."
+    },
+    "invited": {
+      "title_one": "You have an invitation",
+      "title_other": "You have invitations",
+      "from": "From <inviter/>",
+      "expires_zero": "Expires in less than a day",
+      "expires_one": "Expires in {{count}} day",
+      "expires_other": "Expires in {{count}} days",
+      "view": "View",
+      "orNew": "Or start something new"
     }
   },
   "create": {
@@ -22,7 +32,7 @@
   },
   "welcome": {
     "title": "Welcome to <company/>",
-    "ceo": "Your company is ready, and you are its CEO.",
+    "ceo": "You are a CEO of this company.",
     "employee": "You are a member of this company.",
     "next": "Teams and projects will appear here when they become available. For now, you can review <profile>your profile</profile>."
   },
@@ -41,6 +51,61 @@
     "nameRequired": "Enter the company name.",
     "nameTooLong": "Use 100 characters or fewer.",
     "userChanged": "Another person signed in on this browser, so the company was not created. You are now signed in as {{name}}.",
-    "userChangedInCompany": "Another person signed in on this browser, so the last changes were not saved. You are now signed in as {{name}}."
+    "userChangedInCompany": "Another person signed in on this browser, so the last changes were not saved. You are now signed in as {{name}}.",
+    "userChangedInInvitation": "Another person signed in on this browser, so the invitation was not answered. You are now signed in as {{name}}."
+  },
+  "invitation": {
+    "title": "Join <company/>",
+    "sentBy": "Sent the invitation",
+    "role": "Role",
+    "roles": {
+      "ceo": "CEO",
+      "employee": "Employee"
+    },
+    "team": "Team",
+    "valid": "Valid",
+    "validFor_zero": "Less than a day",
+    "validFor_one": "{{count}} more day",
+    "validFor_other": "{{count}} more days",
+    "accept": "Accept",
+    "accepting": "Accepting…",
+    "decline": "Decline",
+    "confirm": {
+      "title": "Decline the invitation?",
+      "text": "<company/> will see that you declined. To join later, you will need a new invitation.",
+      "back": "Go back",
+      "decline": "Decline",
+      "declining": "Declining…"
+    },
+    "declined": {
+      "title": "Invitation declined",
+      "text": "You will not join <company/>."
+    },
+    "already": {
+      "title": "You are already a member of <company/>",
+      "text": "You do not need to accept this invitation.",
+      "open": "Open the company"
+    },
+    "answered": {
+      "title": "This invitation was already answered",
+      "text": "The link cannot be used a second time. If you still want to join, ask the company for a new invitation."
+    },
+    "cancelled": {
+      "title": "This invitation was cancelled",
+      "text": "If you still want to join, ask the company for a new invitation."
+    },
+    "expired": {
+      "title": "This invitation has expired",
+      "text": "An invitation works for 7 days only. If you still want to join, ask the company for a new invitation."
+    },
+    "oldLink": {
+      "title": "This invitation link does not work",
+      "text": "The invitation may have been sent again. Open the link in the latest email you received."
+    },
+    "mismatch": {
+      "title": "This invitation is for another email",
+      "text": "The invitation was sent to <invited/>, and you are signed in as <current/>. Sign out, then sign in with the email that was invited.",
+      "home": "My home page"
+    }
   }
 }

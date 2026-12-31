@@ -84,7 +84,7 @@ describe('the welcome page', () => {
       browser: 'en',
       role: 'ceo' as const,
       heading: 'Welcome to نسق',
-      text: 'Your company is ready, and you are its CEO.',
+      text: 'You are a CEO of this company.',
       profile: 'your profile',
       links: ['Home', 'Profile'],
     },
@@ -92,7 +92,7 @@ describe('the welcome page', () => {
       browser: 'ar',
       role: 'ceo' as const,
       heading: 'أهلًا بك في نسق',
-      text: 'شركتك جاهزة، وأنت مديرها التنفيذي.',
+      text: 'أنت مدير تنفيذي في هذه الشركة.',
       profile: 'ملفك الشخصي',
       links: ['الرئيسية', 'الملف الشخصي'],
     },
@@ -117,8 +117,8 @@ describe('the welcome page', () => {
     const { user, pathIs } = openTab(companyPath(id), { browser });
     await title(heading);
     expect(screen.getByText(text)).toBeTruthy();
-    // "you are its CEO" is only for a CEO.
-    expect(/CEO|التنفيذي/.test(document.body.textContent)).toBe(role === 'ceo');
+    // "CEO" is only for a CEO.
+    expect(/CEO|تنفيذي/.test(document.body.textContent)).toBe(role === 'ceo');
 
     const nav = within(screen.getByRole('navigation'));
     const [home, ofProfile] = nav.getAllByRole('link');

@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { isLocale, signUpRequestSchema } from '@loopline/shared';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { z } from 'zod';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
@@ -10,8 +10,9 @@ import { PasswordField } from '@/components/password-field.tsx';
 import { SubmitButton } from '@/components/submit-button.tsx';
 import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
-import { firstPageFor } from './first-page.ts';
+import { AfterSignIn } from './after-sign-in.tsx';
 import { readFormState, type FormState } from './form-state.ts';
+import { InvitedBox } from './invited-box.tsx';
 import { useCurrentUser } from './use-current-user.ts';
 import { useNewPasswordText } from './use-new-password-text.ts';
 import { useSignUp } from './use-sign-up.ts';
@@ -58,10 +59,10 @@ export function SignUpPage() {
   });
   const typedEmail = useWatch({ control, name: 'email' });
 
-  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
+  if (user) return <AfterSignIn user={user} entered={entered} />;
 
   async function openCodePage({ name, email }: FormValues) {
-    const state: FormState = { name, email, returnTo: entered.returnTo };
+    const state: FormState = { name, email, returnTo: entered.returnTo, invited: entered.invited };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });
@@ -109,6 +110,7 @@ export function SignUpPage() {
         className="mt-5.5 flex flex-col gap-5"
       >
         {showEnded && <ErrorBox>{t('errors.signUpEnded')}</ErrorBox>}
+        <InvitedBox entered={entered} form="signUp" />
         <FormField
           label={t('signUp.name')}
           error={errorOf('name')}
@@ -145,7 +147,13 @@ export function SignUpPage() {
         {t('signUp.haveAccount')}{' '}
         <Link
           to="/sign-in"
-          state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
+          state={
+            {
+              email: typedEmail,
+              returnTo: entered.returnTo,
+              invited: entered.invited,
+            } satisfies FormState
+          }
           className="text-link font-medium underline underline-offset-4"
         >
           {t('signUp.signIn')}

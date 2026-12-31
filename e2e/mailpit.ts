@@ -46,6 +46,17 @@ export async function readCodeEmail(
   return { subject: email.Subject, code };
 }
 
+/** The button of an invitation. Its secret part belongs to the database of the browser tests. */
+export async function readInvitationLink(
+  to: string,
+  count = 1,
+): Promise<{ subject: string; link: string }> {
+  const email = await readEmail(to, count);
+  const link = /^https?:\/\/\S+\/invitations#\S+(?=\r?$)/m.exec(email.Text)?.[0];
+  if (link === undefined) throw new Error('the email has no invitation link');
+  return { subject: email.Subject, link };
+}
+
 /** For an email without a code. */
 export async function readSubject(to: string, count: number): Promise<string> {
   return (await readEmail(to, count)).Subject;

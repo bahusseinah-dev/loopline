@@ -204,3 +204,61 @@ export async function replaceInvitation(
   if (row === undefined) throw new Error('the invitation was not returned');
   return row;
 }
+
+export type InvitationStatus = (typeof invitations.$inferSelect)['status'];
+
+/** The newest state of one invitation. Until `tx` ends, nobody else can answer or change it. */
+export async function lockInvitation(
+  tx: Tx,
+  { tenantId, id }: { tenantId: TenantId; id: string },
+): Promise<
+  | {
+      email: string;
+      role: Membership['role'];
+      status: InvitationStatus;
+      expiresAt: Date;
+    }
+  | undefined
+> {
+  const [invitation] = await tx
+    .select({
+      email: invitations.email,
+      role: invitations.role,
+      status: invitations.status,
+      expiresAt: invitations.expiresAt,
+    })
+    .from(invitations)
+    .where(and(eq(invitations.tenantId, tenantId), eq(invitations.id, id)))
+    .for('update');
+  return invitation;
+}
+
+export async function endInvitation(
+  tx: Tx,
+  {
+    tenantId,
+    id,
+    ...values
+  }: {
+    tenantId: TenantId;
+    id: string;
+    status: Exclude<InvitationStatus, 'pending'>;
+    respondedAt: Date;
+  },
+): Promise<void> {
+  await tx
+    .update(invitations)
+    .set(values)
+    .where(and(eq(invitations.tenantId, tenantId), eq(invitations.id, id)));
+}
+
+/** Somebody who just joined the company, so they cannot be in the team already. */
+export async function insertDeveloper(
+  tx: Tx,
+  {
+    tenantId,
+    ...member
+  }: { tenantId: TenantId; teamId: string; membershipId: string; joinedAt: Date },
+): Promise<void> {
+  await tx.insert(teamMembers).values({ tenantId, ...member, role: 'developer' });
+}

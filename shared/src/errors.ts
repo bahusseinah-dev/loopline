@@ -14,6 +14,10 @@ export const ERROR_CODES = [
   'NOT_A_MEMBER',
   'ALREADY_MEMBER',
   'INVITATION_PENDING',
+  'INVITATION_EMAIL_MISMATCH',
+  'INVITATION_EXPIRED',
+  'INVITATION_CANCELLED',
+  'INVITATION_ALREADY_ANSWERED',
   'INVALID_CREDENTIALS',
   'CODE_INVALID',
   'CODE_EXPIRED',
@@ -60,6 +64,23 @@ export const errorResponseSchema = z.object({
         'Only with `RESEND_TOO_SOON` and `TOO_MANY_ATTEMPTS`: how many seconds to wait before trying again.',
       example: 42,
     }),
+    invitedEmail: z.string().optional().meta({
+      description: 'Only with `INVITATION_EMAIL_MISMATCH`: the email that was invited.',
+      example: 'omar@example.com',
+    }),
+    company: z
+      .object({
+        id: z.uuid().meta({
+          description: "The company's id.",
+          example: '0197a3c9-e210-7d8b-8a4f-6b1c2d3e4f50',
+        }),
+        name: z.string().meta({ description: "The company's name.", example: 'Nasaq Software' }),
+      })
+      .optional()
+      .meta({
+        description:
+          'Only with `ALREADY_MEMBER` for the signed-in person themselves: the company that they are in.',
+      }),
   }),
 });
 

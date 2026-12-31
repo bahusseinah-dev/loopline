@@ -4,15 +4,16 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
 import { PasswordField } from '@/components/password-field.tsx';
 import { SubmitButton } from '@/components/submit-button.tsx';
 import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
-import { firstPageFor } from './first-page.ts';
+import { AfterSignIn } from './after-sign-in.tsx';
 import { readFormState, type FormState } from './form-state.ts';
+import { InvitedBox } from './invited-box.tsx';
 import { forgetSessionEnded, hasSessionEnded } from './session.ts';
 import { useCurrentUser } from './use-current-user.ts';
 import { useSignIn } from './use-sign-in.ts';
@@ -37,10 +38,10 @@ export function SignInPage() {
   const typedEmail = useWatch({ control, name: 'email' });
 
   // Also the way out on a known device, because useSignIn saves the user.
-  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
+  if (user) return <AfterSignIn user={user} entered={entered} />;
 
   async function openCodePage(email: string) {
-    const state: FormState = { email, returnTo: entered.returnTo };
+    const state: FormState = { email, returnTo: entered.returnTo, invited: entered.invited };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-in', { replace: true, state });
     await navigate('/sign-in/code', { state });
@@ -87,6 +88,7 @@ export function SignInPage() {
         className="mt-5.5 flex flex-col gap-5"
       >
         {box !== undefined && <ErrorBox>{box}</ErrorBox>}
+        <InvitedBox entered={entered} form="signIn" />
         <FormField
           label={t('signIn.email')}
           error={formState.errors.email && t('errors.emailInvalid')}
@@ -110,7 +112,13 @@ export function SignInPage() {
         <p className="text-[15px]">
           <Link
             to="/password-reset"
-            state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
+            state={
+              {
+                email: typedEmail,
+                returnTo: entered.returnTo,
+                invited: entered.invited,
+              } satisfies FormState
+            }
             className="text-link font-medium underline underline-offset-4"
           >
             {t('signIn.forgotPassword')}
@@ -127,7 +135,13 @@ export function SignInPage() {
         {t('signIn.noAccount')}{' '}
         <Link
           to="/sign-up"
-          state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
+          state={
+            {
+              email: typedEmail,
+              returnTo: entered.returnTo,
+              invited: entered.invited,
+            } satisfies FormState
+          }
           className="text-link font-medium underline underline-offset-4"
         >
           {t('signIn.createAccount')}

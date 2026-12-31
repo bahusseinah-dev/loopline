@@ -31,6 +31,25 @@ export function createRequireUser(sessions: SessionService): RequestHandler {
   };
 }
 
+/**
+ * For a route that also answers somebody who is not signed in: undefined then, also when the
+ * session is over. Only for reading. It does not look at the header above.
+ */
+export function createFindUser(
+  sessions: SessionService,
+): (req: Request) => Promise<SignedInUser | undefined> {
+  return async (req) => {
+    const token = readAuthCookie(req, 'loopline_session');
+    if (token === undefined) return undefined;
+    try {
+      return await sessions.requireSessionUser(token);
+    } catch (error) {
+      if (error instanceof AppError && error.code === 'UNAUTHENTICATED') return undefined;
+      throw error;
+    }
+  };
+}
+
 export function currentUser(req: Request): SignedInUser {
   if (req.user === undefined) throw new Error('this route needs the requireUser middleware');
   return req.user;

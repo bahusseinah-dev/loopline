@@ -3,7 +3,12 @@ import type { Tx } from '../../db/client.ts';
 import { activityLog, type TenantId } from '../../db/schema.ts';
 
 /** From the list in docs/diagrams/use-case-descriptions.md. Each use case adds its own. */
-export type ActivityAction = 'invitation_sent' | 'invitation_resent';
+export type ActivityAction =
+  | 'invitation_sent'
+  | 'invitation_resent'
+  | 'invitation_accepted'
+  | 'invitation_declined'
+  | 'team_member_added';
 
 /** Every email with an invitation wrote one of these. Both count towards the limits (D167). */
 export const INVITING: ActivityAction[] = ['invitation_sent', 'invitation_resent'];
@@ -16,10 +21,13 @@ export async function insertActivity(
     ...activity
   }: {
     tenantId: TenantId;
-    /** The membership of the person who did it. */
-    actorId: string;
+    /**
+     * The membership of the person who did it. Null when they have none: somebody who declines an
+     * invitation never was in the company (D172).
+     */
+    actorId: string | null;
     action: ActivityAction;
-    targetType: 'invitation';
+    targetType: 'invitation' | 'membership';
     targetId: string;
     /** When it is about a team, so that its Scrum Master can see it (D92). */
     teamId: string | null;

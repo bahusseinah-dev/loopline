@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Outlet, useNavigate } from 'react-router';
+import { Navigate, Outlet } from 'react-router';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { LoadStatus } from '@/components/load-status.tsx';
 import { Button } from '@/components/ui/button.tsx';
@@ -10,6 +10,7 @@ import { forgetUserChanged, hasUserChanged } from '@/features/accounts/session.t
 import { useCurrentUser } from '@/features/accounts/use-current-user.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { useCompany, useCompanyId } from './use-company.ts';
+import { useGoHome } from './use-go-home.ts';
 
 /**
  * Around every page inside a company, and inside RequireUser. It only decides what is shown: the
@@ -34,22 +35,14 @@ export function RequireCompany() {
 function NotAMember({ user }: { user: User }) {
   const { t } = useTranslation(['companies', 'common']);
   const { t: tCommon } = useTranslation();
-  const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { refetch } = useCurrentUser();
-  const [error, setError] = useState<Error | null>(null);
+  // Asks first: the company that we remember for this user can be the one that is over.
+  const { goHome, error } = useGoHome();
   // A form in the company was refused, because this user signed in from another tab (D147).
   const [userChanged] = useState(() => hasUserChanged(queryClient));
   useEffect(() => {
     forgetUserChanged(queryClient);
   }, [queryClient]);
-
-  async function goHome() {
-    // Asks first: the company that we remember for this user can be the one that is over.
-    const answer = await refetch();
-    setError(answer.error);
-    if (answer.isSuccess) await navigate('/');
-  }
 
   return (
     <div className="mx-auto max-w-128 pt-4">

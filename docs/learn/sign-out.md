@@ -102,7 +102,10 @@ sequenceDiagram
       apiRequest(signOutResponseSchema, '/api/auth/sign-out', { method: 'POST', userId: null }),
     onSuccess: async (_answer, user) => {
       tellOtherTabs(user.id);
+      // The next person in this tab must not get it.
+      if (!toAnswerInvitation) forgetInvitation();
       await leaveSession(queryClient, user.id);
+      if (toAnswerInvitation) return;
       // Most pages leave by themselves (RequireUser). The not-found page does not.
       await navigate('/sign-in', { replace: true });
     },
@@ -110,6 +113,7 @@ sequenceDiagram
 
 - لا نرسل من هو المستخدم. الخادم يعرفه من الـ cookie. لذلك `userId` هنا `null`.
 - كل شيء مهم داخل `onSuccess`، أي بعد جواب الخادم.
+- `forgetInvitation` تنسى رابط الدعوة المفتوحة، حتى لا يراها الشخص التالي. و`toAnswerInvitation` حالة واحدة فقط: من يخرج ليدخل بالإيميل المدعو، فتبقى دعوته.
 - `tellOtherTabs` و`leaveSession` نشرحهما في القسمين 4.4 و4.5.
 
 **لماذا لا نخرج في الواجهة فورًا، ثم نرسل الطلب؟** لأن الـ cookie فيها `httpOnly`، فكود الصفحة لا يستطيع حذفها. الخادم وحده يستطيع. لو فتحنا صفحة الدخول ثم فشل الطلب، لظن المستخدم أنه خرج، وتحديث واحد للصفحة يعيده إلى حسابه. وهذا خطر على جهاز مشترك.

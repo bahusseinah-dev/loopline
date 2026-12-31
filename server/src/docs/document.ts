@@ -17,7 +17,7 @@ export const TAGS = {
   Password: 'Resetting a forgotten password, and changing one.',
   Profile: 'The name and the specialties of the signed-in person.',
   Companies: 'Creating a company, and reading the current one.',
-  Invitations: 'Inviting people to a company.',
+  Invitations: 'Inviting people to a company, and answering an invitation.',
   Health: 'For the people who run the server. Not for the app.',
 };
 
@@ -34,7 +34,10 @@ export type AnswerDoc = {
 /** What a developer reads about one route. Every route has one: `docs.test.ts` checks it. */
 export type RouteDoc = {
   method: 'get' | 'post' | 'put';
+  /** As in the code, for example `/api/received-invitations/:id/accept`. */
   path: `/${string}`;
+  /** One text field for each `:name` in the path. */
+  params?: z.ZodObject;
   tag: keyof typeof TAGS;
   summary: string;
   /** What it does and when to call it. */
@@ -108,6 +111,10 @@ function fieldRows(schema: JsonSchema, prefix = ''): Row[] {
       for (const inner of fieldRows(field, `${path}.`)) {
         rows.set(inner.path, { ...inner, required: inner.required && required });
       }
+      // A list of objects: `invitations[].id`.
+      for (const inner of field.items ? fieldRows(field.items, `${path}[].`) : []) {
+        rows.set(inner.path, inner);
+      }
     }
   }
   return [...rows.values()];
@@ -122,7 +129,8 @@ export function bodyExample(body: z.ZodObject): Record<string, unknown> {
   return Object.fromEntries(fieldsOf(body).map(({ path, example }) => [path, example]));
 }
 
-export function errorExample({ code, fields, retryAfterSeconds }: ErrorDoc): ErrorResponse {
+export function errorExample(error: ErrorDoc): ErrorResponse {
+  const { code, fields, retryAfterSeconds, invitedEmail, company } = error;
   const requestId = '7b0c3f0e-4a55-4f3f-9a59-0c1c7c1f2a11';
   return {
     error: {
@@ -130,6 +138,8 @@ export function errorExample({ code, fields, retryAfterSeconds }: ErrorDoc): Err
       requestId,
       ...(fields && { fields }),
       ...(retryAfterSeconds !== undefined && { retryAfterSeconds }),
+      ...(invitedEmail !== undefined && { invitedEmail }),
+      ...(company && { company }),
     },
   };
 }
@@ -159,6 +169,15 @@ const ACCESS: Record<RouteDoc['access'], string> = {
 function routeText(doc: RouteDoc): string {
   const parts = [doc.description, `**Who can call it:** ${ACCESS[doc.access]}`];
   parts.push(`**Cookies:** ${doc.cookies}`);
+
+  if (doc.params) {
+    const rows = fieldsOf(doc.params).map(({ path, description, example }) => [
+      `\`${path}\``,
+      description,
+      `\`${String(example)}\``,
+    ]);
+    parts.push('### In the address', table(['Part', 'Meaning', 'Example'], rows));
+  }
 
   if (doc.body) {
     const rows = fieldsOf(doc.body).map(({ path, description, required, example }) => [
@@ -245,6 +264,9 @@ function responsesOf(doc: RouteDoc) {
   ]) as Parameters<OpenAPIRegistry['registerPath']>[0]['responses'];
 }
 
+/** Express writes `:id`, and OpenAPI `{id}`. */
+const openApiPath = (path: string) => path.replaceAll(/:(\w+)/g, '{$1}');
+
 /** The whole API as an OpenAPI 3.1 document. */
 export function buildDocument(docs: readonly RouteDoc[]) {
   const registry = new OpenAPIRegistry();
@@ -252,12 +274,13 @@ export function buildDocument(docs: readonly RouteDoc[]) {
     const headers = headersOf(doc.access);
     registry.registerPath({
       method: doc.method,
-      path: doc.path,
+      path: openApiPath(doc.path),
       tags: [doc.tag],
       summary: doc.summary,
       description: routeText(doc),
       request: {
         ...(headers && { headers }),
+        ...(doc.params && { params: doc.params }),
         ...(doc.body && {
           body: {
             required: true,
@@ -279,7 +302,7 @@ export function buildDocument(docs: readonly RouteDoc[]) {
 
   for (const { method, path, body } of docs) {
     if (body === undefined) continue;
-    const requestBody = document.paths?.[path]?.[method]?.requestBody;
+    const requestBody = document.paths?.[openApiPath(path)]?.[method]?.requestBody;
     if (requestBody === undefined || !('content' in requestBody)) continue;
     const generated = requestBody.content['application/json']?.schema;
     if (generated) correctRules(generated, zodRules(body));

@@ -70,6 +70,6 @@ export const invitationDocs: RouteDoc[] = [
       },
       SERVER_FAILED,
     ],
-    next: 'Nothing yet. Accepting an invitation, the list, and sending one again will be added here when they are built.',
+    next: 'Nothing for the person who invites. The list, cancelling and sending again will be added here when they are built. The invited person continues with `POST /api/received-invitations/open`.',
   },
 ];

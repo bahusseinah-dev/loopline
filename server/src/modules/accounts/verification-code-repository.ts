@@ -66,8 +66,11 @@ export async function lockOwner(tx: Tx, owner: CodeOwner): Promise<Recipient | u
 }
 
 /** The account with this email, in any letter case (D33). */
-export async function findAccountByEmail(tx: Tx, email: string): Promise<Recipient | undefined> {
-  const [user] = await tx
+export async function findAccountByEmail(
+  db: Pick<Db, 'select'>,
+  email: string,
+): Promise<Recipient | undefined> {
+  const [user] = await db
     .select({ email: users.email, locale: users.locale })
     .from(users)
     .where(eq(sql`lower(${users.email})`, sql`lower(${email})`));

@@ -12,6 +12,8 @@ import { SignUpCodePage } from '@/features/accounts/sign-up-code-page.tsx';
 import { SignUpPage } from '@/features/accounts/sign-up-page.tsx';
 import { CompanyLayout } from '@/features/companies/company-layout.tsx';
 import { CreateCompanyPage } from '@/features/companies/create-company-page.tsx';
+import { InvitationLinkPage } from '@/features/companies/invitation-link-page.tsx';
+import { InvitationPage } from '@/features/companies/invitation-page.tsx';
 import { RequireCompany } from '@/features/companies/require-company.tsx';
 import { StartPage } from '@/features/companies/start-page.tsx';
 import { WelcomePage } from '@/features/companies/welcome-page.tsx';
@@ -61,8 +63,12 @@ export const routes: RouteObject[] = [
           // Not a company with the id "new": React Router prefers the address without a parameter.
           { path: '/companies/new', Component: CreateCompanyPage },
           { path: '/profile', Component: FirstProfilePage },
+          { path: '/invitations/:invitationId', Component: InvitationPage },
         ],
       },
+      // For the person who was invited, also before they sign in. The company's own list of
+      // invitations is a page of the company, under /companies/<id>.
+      { path: '/invitations', Component: InvitationLinkPage },
       // Matches any address that no other route matched.
       { path: '*', Component: NotFoundPage },
     ],

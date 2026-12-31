@@ -92,6 +92,7 @@ beforeEach(() => {
   vi.stubGlobal('fetch', (path: string) => {
     const name = path.replace('/api/auth/', '').replace('/api/', '');
     if (name === 'sign-in') return server.signIn();
+    if (name === 'received-invitations') return success({ invitations: [] })();
     if (name in server) return server[name as keyof typeof server]();
     throw new Error(`unexpected request to ${path}`);
   });

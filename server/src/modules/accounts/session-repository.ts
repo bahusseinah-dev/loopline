@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
+import { and, eq, gt, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
 import { sessions, trustedDevices, users, type TenantId } from '../../db/schema.ts';
 import { companyToOpen } from '../companies/across-companies.ts';
@@ -111,4 +111,19 @@ export async function findSessionUser(
       ),
     );
   return user;
+}
+
+/**
+ * The email of this account, only if its owner proved that it is theirs. Every account of today
+ * did, but the column allows one that did not, and an invitation must not open for it (D38).
+ */
+export async function findVerifiedEmail(
+  db: Pick<Db, 'select'>,
+  userId: string,
+): Promise<string | undefined> {
+  const [user] = await db
+    .select({ email: users.email })
+    .from(users)
+    .where(and(eq(users.id, userId), isNotNull(users.emailVerifiedAt)));
+  return user?.email;
 }

@@ -23,7 +23,7 @@ describe('the choice page', () => {
       title: 'How do you want to start?',
       create: /^Create a company/,
       invitation: /^I have an invitation/,
-      how: 'Your company sends the invitation by email. Open the link in it to join.',
+      how: 'Someone in the company sends you the invitation by email. Open the link in it to join.',
       email: 'It must be sent to sara@example.com, the email of this account.',
     },
     {
@@ -31,7 +31,7 @@ describe('the choice page', () => {
       title: 'كيف تريد أن تبدأ؟',
       create: /^أنشئ شركة/,
       invitation: /^لديّ دعوة/,
-      how: 'تصل الدعوة إلى إيميلك من مدير الشركة. افتح الرابط الموجود فيها لتنضم.',
+      how: 'تصلك الدعوة على إيميلك من شخص في الشركة. افتح الرابط الموجود فيها لتنضم.',
       email: 'يجب أن تكون الدعوة مرسلة إلى sara@example.com، وهو إيميل حسابك.',
     },
   ])('explains the invitation in place, and sends nothing ($browser)', async (text) => {

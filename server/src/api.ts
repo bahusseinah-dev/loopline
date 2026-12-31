@@ -7,6 +7,7 @@ export function createApiRouter(options: {
   authRouter: Router;
   profileRouter: Router;
   companiesRouter: Router;
+  receivedInvitationsRouter: Router;
   companyArea: Router;
   docsRouter?: Router | undefined;
 }): Router {
@@ -15,6 +16,7 @@ export function createApiRouter(options: {
   router.use('/auth', options.authRouter);
   router.use('/profile', options.profileRouter);
   router.use('/companies', options.companiesRouter);
+  router.use('/received-invitations', options.receivedInvitationsRouter);
   router.use(options.companyArea);
 
   if (options.docsRouter) router.use('/docs', options.docsRouter);

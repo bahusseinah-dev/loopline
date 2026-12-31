@@ -14,9 +14,9 @@ The page of your company then opens, and says "Welcome to" and its name.
 
 ## "I have an invitation"
 
-This explains how to join a company that already exists. The company sends the invitation to your email, and it must be the email of your account. The page shows which one that is.
+This explains how to join a company that already exists. Somebody in the company sends the invitation to your email, and it must be the email of your account. The page shows which one that is.
 
-Invitations are not available yet. Until then, the button only explains.
+If an invitation is already waiting for you, the page "You have an invitation" opens instead, and shows it first.
 
 ## The pages of your company
 

@@ -957,7 +957,7 @@ erDiagram
 |---|---|---|---|
 | `id` | uuid | PK |  |
 | `tenant_id` | uuid | FK → `companies`؛ إجباري |  |
-| `actor_id` | uuid | FK → `memberships` | فارغ = النظام |
+| `actor_id` | uuid | FK → `memberships` | فارغ = النظام، أو مدعو رفض الدعوة فليست له عضوية (القرار 172) |
 | `action` | text | إجباري | من قائمة ثابتة في الكود |
 | `target_type` | text | إجباري |  |
 | `target_id` | uuid | إجباري |  |
