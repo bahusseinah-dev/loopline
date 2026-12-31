@@ -1,6 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { eq, sql, type SQL } from 'drizzle-orm';
-import { DatabaseError } from 'pg';
+import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from './client.ts';
 import {
@@ -17,6 +16,7 @@ import {
   verificationCodes,
   type TenantId,
 } from './schema.ts';
+import { insertRow, refusal, type Row } from './sql-test-utils.ts';
 import { openTestDatabase, withRollback, type Tx } from './test-database.ts';
 
 const UUID_V7 = /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
@@ -103,29 +103,6 @@ async function addRefs(tx: Tx): Promise<Refs> {
     resetAttemptId: await addResetAttempt(tx),
     companyId: await addCompany(tx),
   };
-}
-
-type Row = Record<string, unknown>;
-
-/** Plain SQL on purpose: it skips Drizzle's types and defaults, so only PostgreSQL can refuse. */
-function insertRow(table: string, row: Row): SQL {
-  const columns = Object.keys(row).map((name) => sql.identifier(name));
-  const values = Object.values(row).map((value) => sql`${value}`);
-  return sql`insert into ${sql.identifier(table)} (${sql.join(columns, sql`, `)})
-    values (${sql.join(values, sql`, `)})`;
-}
-
-/** Runs a statement that must fail, and returns what PostgreSQL said about it. */
-async function refusal(tx: Tx, statement: SQL): Promise<DatabaseError> {
-  try {
-    // A nested transaction, so the failure does not end the outer one.
-    await tx.transaction((nested) => nested.execute(statement));
-  } catch (error) {
-    const cause = error instanceof Error ? error.cause : undefined;
-    if (cause instanceof DatabaseError) return cause;
-    throw error;
-  }
-  throw new Error('PostgreSQL accepted a statement that it should refuse');
 }
 
 // One valid row per table, with only the columns that have no default. Each test below breaks
