@@ -32,6 +32,7 @@ flowchart LR
 | العنوان | لمن |
 |---|---|
 | `/api/...` | كل مسارات الـ API، مثل `/api/projects`. المسار المجهول يعيد `NOT_FOUND` بصيغة JSON |
+| `/api/docs/` | صفحة توثيق الـ API، ومعها `/api/docs/openapi.json`. في التطوير وDocker المحلي فقط (القرار 156) |
 | `/health` | فحص الخادم وقاعدة البيانات |
 | كل ما عدا ذلك | صفحات الواجهة، ولا تبدأ أي صفحة بـ `/api` |
 
@@ -87,12 +88,13 @@ flowchart LR
 | الإيميل | Nodemailer 11 محليًا | خلف واجهة واحدة (القرار 29)؛ ويأتي مع أنواع TypeScript ودون أي مكتبة أخرى |
 | الحماية | helmet، express-rate-limit | رؤوس أمان، وحد للمحاولات على الدخول والرموز |
 | قراءة الـ cookies | cookie-parser | Express يكتب الـ cookies لكنه لا يقرؤها |
+| توثيق الـ API | `@asteasolutions/zod-to-openapi` 9، `swagger-ui-express` 5 | الأولى تبني وثيقة OpenAPI من مخططات Zod نفسها، والثانية تعرضها صفحةً يُجرَّب منها كل طلب (القرار 156) |
 | السجل التقني | pino، pino-http، pino-pretty | سجلات منظمة؛ pino-http يربطها بـ Express ويسجّل كل طلب برقمه، وpino-pretty يجعلها مقروءة في أمر التطوير فقط، وخارجه تبقى JSON |
 | الاختبار | Vitest، Supertest، Playwright (`@playwright/test`) | وحدات، ثم API على PostgreSQL حقيقي، ثم الواجهة في متصفح حقيقي (القراران 97 و143) |
 | اختبار مكونات الواجهة | Testing Library (`react`، `dom`، `user-event`)، jsdom | تختبر الصفحة كما يستخدمها الناس، بالدور والاسم، دون متصفح حقيقي |
 | أسلوب الكود | ESLint مع `eslint-plugin-react-hooks`، Prettier | الأشيع؛ والإضافة تكشف أخطاء React الشائعة |
 | أمر التطوير | concurrently | يشغّل الخادم والواجهة بأمر واحد ويوقفهما معًا |
-| أنواع TypeScript | `@types/express`، `@types/cookie-parser`، `@types/supertest`، `@types/pg`، `@types/react`، `@types/react-dom` | أنواع فقط للتطوير، لا تدخل في التشغيل |
+| أنواع TypeScript | `@types/express`، `@types/cookie-parser`، `@types/supertest`، `@types/swagger-ui-express`، `@types/pg`، `@types/react`، `@types/react-dom` | أنواع فقط للتطوير، لا تدخل في التشغيل |
 
 ## يُؤجَّل
 

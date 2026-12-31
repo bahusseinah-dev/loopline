@@ -48,6 +48,7 @@ Talk to the owner in English, short and clear: plans, explanations and questions
 - **Logs:** never update or delete `change_log` or `activity_log`.
 - **Names:** use the names in the ERD and glossary. Database `snake_case`, TypeScript `camelCase`. A new domain term goes in the glossary first.
 - **Validation:** Zod schemas live in `shared/` and are used by both sides.
+- **API documentation:** a new route is documented in the same commit, in the `*-docs.ts` file of its area, and so is a new error or field. Compare every error with the code and the use case. A field's description and example are in `shared/`, in `.meta()`, always last. `docs.test.ts` fails for a route without documentation, but cannot see an error that only a service throws (D156).
 - **Errors:** services throw typed errors with the codes from the use case file. The client translates codes; the server never sends display text.
 - **Text:** no hard-coded UI strings. Use i18n keys. Use logical CSS classes (`ms-`, `pe-`, `text-start`), never left or right.
 - **Schema changes:** through a new Drizzle migration only. Never edit a migration that has been merged.
@@ -76,7 +77,7 @@ Each command is added by the task that needs it (task 1 adds `check`). Update th
 ```sh
 docker compose up -d     # PostgreSQL and Mailpit
 docker compose --profile app up -d --build  # the whole app in Docker, on http://127.0.0.1:8080, with a database of its own (D155). Stop: docker compose stop server web
-npm run dev              # server and web
+npm run dev              # server and web. API documentation: http://localhost:5173/api/docs/
 npm run db:generate      # write a migration from the changes in server/src/db/schema.ts
 npm run db:migrate       # apply migrations
 npm run check            # lint, types and tests; run before every commit. Needs PostgreSQL and Mailpit up

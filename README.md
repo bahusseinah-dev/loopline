@@ -81,6 +81,7 @@ when you see a line with `Local:   http://localhost:8080/`. Leave this terminal 
 | Address | What it is |
 |---|---|
 | <http://localhost:8080/sign-up> | Loopline. Create an account with any email address, also an invented one |
+| <http://localhost:8080/api/docs/> | The documentation of the API, for building an app on it. Its "Start here" explains the first steps, and you can try every request |
 | <http://localhost:8025> | Your emails. Loopline sends nothing to the internet: every email, with its 6-digit code, appears here |
 
 **Later**
@@ -125,7 +126,9 @@ npm run db:migrate       # create the tables
 npm run dev              # server and web
 ```
 
-Open <http://localhost:5173/sign-up>, and read the emails at <http://localhost:8025>.
+Open <http://localhost:5173/sign-up>, and read the emails at <http://localhost:8025>. The
+documentation of the API is at <http://localhost:5173/api/docs/>. It does not exist in a real
+deployment.
 
 **Both ways at once.** The whole app in Docker has a database of its own, `loopline_app`, so it never
 touches your development data. While `npm run dev` runs:

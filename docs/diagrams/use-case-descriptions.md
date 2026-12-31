@@ -29,7 +29,7 @@ A field that does not apply is left out.
 
 These apply to every use case and are not repeated below.
 
-**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. The page names the company in the `X-Company-Id` header of every request about a company, and the server checks the membership each time (D148). Signing out (UC07) needs no session.
+**G1. Check order.** Authenticated → active membership in the company → row belongs to that company → permission → preconditions → input validation. Stop at the first failure. The body is read before all of this, so one that cannot be read (malformed JSON, too large, or an unsupported charset or encoding) is `VALIDATION` even without a session. Only the check for another site comes earlier (D140). The page names the company in the `X-Company-Id` header of every request about a company, and the server checks the membership each time (D148). Signing out (UC07) needs no session.
 
 **G2. Tenant isolation.** Every query on a company-owned table filters by the current `tenant_id`. A row from another company returns `NOT_FOUND`, never `FORBIDDEN`, so its existence is not revealed (S2.1, S2.8).
 
@@ -66,7 +66,7 @@ These apply to every use case and are not repeated below.
 | `UNAUTHENTICATED` | 401 | No valid session |
 | `FORBIDDEN` | 403 | Signed in, but not allowed. Also a request that changes data and comes from another site; this is checked before anything else (D140) |
 | `NOT_FOUND` | 404 | Missing, deleted, or in another company |
-| `VALIDATION` | 400 (413 for a body that is too large) | Bad or missing input; names the field. Malformed JSON or a body that is too large has no field, so it names none |
+| `VALIDATION` | 400 (413 for a body that is too large, 415 for a charset or an encoding that the server does not support) | Bad or missing input; names the field. A body that cannot be read has no field, so it names none |
 | `PROJECT_ENDED` | 409 | Write inside an ended project |
 | `USER_CHANGED` | 409 | The page was opened for another person, and somebody else signed in from another tab since. Nothing is saved. Checked right after `UNAUTHENTICATED`, for every request that names the person in the `X-User-Id` header (D147) |
 | `NOT_A_MEMBER` | 403 | The signed-in user has no active membership in the company that the request names. The same answer for a company that does not exist, and for a missing or malformed `X-Company-Id`, so it does not reveal which companies exist (D148) |
@@ -84,11 +84,11 @@ These apply to every use case and are not repeated below.
 | Password reset attempt validity | 1 hour | D153 |
 | Session validity | 30 days, fixed. 1 minute for a session that a password change replaced | D139, D154 |
 | Sign-up emails per address | 5 per hour and 10 per day, in any letter case; failed emails do not count | D141 |
-| Sign-ups per IP | 20 per hour | D141 |
+| Sign-ups per IP | 20 per hour; a form refused with `VALIDATION` for a wrong field counts too | D141 |
 | New-device emails per account | 5 per hour and 10 per day, apart from sign-up emails; failed emails do not count | D144 |
 | Password reset emails per address | 5 per hour and 10 per day, with and without an account, apart from the other two; failed emails do not count | D153 |
-| Password reset requests per IP | 20 per hour | D153 |
-| Code resends per IP | 20 per hour, sign-up, sign-in and password reset together | D141, D144, D153 |
+| Password reset requests per IP | 20 per hour; a form refused with `VALIDATION` for a wrong field counts too | D153 |
+| Code resends per IP | 20 per hour, sign-up, sign-in and password reset together; refused ones count too, such as `RESEND_TOO_SOON` | D141, D144, D153 |
 | Failed code checks per IP | 30 per hour, sign-up, sign-in and password reset together; correct codes do not count | D141, D144, D153 |
 | Wrong passwords per IP | 20 per hour, signing in and changing the password together; correct ones do not count | D144, D154 |
 | Wrong passwords per email, from unknown devices | 30 per 15 minutes, in any letter case, with or without an account | D144 |

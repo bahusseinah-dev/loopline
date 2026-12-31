@@ -1,0 +1,69 @@
+import {
+  companyResponseSchema,
+  createCompanyRequestSchema,
+  createCompanyResponseSchema,
+} from '@loopline/shared';
+import type { RouteDoc } from '../../docs/document.ts';
+import {
+  NOT_IN_COMPANY,
+  OTHER_SITE,
+  SERVER_FAILED,
+  SIGNED_IN_ERRORS,
+  TOO_LARGE,
+  tooMany,
+  wrongFields,
+} from '../../docs/errors.ts';
+import { COMPANY, USER_WITH_COMPANY } from '../../docs/examples.ts';
+
+export const companyDocs: RouteDoc[] = [
+  {
+    method: 'post',
+    path: '/api/companies',
+    tag: 'Companies',
+    summary: 'Create a company',
+    description:
+      'Creates a company, and makes the signed-in person its `ceo`. Call it when `user.companyId` is `null`, or when the person wants another company. The new company becomes the one that opens first.\n\nSending the same name again within one minute creates nothing new and answers with the company that was just created. So after a lost connection it is safe to try once more.',
+    access: 'signed-in',
+    cookies: 'needs `loopline_session`.',
+    body: createCompanyRequestSchema,
+    answers: [
+      {
+        status: 201,
+        title: 'the company was created',
+        text: 'The company, and the person with it as `companyId`. Keep `company.id`: every request about the company needs it in `X-Company-Id`.',
+        schema: createCompanyResponseSchema,
+        examples: { created: { user: USER_WITH_COMPANY, company: COMPANY } },
+      },
+    ],
+    errors: [
+      wrongFields({ path: 'name', rule: 'too_small' }),
+      TOO_LARGE,
+      ...SIGNED_IN_ERRORS,
+      OTHER_SITE,
+      tooMany('This person created too many companies in the last 24 hours. Nothing was created.'),
+      SERVER_FAILED,
+    ],
+    next: '`PUT /api/profile` when `profileCompleted` is `false`. Otherwise `GET /api/company` with the new id.',
+  },
+  {
+    method: 'get',
+    path: '/api/company',
+    tag: 'Companies',
+    summary: 'Read the current company',
+    description:
+      'Returns the company in the header `X-Company-Id`, and the role of the signed-in person in it. Call it when the app opens a company.\n\nThe server checks on every request that the person is still in the company, so the app does not have to.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the company',
+        text: 'Show the name, and use `role` to decide what to offer. The server checks the permission again in any case.',
+        schema: companyResponseSchema,
+        examples: { company: COMPANY },
+      },
+    ],
+    errors: [...SIGNED_IN_ERRORS, NOT_IN_COMPANY, SERVER_FAILED],
+    next: 'Nothing yet. Teams, projects and tasks will be added here when they are built.',
+  },
+];

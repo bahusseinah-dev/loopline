@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { nameSchema, userResponseSchema } from './accounts.ts';
+import { NAME_RULES, nameSchema, userResponseSchema } from './accounts.ts';
 
 /**
  * The id of the company that a page works in, on every request about a company. Each tab names its
@@ -13,15 +13,26 @@ export const COMPANY_ROLES = ['ceo', 'employee'] as const;
 
 /** GET /api/company: the current company, and the role of the signed-in user in it. */
 export const companyResponseSchema = z.object({
-  id: z.uuid(),
-  name: z.string(),
-  role: z.enum(COMPANY_ROLES),
+  id: z.uuid().meta({
+    description: "The company's id. Send it in the header `X-Company-Id`.",
+    example: '0197a3c9-e210-7d8b-8a4f-6b1c2d3e4f50',
+  }),
+  name: z.string().meta({ description: "The company's name.", example: 'Nasaq Software' }),
+  role: z.enum(COMPANY_ROLES).meta({
+    description: 'What the signed-in user is in this company: `ceo` or `employee`.',
+    example: 'ceo',
+  }),
 });
 
 export type CompanyResponse = z.infer<typeof companyResponseSchema>;
 
 /** POST /api/companies */
-export const createCompanyRequestSchema = z.object({ name: nameSchema });
+export const createCompanyRequestSchema = z.object({
+  name: nameSchema.meta({
+    description: `The company's name. ${NAME_RULES} Two companies can have the same name.`,
+    example: 'Nasaq Software',
+  }),
+});
 
 export type CreateCompanyRequest = z.infer<typeof createCompanyRequestSchema>;
 

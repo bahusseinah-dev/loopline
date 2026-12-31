@@ -67,6 +67,11 @@ const passwordReset = createPasswordResetService({
   emailService,
 });
 const passwordChange = createPasswordChangeService({ db, sessions, emailService });
+// Loaded only here, so in production the page does not exist and its packages are never loaded.
+const docsRouter =
+  config.nodeEnv === 'development'
+    ? (await import('./docs/docs-router.ts')).createDocsRouter()
+    : undefined;
 const app = createApp({
   logger,
   checkDatabase: database.check,
@@ -82,6 +87,7 @@ const app = createApp({
   profileRouter: createProfileRouter({ profiles: createProfileService({ db }), sessions }),
   companiesRouter: createCompaniesRouter({ companies, sessions }),
   companyArea: createCompanyArea({ companies, sessions }),
+  docsRouter,
 });
 
 const server = app.listen(config.port, config.host, (error) => {
