@@ -1,4 +1,12 @@
-export type EmailContent = { subject: string; html: string; text: string };
+export type EmailContent = {
+  subject: string;
+  html: string;
+  text: string;
+  /** The name that people see as the sender. The address stays ours (D39). */
+  fromName?: string;
+  /** Who gets the answer, when somebody replies. */
+  replyTo?: string;
+};
 
 export type EmailMessage = EmailContent & { to: string };
 

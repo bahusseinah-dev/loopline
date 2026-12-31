@@ -11,7 +11,9 @@ export type EmailTemplate =
   | 'password_reset_code'
   | 'account_exists'
   | 'no_account'
-  | 'password_changed';
+  | 'password_changed'
+  | 'invitation_new'
+  | 'invitation_account';
 
 export async function insertPendingEmail(
   db: EmailDb,

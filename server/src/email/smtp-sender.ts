@@ -15,6 +15,9 @@ export function createSmtpSender(options: {
   port: number;
   from: string;
 }): EmailSender {
+  // EMAIL_FROM is a bare address, or a name with the address in angle brackets.
+  const fromAddress = /<([^<>]+)>$/.exec(options.from)?.[1] ?? options.from;
+
   // Nodemailer's `logger` and `debug` stay off: debug prints the whole message.
   const transport = createTransport({
     host: options.host,
@@ -28,8 +31,14 @@ export function createSmtpSender(options: {
     send: async (message, signal) => {
       try {
         await transport.sendMail({
-          from: options.from,
-          // An object, not a string: a string is parsed as a list and could name two people.
+          // Objects, not strings: a string is parsed as a list and could name two people.
+          from:
+            message.fromName === undefined
+              ? options.from
+              : { name: message.fromName, address: fromAddress },
+          ...(message.replyTo !== undefined && {
+            replyTo: { name: '', address: message.replyTo },
+          }),
           to: { name: '', address: message.to },
           subject: message.subject,
           html: message.html,

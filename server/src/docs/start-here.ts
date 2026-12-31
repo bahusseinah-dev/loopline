@@ -109,10 +109,11 @@ The \`rule\` of a field is one of these:
 | \`invalid_value\` | Not one of the allowed values |
 | \`too_common\` | A password that many people use |
 | \`same_as_current\` | The new password is the current one |
+| \`archived\` | A team that is archived |
 
 Every field is \`invalid_type\` when the header \`Content-Type: application/json\` is missing. A body that is not in UTF-8, or is compressed in a way that the server does not know, is \`VALIDATION\` with the status 415. \`dio\` sends both correctly.
 
-The server checks a request in this order and answers with the first problem: another website, broken JSON, signed in, the company, the limits, the fields.
+The server checks a request in this order and answers with the first problem: another website, broken JSON, signed in, the company, the limits, the fields. A request that explains another order says so.
 
 ## The emailed code
 

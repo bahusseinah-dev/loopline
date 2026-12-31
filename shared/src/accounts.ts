@@ -25,7 +25,7 @@ const personNameSchema = nameSchema.meta({
   example: 'Sara Ali',
 });
 
-const emailSchema = z
+export const emailSchema = z
   .string()
   .trim()
   .pipe(z.email().max(EMAIL_MAX_LENGTH))

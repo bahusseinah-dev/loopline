@@ -53,6 +53,18 @@ if [ "$step" = first ]; then
   me=$(curl -fsS -b "$folder/cookies" "$app/api/auth/me" | jq -r '.user.email')
   [ "$me" = "$email" ] || fail 'nobody is signed in after the code'
 
+  # The link of an invitation must open this app, also with another APP_PORT.
+  invited="invited-$email"
+  company=$(curl -fsS -b "$folder/cookies" -H 'Content-Type: application/json' \
+    -d '{"name":"Nasaq"}' "$app/api/companies" | jq -r '.company.id')
+  curl -fsS -o /dev/null -b "$folder/cookies" -H 'Content-Type: application/json' \
+    -H "X-Company-Id: $company" -d "{\"email\":\"$invited\",\"role\":\"employee\"}" \
+    "$app/api/invitations" || fail 'the invitation was not sent'
+  id=$(curl -sS --get --data-urlencode "query=to:\"$invited\"" "$mailpit/api/v1/search" |
+    jq -r '.messages[0].ID // empty')
+  curl -sS "$mailpit/api/v1/message/$id" | jq -r '.Text' | tr -d '\r' |
+    grep -q "^http://localhost:${APP_PORT:-8080}/invitations#" || fail 'the link opens another address'
+
   status=$(curl -sS -o /dev/null -w '%{http_code}' -X POST -b "$folder/cookies" \
     -H 'Origin: http://other.example' "$app/api/auth/sign-out")
   [ "$status" = 403 ] || fail "a request from another site answered $status and not 403"

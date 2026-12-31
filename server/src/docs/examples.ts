@@ -1,4 +1,4 @@
-import type { CompanyResponse, UserResponse } from '@loopline/shared';
+import type { CompanyResponse, InvitationResponse, UserResponse } from '@loopline/shared';
 
 // The same person and the same company on the whole page, so a reader can follow them.
 
@@ -17,6 +17,14 @@ export const COMPANY = {
   name: 'Nasaq Software',
   role: 'ceo',
 } satisfies CompanyResponse;
+
+export const INVITATION = {
+  id: '0197a3d5-7a8b-7c9d-8e0f-1a2b3c4d5e6f',
+  email: 'omar@example.com',
+  role: 'employee',
+  teamId: null,
+  expiresAt: '2027-01-07T09:30:00.000Z',
+} satisfies InvitationResponse;
 
 /** After creating the company. */
 export const USER_WITH_COMPANY = { ...NEW_USER, companyId: COMPANY.id };

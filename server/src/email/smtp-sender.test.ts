@@ -3,6 +3,7 @@ import { createServer, type AddressInfo, type Server, type Socket } from 'node:n
 import { beforeAll, describe, expect, inject, it, vi } from 'vitest';
 import { z } from 'zod';
 import { renderCodeEmail } from './code-email.ts';
+import { renderInvitationEmail } from './invitation-email.ts';
 import { EmailSendError } from './email-sender.ts';
 import { createSmtpSender } from './smtp-sender.ts';
 
@@ -14,6 +15,8 @@ const searchSchema = z.object({ messages: z.array(z.object({ ID: z.string() })) 
 const messageSchema = z.object({
   From: z.object({ Name: z.string(), Address: z.string() }),
   To: z.array(z.object({ Address: z.string() })),
+  ReplyTo: z.array(z.object({ Address: z.string() })),
+  Bcc: z.array(z.unknown()),
   Subject: z.string(),
   HTML: z.string(),
   Text: z.string(),
@@ -64,6 +67,48 @@ describe('SMTP sender with the real Mailpit', () => {
     expect(received.Subject).toBe(content.subject);
     expect(lines(received.HTML)).toBe(lines(content.html));
     expect(lines(received.Text)).toBe(lines(content.text));
+  });
+
+  it.each(['ar', 'en'] as const)(
+    'delivers the invitation, from the inviter (%s)',
+    async (locale) => {
+      const to = `test-${randomUUID()}@example.com`;
+      const content = renderInvitationEmail({
+        kind: 'new',
+        locale,
+        // What the rules for names refuse, in case it ever gets here.
+        inviter: {
+          name: 'سارة "S" <x@evil.example>\r\nBcc: y@evil.example',
+          email: 'sara@example.com',
+        },
+        companyName: 'Nasaq\r\nBcc: z@evil.example',
+        message: 'Hello\nOmar',
+        link: 'https://app.loopline.test/invitations#token',
+      });
+      const sender = createSmtpSender({ host: mailpit.host, port: mailpit.smtpPort, from: FROM });
+
+      await sender.send({ ...content, to }, AbortSignal.timeout(2_500));
+
+      const received = await readFromMailpit(to);
+      expect(received.From).toEqual({ Name: content.fromName, Address: 'no-reply@loopline.test' });
+      expect(received.ReplyTo.map((person) => person.Address)).toEqual(['sara@example.com']);
+      expect(received.To.map((person) => person.Address)).toEqual([to]);
+      expect(received.Bcc).toEqual([]);
+      expect(received.Subject).toBe(content.subject);
+      expect(lines(received.HTML)).toBe(lines(content.html));
+      expect(lines(received.Text)).toBe(lines(content.text));
+    },
+  );
+
+  it('takes the address out of a sender without a name too', async () => {
+    const to = `test-${randomUUID()}@example.com`;
+    const content = { subject: 'Hello', html: '<p>Hello</p>', text: 'Hello', fromName: 'Sara' };
+    const from = 'no-reply@loopline.test';
+    const sender = createSmtpSender({ host: mailpit.host, port: mailpit.smtpPort, from });
+
+    await sender.send({ ...content, to }, AbortSignal.timeout(2_500));
+
+    expect((await readFromMailpit(to)).From).toEqual({ Name: 'Sara', Address: from });
   });
 });
 

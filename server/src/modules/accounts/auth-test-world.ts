@@ -8,6 +8,11 @@ import { createMemoryLogger } from '../../test-utils.ts';
 import { createCompanyArea } from '../companies/company-area.ts';
 import { createCompaniesRouter } from '../companies/company-routes.ts';
 import { createCompanyService } from '../companies/company-service.ts';
+import { INVITATION_LIMITS, type InvitationLimits } from '../companies/invitation-limits.ts';
+import {
+  createInvitationService,
+  type InvitationService,
+} from '../companies/invitation-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import {
@@ -30,6 +35,9 @@ export const SARA: SignUpInput = {
 };
 export const OTHER: SignUpInput = { ...SARA, name: 'Somebody', password: 'another long secret' };
 
+/** Made up for the tests. */
+export const APP_URL = 'https://app.loopline.test';
+
 export type World = {
   app: Express;
   /** A second server on the same database, as after a restart. */
@@ -40,6 +48,7 @@ export type World = {
   passwordChangeService: PasswordChangeService;
   sessions: SessionService;
   profiles: ProfileService;
+  invitations: InvitationService;
   sent: EmailMessage[];
   log: () => string;
   advance: (ms: number) => void;
@@ -67,6 +76,7 @@ export async function inAuthWorld(
   options: {
     secureCookies?: boolean;
     limits?: Partial<Limits>;
+    invitationLimits?: Partial<InvitationLimits>;
     trustProxyHops?: number;
     /** Routes inside a company that only this test has. */
     companyRouters?: Record<`/${string}`, Router>;
@@ -122,6 +132,13 @@ export async function inAuthWorld(
     });
     const profiles = createProfileService({ db, now });
     const companies = createCompanyService({ db, now });
+    const invitations = createInvitationService({
+      db,
+      emailService,
+      appUrl: APP_URL,
+      limits: { ...INVITATION_LIMITS, ...options.invitationLimits },
+      now,
+    });
     const startServer = () =>
       createApp({
         logger,
@@ -140,6 +157,7 @@ export async function inAuthWorld(
         companiesRouter: createCompaniesRouter({ companies, sessions }),
         companyArea: createCompanyArea({
           companies,
+          invitations,
           sessions,
           testRouters: options.companyRouters ?? {},
         }),
@@ -154,6 +172,7 @@ export async function inAuthWorld(
       passwordChangeService,
       sessions,
       profiles,
+      invitations,
       sent,
       log: () => JSON.stringify(lines()),
       advance: (ms) => {

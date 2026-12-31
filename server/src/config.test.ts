@@ -9,7 +9,8 @@ const EMAIL = {
 };
 // Made up for this file. Tests never read the real one from .env.
 const VERIFICATION_CODE_SECRET = 'fake-secret-for-tests-only-0123456789';
-const REQUIRED = { DATABASE_URL, VERIFICATION_CODE_SECRET, ...EMAIL };
+const APP_URL = 'http://localhost:5173';
+const REQUIRED = { DATABASE_URL, VERIFICATION_CODE_SECRET, APP_URL, ...EMAIL };
 const emailConfig = {
   smtpHost: '127.0.0.1',
   smtpPort: 1025,
@@ -35,6 +36,7 @@ describe('loadConfig', () => {
       logLevel: 'warn',
       databaseUrl: DATABASE_URL,
       verificationCodeSecret: VERIFICATION_CODE_SECRET,
+      appUrl: APP_URL,
       ...emailConfig,
     });
   });
@@ -48,6 +50,7 @@ describe('loadConfig', () => {
       logLevel: 'info',
       databaseUrl: DATABASE_URL,
       verificationCodeSecret: VERIFICATION_CODE_SECRET,
+      appUrl: APP_URL,
       ...emailConfig,
     });
   });
@@ -106,6 +109,33 @@ describe('loadConfig', () => {
       expect(message).not.toContain('only-31');
     },
   );
+
+  it.each([
+    ['http://localhost:5173', 'http://localhost:5173'],
+    ['https://loopline.example/', 'https://loopline.example'],
+    // As in Docker with APP_PORT=80.
+    ['http://localhost:80', 'http://localhost'],
+  ])('reads %j as APP_URL %j', (url, appUrl) => {
+    const config = loadConfig({ NODE_ENV: 'production', ...REQUIRED, APP_URL: url });
+    expect(config.appUrl).toBe(appUrl);
+  });
+
+  it.each([
+    undefined,
+    '',
+    'localhost:5173',
+    'ftp://loopline.example',
+    'javascript:alert(1)',
+    'https://loopline.example/app',
+    'https://loopline.example/?a=1',
+    'https://loopline.example/#a',
+    'https://user:hunter2@loopline.example',
+  ])('refuses %j as APP_URL without printing it', (url) => {
+    const load = () => loadConfig({ NODE_ENV: 'production', ...REQUIRED, APP_URL: url });
+    expect(load).toThrow(ConfigError);
+    expect(load).toThrow(/APP_URL/);
+    expect(load).not.toThrow(/hunter2/);
+  });
 
   it.each(['true', '-1', '1.5', '6'])('refuses %j as TRUST_PROXY_HOPS', (hops) => {
     const env = { NODE_ENV: 'production', ...REQUIRED, TRUST_PROXY_HOPS: hops };

@@ -473,6 +473,7 @@ erDiagram
 
 - `CHECK (task_limit >= 1)`
 - `INDEX (tenant_id)`
+- `UNIQUE INDEX (tenant_id, lower(name)) WHERE archived_at IS NULL` (القرار 161)
 
 ### `team_members` — أعضاء الفرق والسكرام ماستر
 

@@ -1,6 +1,11 @@
+import { escapeHtml } from './email-text.ts';
+
 export type EmailLocale = 'ar' | 'en';
 
-/** The HTML around every email. `body` must be HTML that we wrote ourselves: nothing is escaped. */
+/**
+ * The HTML around every email. The subject is escaped here. `body` is not:
+ * text of a user must go through `escapeHtml` first.
+ */
 export function renderLayout(options: {
   locale: EmailLocale;
   subject: string;
@@ -18,7 +23,7 @@ export function renderLayout(options: {
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${subject}</title>
+<title>${escapeHtml(subject)}</title>
 </head>
 <body style="margin:0;padding:24px;background-color:#ffffff;">
 <div lang="${locale}" dir="${dir}" style="max-width:432px;margin:0 auto;text-align:${align};font-family:'IBM Plex Sans Arabic',Tahoma,Arial,sans-serif;font-size:16px;line-height:1.6;color:#212529;">

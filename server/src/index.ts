@@ -17,6 +17,7 @@ import { createVerificationCodeService } from './modules/accounts/verification-c
 import { createCompanyArea } from './modules/companies/company-area.ts';
 import { createCompaniesRouter } from './modules/companies/company-routes.ts';
 import { createCompanyService } from './modules/companies/company-service.ts';
+import { createInvitationService } from './modules/companies/invitation-service.ts';
 
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
@@ -58,6 +59,7 @@ const verificationCodes = createVerificationCodeService({
 });
 const sessions = createSessionService({ db });
 const companies = createCompanyService({ db });
+const invitations = createInvitationService({ db, emailService, appUrl: config.appUrl });
 const signUp = createSignUpService({ db, verificationCodes, sessions });
 const signIn = createSignInService({ db, verificationCodes, sessions });
 const passwordReset = createPasswordResetService({
@@ -86,7 +88,7 @@ const app = createApp({
   }),
   profileRouter: createProfileRouter({ profiles: createProfileService({ db }), sessions }),
   companiesRouter: createCompaniesRouter({ companies, sessions }),
-  companyArea: createCompanyArea({ companies, sessions }),
+  companyArea: createCompanyArea({ companies, invitations, sessions }),
   docsRouter,
 });
 

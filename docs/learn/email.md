@@ -367,6 +367,10 @@ export class EmailSendError extends Error {
 أولًا نجهّز الاتصال:
 
 ```ts
+  // EMAIL_FROM is a bare address, or a name with the address in angle brackets.
+  const fromAddress = /<([^<>]+)>$/.exec(options.from)?.[1] ?? options.from;
+
+  // Nodemailer's `logger` and `debug` stay off: debug prints the whole message.
   const transport = createTransport({
     host: options.host,
     port: options.port,
@@ -376,6 +380,7 @@ export class EmailSendError extends Error {
   });
 ```
 
+- `fromAddress` هو عنواننا وحده دون الاسم، ونحتاجه حين يظهر اسم آخر مع العنوان نفسه.
 - `host` و`port` عنوان خادم الإيميل ومنفذه.
 - آخر سطرين يمنعان Nodemailer من قراءة ملفات من الجهاز أو فتح روابط. نحن نرسل نصًا كتبناه فقط، فلا نحتاج ذلك.
 
@@ -385,8 +390,14 @@ export class EmailSendError extends Error {
     send: async (message, signal) => {
       try {
         await transport.sendMail({
-          from: options.from,
-          // An object, not a string: a string is parsed as a list and could name two people.
+          // Objects, not strings: a string is parsed as a list and could name two people.
+          from:
+            message.fromName === undefined
+              ? options.from
+              : { name: message.fromName, address: fromAddress },
+          ...(message.replyTo !== undefined && {
+            replyTo: { name: '', address: message.replyTo },
+          }),
           to: { name: '', address: message.to },
           subject: message.subject,
           html: message.html,
@@ -400,6 +411,8 @@ export class EmailSendError extends Error {
 ```
 
 - `sendMail` دالة من Nodemailer.
+- `fromName` اسم المرسل الذي يراه الناس، وتستخدمه رسالة الدعوة: «سارة عبر Loopline». العنوان يبقى عنواننا. وإذا لم يوجد، نستخدم `EMAIL_FROM` كما هو.
+- `replyTo` من يصله الرد. في الدعوة هو إيميل الداعي.
 - `signal` تصل إليها، فتغلق الاتصال إذا انتهى الوقت.
 - `to` كائن وليس نصًا. النص قد يُقرأ كقائمة عناوين، فتصل الرسالة إلى شخصين.
 - في `catch` لا نمرر الخطأ الأصلي. نأخذ منه سببًا قصيرًا فقط.

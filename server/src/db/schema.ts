@@ -6,6 +6,7 @@ import {
   foreignKey,
   index,
   integer,
+  jsonb,
   pgTable,
   primaryKey,
   text,
@@ -106,6 +107,156 @@ export const memberships = pgTable(
     index('memberships_user_id_index').on(table.userId),
     check('memberships_role_check', sql`${table.role} in ('ceo', 'employee')`),
   ],
+);
+
+export const teams = pgTable(
+  'teams',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    name: text('name').notNull(),
+    /** The most open tasks of one developer. Null means no limit (D74). */
+    taskLimit: integer('task_limit'),
+    archivedAt: time('archived_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    index('teams_tenant_id_index').on(table.tenantId),
+    // The name of an archived team can be used again (D161).
+    uniqueIndex('teams_tenant_id_name_lower_active_unique')
+      .on(table.tenantId, sql`lower(${table.name})`)
+      .where(sql`${table.archivedAt} is null`),
+    check('teams_task_limit_check', sql`${table.taskLimit} >= 1`),
+  ],
+);
+
+/** One period of a member in a team. Somebody who comes back gets a new row. */
+export const teamMembers = pgTable(
+  'team_members',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    teamId: uuid('team_id')
+      .notNull()
+      .references(() => teams.id),
+    membershipId: uuid('membership_id')
+      .notNull()
+      .references(() => memberships.id),
+    role: text('role', { enum: ['scrum_master', 'developer'] })
+      .notNull()
+      .default('developer'),
+    joinedAt: time('joined_at').notNull().defaultNow(),
+    /** Null while the person is in the team. */
+    leftAt: time('left_at'),
+  },
+  (table) => [
+    uniqueIndex('team_members_team_id_membership_id_active_unique')
+      .on(table.teamId, table.membershipId)
+      .where(sql`${table.leftAt} is null`),
+    // One Scrum Master per team (D45).
+    uniqueIndex('team_members_team_id_scrum_master_unique')
+      .on(table.teamId)
+      .where(sql`${table.role} = 'scrum_master' and ${table.leftAt} is null`),
+    index('team_members_membership_id_index').on(table.membershipId),
+    check('team_members_role_check', sql`${table.role} in ('scrum_master', 'developer')`),
+  ],
+);
+
+/**
+ * Who was given a permission, by whom, and until when (D41).
+ *
+ * One more index is only in the migration `permission_grants_index_and_activity_log_trigger`,
+ * because Drizzle cannot write it: a permission is active only once per person and team.
+ */
+export const permissionGrants = pgTable(
+  'permission_grants',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    membershipId: uuid('membership_id')
+      .notNull()
+      .references(() => memberships.id),
+    permission: text('permission', { enum: ['invite_members', 'split_items'] }).notNull(),
+    /** Only for `split_items`. Inviting is a permission in the whole company. */
+    teamId: uuid('team_id').references(() => teams.id),
+    grantedBy: uuid('granted_by')
+      .notNull()
+      .references(() => memberships.id),
+    grantedAt: time('granted_at').notNull().defaultNow(),
+    revokedBy: uuid('revoked_by').references(() => memberships.id),
+    /** Null while the permission is active. */
+    revokedAt: time('revoked_at'),
+  },
+  (table) => [
+    check(
+      'permission_grants_permission_check',
+      sql`${table.permission} in ('invite_members', 'split_items')`,
+    ),
+    check(
+      'permission_grants_team_id_check',
+      sql`(${table.permission} = 'split_items') = (${table.teamId} is not null)`,
+    ),
+  ],
+);
+
+export const invitations = pgTable(
+  'invitations',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    /** As typed. The account can have it in another letter case. */
+    email: text('email').notNull(),
+    role: text('role', { enum: ['ceo', 'employee'] })
+      .notNull()
+      .default('employee'),
+    teamId: uuid('team_id').references(() => teams.id),
+    message: text('message'),
+    /** Hash of the token in the emailed link. A new token replaces it, and ends the old link. */
+    tokenHash: text('token_hash').notNull().unique('invitations_token_hash_unique'),
+    /** "Expired" is not a status: it is `pending` with `expires_at` in the past. */
+    status: text('status', { enum: ['pending', 'accepted', 'declined', 'cancelled'] })
+      .notNull()
+      .default('pending'),
+    invitedBy: uuid('invited_by')
+      .notNull()
+      .references(() => memberships.id),
+    expiresAt: time('expires_at').notNull(),
+    respondedAt: time('responded_at'),
+    createdAt: createdAt(),
+  },
+  (table) => [
+    uniqueIndex('invitations_tenant_id_email_lower_pending_unique')
+      .on(table.tenantId, sql`lower(${table.email})`)
+      .where(sql`${table.status} = 'pending'`),
+    check('invitations_role_check', sql`${table.role} in ('ceo', 'employee')`),
+    check(
+      'invitations_status_check',
+      sql`${table.status} in ('pending', 'accepted', 'declined', 'cancelled')`,
+    ),
+  ],
+);
+
+/**
+ * Sensitive actions. Rows are only ever added: a trigger in the migration
+ * `permission_grants_index_and_activity_log_trigger` refuses every change (D93).
+ * `project_id` comes with the table `projects`.
+ */
+export const activityLog = pgTable(
+  'activity_log',
+  {
+    id: id(),
+    tenantId: tenantId(),
+    /** Null means the system. */
+    actorId: uuid('actor_id').references(() => memberships.id),
+    action: text('action').notNull(),
+    targetType: text('target_type').notNull(),
+    targetId: uuid('target_id').notNull(),
+    /** So that a Scrum Master can see the log of their team (D92). */
+    teamId: uuid('team_id').references(() => teams.id),
+    details: jsonb('details').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: createdAt(),
+  },
+  (table) => [index('activity_log_tenant_id_created_at_index').on(table.tenantId, table.createdAt)],
 );
 
 /**

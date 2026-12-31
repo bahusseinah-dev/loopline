@@ -43,7 +43,7 @@ function buildApp(options: { extraRouter?: Router; docsRouter?: Router } = {}): 
     }),
     profileRouter: createProfileRouter({ profiles: missing, sessions }),
     companiesRouter: createCompaniesRouter({ companies, sessions }),
-    companyArea: createCompanyArea({ companies, sessions }),
+    companyArea: createCompanyArea({ companies, invitations: missing, sessions }),
     ...options,
   });
 }
