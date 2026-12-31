@@ -49,6 +49,8 @@ beforeEach(() => {
     switch (`${init?.method ?? 'GET'} ${path}`) {
       case 'GET /api/auth/me':
         return server.me();
+      case 'GET /api/received-invitations':
+        return success({ invitations: [] })();
       case 'POST /api/auth/sign-out':
         return server.signOut();
       case 'POST /api/auth/sign-in':

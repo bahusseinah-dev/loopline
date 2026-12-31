@@ -3,11 +3,17 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from 'react-router';
 import { apiRequest } from '@/lib/api.ts';
 import type { User } from './first-page.ts';
+import { forgetInvitation } from './kept-invitation.ts';
 import { tellOtherTabs } from './other-tabs.ts';
 import { leaveSession, SIGN_OUT_KEY } from './session.ts';
 
-/** Nothing changes in the app before the server has answered: only it can delete the cookie. */
-export function useSignOut() {
+/**
+ * Nothing changes in the app before the server has answered: only it can delete the cookie.
+ *
+ * With `toAnswerInvitation` somebody signs out only to use the invited email. The invitation is
+ * then kept, and its page decides where to go.
+ */
+export function useSignOut({ toAnswerInvitation = false } = {}) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   // The user is only for onSuccess. The server knows them from the cookie.
@@ -17,7 +23,10 @@ export function useSignOut() {
       apiRequest(signOutResponseSchema, '/api/auth/sign-out', { method: 'POST', userId: null }),
     onSuccess: async (_answer, user) => {
       tellOtherTabs(user.id);
+      // The next person in this tab must not get it.
+      if (!toAnswerInvitation) forgetInvitation();
       await leaveSession(queryClient, user.id);
+      if (toAnswerInvitation) return;
       // Most pages leave by themselves (RequireUser). The not-found page does not.
       await navigate('/sign-in', { replace: true });
     },

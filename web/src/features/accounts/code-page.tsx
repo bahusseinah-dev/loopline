@@ -5,8 +5,8 @@ import { ErrorBox } from '@/components/error-box.tsx';
 import { SubmitButton } from '@/components/submit-button.tsx';
 import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
+import { AfterSignIn } from './after-sign-in.tsx';
 import { CodeForm } from './code-form.tsx';
-import { firstPageFor } from './first-page.ts';
 import { readFormState, type FormState } from './form-state.ts';
 import { useCurrentUser } from './use-current-user.ts';
 import { useOpenCode, type CodeFlow } from './use-open-code.ts';
@@ -36,9 +36,8 @@ export function CodePage(props: {
   const { openCode, verify, resend, isBusy } = useOpenCode(flow);
   const { data, dataUpdatedAt } = openCode;
 
-  // Also the way out after the correct code, because useOpenCode saves the user. `replace` puts
-  // the next page in the place of this one in the history, so Back does not return here.
-  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
+  // Also the way out after the correct code, because useOpenCode saves the user.
+  if (user) return <AfterSignIn user={user} entered={entered} />;
 
   // What the form shows again. Its address in the history has the same values.
   const back: FormState = { ...entered, email: data?.email ?? entered.email };

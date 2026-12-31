@@ -279,12 +279,14 @@ These apply to every use case and are not repeated below.
 - **Flow (accept):** open the link → sign in or register, keeping the invitation token → review → accept → create the membership with the invited role → if `team_id` is set, add to the team as `developer` → open UC06 if `profile_completed_at` is null (D133).
 - **Alt:** decline → status `declined`, the inviter sees it in the invitations list. The team was archived meanwhile → join the company without a team.
 - **Before signing in:** the link shows the sign-in page if the invited email has an account, and the sign-up page if not, with the company name above the form and the invited email filled in (D164). The answer for a visitor has nothing else.
-- **Without the link:** a signed-in person sees every valid invitation to their email, and answers it there (D34, D169).
+- **Without the link:** a signed-in person without a company sees every valid invitation to their email on the choice page, and answers it there (D34, D169, D176). Somebody with a company uses the link in the email, and later the notification of S9.2.
+- **Keeping the link:** the client takes the token out of the address at once, and keeps it only in this tab until the invitation is answered, turns out to be dead, or the person signs out (D175).
+- **After declining:** the person goes on to their own company, or to the choice page if they have none.
 - **Order of the checks:** unknown token → already a member → answered, cancelled or expired → another email (D171).
 - **Errors:** `INVITATION_EMAIL_MISMATCH` (HTTP 403): signed in with another email; carries `invitedEmail` (D164). `NOT_FOUND`: an unknown token, which includes the old link after a resend; or, when answering, an invitation that is not to the verified email of this person. `INVITATION_EXPIRED`, `INVITATION_CANCELLED`, `INVITATION_ALREADY_ANSWERED` (HTTP 409): a clear message for each. `ALREADY_MEMBER`: an active membership exists; carries `company`. `TOO_MANY_ATTEMPTS`: too many unknown links from this IP (D170).
 - **Writes:** `invitations.status`, `responded_at`; on accept `memberships`, `team_members`, `users.last_company_id`
 - **Logs:** `invitation_accepted`, with `teamArchived: true` in the details when the person joined without the team; or `invitation_declined`, without an actor and with the email in the details (D172). `team_member_added` if the person joined a team
-- **Refs:** S2.3, D34, D38, D102, D164, D169–D174
+- **Refs:** S2.3, S9.2, D34, D38, D102, D164, D169–D176
 
 ### UC10 — Switch company · التنقل بين شركاتي
 - **Actor:** registered user
@@ -317,7 +319,7 @@ These apply to every use case and are not repeated below.
 - **Link:** `APP_URL` + `/invitations#` + the token. Only its hash is stored (D168).
 - **Logs:** `invitation_sent`, with `renewed: true` in the details when an expired one was renewed (D166)
 - **Notifies:** `invitation_received` → invited user, if they have an account
-- **Refs:** S2.2, S9.3, D39, D40, D41, D158, D166–D168
+- **Refs:** S2.2, S9.2, S9.3, D39, D40, D41, D158, D166–D168
 
 ### UC14 — Cancel or resend an invitation · إلغاء دعوة أو إعادة إرسالها
 - **Actor:** any `ceo`; the inviter, for their own invitations, while they hold `invite_members` (D159)

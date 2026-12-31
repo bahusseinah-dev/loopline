@@ -19,6 +19,8 @@ const formStateSchema = z.object({
   email: z.string().optional(),
   /** The code page found no open attempt, so the form says why the user is back. */
   ended: z.boolean().optional(),
+  /** They came from the link of an invitation. The link itself is in `kept-invitation.ts`. */
+  invited: z.boolean().optional(),
   /** `firstPageFor` decides whether it is used. Broken, it must not take the email with it. */
   returnTo: returnToSchema.optional().catch(undefined),
 });

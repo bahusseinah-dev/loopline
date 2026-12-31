@@ -507,7 +507,7 @@ function waitText(t: TFunction, seconds: number): string {
 
 ```tsx
   async function openCodePage({ name, email }: FormValues) {
-    const state: FormState = { name, email, returnTo: entered.returnTo };
+    const state: FormState = { name, email, returnTo: entered.returnTo, invited: entered.invited };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/sign-up', { replace: true, state });
     await navigate('/sign-up/code', { state });
@@ -520,6 +520,7 @@ function waitText(t: TFunction, seconds: number): string {
 - السطر الثاني يفتح صفحة الرمز.
 - كلمة المرور لا تدخل في `state` أبدًا، لأن المتصفح قد يحفظها.
 - `returnTo` هي الصفحة التي أرادها المستخدم قبل الدخول، إن وُجدت. شرحها في القسم 4.10 من [`sign-in.md`](sign-in.md).
+- `invited` تعني أن المستخدم جاء من رابط دعوة. الرابط نفسه ليس هنا، بل في `kept-invitation.ts`.
 
 والصفحة الأخرى تقرأ ما وصلها:
 
@@ -532,7 +533,17 @@ function waitText(t: TFunction, seconds: number): string {
 **عند الـ render:** صفحة الرمز لا تناسب من هو داخل الموقع:
 
 ```tsx
-  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
+  if (user) return <AfterSignIn user={user} entered={entered} />;
+```
+
+و`AfterSignIn` تختار الصفحة التالية: الدعوة أولًا إن وُجدت، وإلا فالصفحة التي تختارها `firstPageFor`. ثم تنتقل إليها بـ `Navigate`:
+
+```tsx
+    <Navigate
+      to={hasInvitation ? '/invitations' : firstPageFor(user, entered.returnTo)}
+      // In the place of this page in the history, so Back does not return here.
+      replace
+    />
 ```
 
 `Navigate` component لا يعرض شيئًا. عندما يظهر، ينتقل فورًا. وبسبب `replace` لا يعيدك زر الرجوع إلى صفحة رمز انتهى عملها.

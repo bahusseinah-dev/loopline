@@ -28,6 +28,7 @@ describe('guide files', () => {
       'change-password',
       'profile',
       'company',
+      'invitation',
     ].map((name) => `${name}.md`);
     expect(names).toEqual(expect.arrayContaining(features));
   });

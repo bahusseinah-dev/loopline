@@ -2,14 +2,14 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { isLocale, passwordResetRequestSchema } from '@loopline/shared';
 import { useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
-import { Link, Navigate, useLocation, useNavigate } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import type { z } from 'zod';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { FormField } from '@/components/form-field.tsx';
 import { SubmitButton } from '@/components/submit-button.tsx';
 import { ApiError } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
-import { firstPageFor } from './first-page.ts';
+import { AfterSignIn } from './after-sign-in.tsx';
 import { readFormState, type FormState } from './form-state.ts';
 import { useCurrentUser } from './use-current-user.ts';
 import { usePasswordReset } from './use-password-reset.ts';
@@ -32,10 +32,10 @@ export function PasswordResetPage() {
   });
   const typedEmail = useWatch({ control, name: 'email' });
 
-  if (user) return <Navigate to={firstPageFor(user, entered.returnTo)} replace />;
+  if (user) return <AfterSignIn user={user} entered={entered} />;
 
   async function openCodePage(email: string) {
-    const state: FormState = { email, returnTo: entered.returnTo };
+    const state: FormState = { email, returnTo: entered.returnTo, invited: entered.invited };
     // Also into this page's own place in the history, for the Back button of the browser.
     await navigate('/password-reset', { replace: true, state });
     await navigate('/password-reset/code', { state });
@@ -96,7 +96,13 @@ export function PasswordResetPage() {
       <p className="text-muted-foreground mt-5.5 text-[15px]">
         <Link
           to="/sign-in"
-          state={{ email: typedEmail, returnTo: entered.returnTo } satisfies FormState}
+          state={
+            {
+              email: typedEmail,
+              returnTo: entered.returnTo,
+              invited: entered.invited,
+            } satisfies FormState
+          }
           className="text-link font-medium underline underline-offset-4"
         >
           {t('passwordReset.backToSignIn')}

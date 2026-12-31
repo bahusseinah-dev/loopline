@@ -3,9 +3,12 @@ import {
   errorResponseSchema,
   USER_ID_HEADER,
   type ErrorCode,
+  type ErrorResponse,
   type FieldError,
 } from '@loopline/shared';
 import type { z } from 'zod';
+
+type ErrorDetails = ErrorResponse['error'];
 
 /** A request that failed. It carries a code, and the screen turns it into text (G12). */
 export class ApiError extends Error {
@@ -15,6 +18,10 @@ export class ApiError extends Error {
   readonly retryAfterSeconds: number | undefined;
   /** The company that the request was about. */
   readonly companyId: string | undefined;
+  /** Of INVITATION_EMAIL_MISMATCH: the only email that can answer. */
+  readonly invitedEmail: string | undefined;
+  /** Of ALREADY_MEMBER, when the invited person is in the company already. */
+  readonly company: ErrorDetails['company'];
 
   constructor(
     code: ErrorCode,
@@ -22,6 +29,8 @@ export class ApiError extends Error {
       fields?: FieldError[] | undefined;
       retryAfterSeconds?: number | undefined;
       companyId?: string | undefined;
+      invitedEmail?: string | undefined;
+      company?: ErrorDetails['company'];
     } = {},
   ) {
     super(code);
@@ -29,6 +38,8 @@ export class ApiError extends Error {
     this.fields = details.fields ?? [];
     this.retryAfterSeconds = details.retryAfterSeconds;
     this.companyId = details.companyId;
+    this.invitedEmail = details.invitedEmail;
+    this.company = details.company;
   }
 }
 
@@ -46,7 +57,8 @@ type RequestOptions = { signal?: AbortSignal } & (
       /**
        * The user that the page was opened for, remembered since then and not read again when
        * sending. If somebody else signed in from another tab meanwhile, the server answers
-       * USER_CHANGED and saves nothing (D147). Null only for signing up, in and out. It must
+       * USER_CHANGED and saves nothing (D147). Null only for signing up, in and out,
+       * and for reading an invitation, which saves nothing. It must
        * always be written, so that no new form can forget it.
        */
       userId: string | null;
@@ -54,7 +66,12 @@ type RequestOptions = { signal?: AbortSignal } & (
 );
 
 /** The only addresses that are not about a company. */
-type PersonalPath = `/api/auth/${string}` | '/api/profile' | '/api/companies';
+type PersonalPath =
+  | `/api/auth/${string}`
+  | '/api/profile'
+  | '/api/companies'
+  | '/api/received-invitations'
+  | `/api/received-invitations/${string}`;
 
 /**
  * Sends a request and returns the answer, checked with `schema`. Throws an ApiError. No

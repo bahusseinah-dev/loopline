@@ -8,7 +8,8 @@
     "submit": "Create account",
     "submitting": "Creating account…",
     "haveAccount": "Already have an account?",
-    "signIn": "Sign in"
+    "signIn": "Sign in",
+    "invited": "You are invited to join <company/>. Create your account to see it and answer."
   },
   "signIn": {
     "title": "Sign in",
@@ -18,7 +19,8 @@
     "submit": "Sign in",
     "submitting": "Signing in…",
     "noAccount": "New to Loopline?",
-    "createAccount": "Create an account"
+    "createAccount": "Create an account",
+    "invited": "You are invited to join <company/>. Sign in to see it and answer."
   },
   "code": {
     "title": "Enter the code",
