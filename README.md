@@ -52,7 +52,62 @@ development team and me as Product Owner / Scrum Master. Every task is reviewed 
 before the next one starts. All planning lives in [`docs/`](docs/) — vision, backlog,
 diagrams, decisions and a record of every sprint.
 
-## Run it locally
+## Try it on your computer
+
+You do not need to know the project or install Node.js. Everything runs inside Docker, on Windows,
+macOS and Linux.
+
+**1. Install two programs**
+
+- [Git](https://git-scm.com/downloads)
+- [Docker Desktop](https://docs.docker.com/get-started/get-docker/). On Linux,
+  [Docker Engine](https://docs.docker.com/engine/install/) with the Compose plugin is enough
+
+Start Docker Desktop and wait until it says that it is running.
+
+**2. Start Loopline.** Open a terminal (on Windows: PowerShell) and run:
+
+```sh
+git clone https://github.com/bahusseinah-dev/loopline.git
+cd loopline
+docker compose --profile app up
+```
+
+The first time takes several minutes, because Docker downloads and builds everything. It is ready
+when you see a line with `Local:   http://localhost:8080/`. Leave this terminal open.
+
+**3. Open it**
+
+| Address | What it is |
+|---|---|
+| <http://localhost:8080/sign-up> | Loopline. Create an account with any email address, also an invented one |
+| <http://localhost:8025> | Your emails. Loopline sends nothing to the internet: every email, with its 6-digit code, appears here |
+
+**Later**
+
+| You want to | Do this in the `loopline` folder |
+|---|---|
+| Stop | Press Ctrl+C in the terminal. Your accounts are kept, the emails are not |
+| Start again | `docker compose --profile app up` |
+| Get the newest version | `git pull`, then `docker compose --profile app up --build` |
+| Delete all the data | `docker compose --profile app down -v`. **This also deletes the development data** of the next section, if you have any |
+
+**If something does not work**
+
+- *Cannot connect to the Docker daemon:* Docker is not running. Start Docker Desktop. On Linux you
+  may need `sudo` before `docker`.
+- *Port is already allocated*, or *address already in use:* another program uses that port. Create a
+  file named `.env` in the `loopline` folder with another number, and start again: `APP_PORT=8081`
+  for the app, `DB_PORT=5434` for the database, `MAILPIT_UI_PORT=8026` or `SMTP_PORT=1026` for the
+  emails.
+- *Too many attempts:* the limits count everybody on this computer together. Run
+  `docker compose restart server` to start counting again.
+
+**A mobile app** on the same computer uses the same address: `http://localhost:8080/api` in the iOS
+simulator, and `http://10.0.2.2:8080/api` in the Android emulator. A real phone cannot connect,
+because Loopline only answers this computer.
+
+## Develop it
 
 You need Node.js 26 and Docker with Compose.
 
@@ -70,8 +125,19 @@ npm run db:migrate       # create the tables
 npm run dev              # server and web
 ```
 
-Open <http://localhost:5173/sign-up>. Emails are not really sent: read them in Mailpit at
-<http://localhost:8025>.
+Open <http://localhost:5173/sign-up>, and read the emails at <http://localhost:8025>.
+
+**Both ways at once.** The whole app in Docker has a database of its own, `loopline_app`, so it never
+touches your development data. While `npm run dev` runs:
+
+```sh
+docker compose --profile app up -d --build    # -d: Ctrl+C would stop PostgreSQL and Mailpit too
+docker compose stop server web                # stops only the app
+docker compose exec db sh -c 'dropdb -U "$POSTGRES_USER" --force loopline_app'   # deletes only its data
+```
+
+Open it at <http://127.0.0.1:8080>, not `localhost`: a browser shares cookies between all ports of
+one name, so signing in to one would sign you out of the other.
 
 **Tests**, with Docker running:
 

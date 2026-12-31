@@ -75,6 +75,7 @@ Each command is added by the task that needs it (task 1 adds `check`). Update th
 
 ```sh
 docker compose up -d     # PostgreSQL and Mailpit
+docker compose --profile app up -d --build  # the whole app in Docker, on http://127.0.0.1:8080, with a database of its own (D155). Stop: docker compose stop server web
 npm run dev              # server and web
 npm run db:generate      # write a migration from the changes in server/src/db/schema.ts
 npm run db:migrate       # apply migrations
