@@ -429,7 +429,7 @@ export function hashToken(token: string): string {
       ),
 ```
 
-البصمة مطابقة، والجلسة لم تنتهِ، ولم تُلغَ. الإلغاء `revoked_at` يكتبه تسجيل الخروج، وشرحه في [`sign-out.md`](sign-out.md)، وتكتبه أيضًا كل جلسة جديدة في المتصفح نفسه، كما رأينا في القسم 4.8. وإعادة تعيين كلمة المرور تكتبه في كل جلسات المستخدم، كما في [`password-reset.md`](password-reset.md).
+البصمة مطابقة، والجلسة لم تنتهِ، ولم تُلغَ. الإلغاء `revoked_at` يكتبه تسجيل الخروج، وشرحه في [`sign-out.md`](sign-out.md)، وتكتبه أيضًا كل جلسة جديدة في المتصفح نفسه، كما رأينا في القسم 4.8. وإعادة تعيين كلمة المرور تكتبه في كل جلسات المستخدم، كما في [`password-reset.md`](password-reset.md). وتغييرها من داخل الموقع يكتبه في جلسات المتصفحات الأخرى، كما في [`change-password.md`](change-password.md).
 
 **لماذا نحفظ الجلسة في قاعدة البيانات؟** لأننا نستطيع إلغاءها من الخادم في أي لحظة، ولا ننتظر حتى تنتهي.
 
@@ -452,10 +452,11 @@ export const LIMITS: Limits = {
   wrongPasswordsPerIp: { max: 20, windowMs: HOUR_MS },
   wrongPasswordsPerEmail: { max: 30, windowMs: 15 * MINUTE_MS },
   wrongPasswordsPerKnownDevice: { max: 30, windowMs: 15 * MINUTE_MS },
+  wrongCurrentPasswordsPerUser: { max: 10, windowMs: HOUR_MS },
 };
 ```
 
-الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). و`passwordResetsPerIp` لإعادة تعيين كلمة المرور، كما في [`password-reset.md`](password-reset.md). هنا نشرح حدود التسجيل.
+الحدود الثلاثة التي تبدأ بـ `wrongPasswords` لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). والحد الأخير لتغيير كلمة المرور من داخل الموقع، وشرحه في [`change-password.md`](change-password.md)، ومعه يُحسب `wrongPasswordsPerIp` أيضًا. و`passwordResetsPerIp` لإعادة تعيين كلمة المرور، كما في [`password-reset.md`](password-reset.md). هنا نشرح حدود التسجيل.
 
 **عنوان IP** هو عنوان الجهاز أو الشبكة على الإنترنت.
 

@@ -39,6 +39,8 @@ Choose it if you do not write code, for example as a company manager or project 
 
 Open "Profile" again, change what you want and press "Save". The new name appears at the top of the page at once.
 
+Under the form you can also change your password.
+
 ## "Something went wrong"
 
 The connection was lost, or something went wrong on our side. What you wrote stays on the page. Check your internet connection and press the button again.

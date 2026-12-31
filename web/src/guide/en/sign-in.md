@@ -26,7 +26,7 @@ After that we remember this browser, and you do not need a code here again. You 
 - you use another browser or another device,
 - you delete the cookies of your browser, or use a private window,
 - you did not sign in on this browser for a year,
-- you reset your password on another browser or device.
+- you reset or changed your password on another browser or device.
 
 ## The email did not arrive
 
@@ -54,9 +54,9 @@ You were signed in, and Loopline does not know this session any more. Sign in ag
 
 - 30 days passed since you signed in,
 - you deleted the cookies of your browser,
-- your password was reset on another browser or device.
+- your password was reset or changed on another browser or device.
 
-If you did not reset it yourself, secure your email account first, then press "Forgot your password?".
+If you did not do it yourself, secure your email account first, then press "Forgot your password?".
 
 After you sign in, the page where you were opens again. What you wrote there and did not save is gone.
 

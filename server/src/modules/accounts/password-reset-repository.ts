@@ -46,10 +46,11 @@ export async function endPasswordReset(tx: Tx, id: string, now: Date): Promise<v
  * Makes the codes of every other open reset for this email useless. The attempts stay open and
  * wrong codes get the same answers as before: a stranger with an attempt of their own must not
  * notice that somebody could reset this password, because that says that there is an account.
+ * Without `id`, when the password was changed in another way, it is every open reset.
  */
 export async function cancelOtherResetCodes(
   tx: Tx,
-  { id, email }: Pick<PasswordResetAttempt, 'id' | 'email'>,
+  { id, email }: { id?: string; email: string },
   now: Date,
 ): Promise<void> {
   const others = await tx
@@ -59,7 +60,7 @@ export async function cancelOtherResetCodes(
       and(
         eq(sql`lower(${passwordResetAttempts.email})`, sql`lower(${email})`),
         gt(passwordResetAttempts.expiresAt, now),
-        ne(passwordResetAttempts.id, id),
+        id === undefined ? undefined : ne(passwordResetAttempts.id, id),
       ),
     )
     // One whose code is being checked right now waits for the user's row, which we hold. Waiting

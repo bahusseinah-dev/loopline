@@ -15,6 +15,7 @@ import { errorText } from '@/lib/error-text.ts';
 import { firstLetter } from '@/lib/first-letter.ts';
 import { companyPath, firstPageFor, type User } from './first-page.ts';
 import { choicesOf, choicesSchema, fullStackState, specialtiesOf } from './profile-choices.ts';
+import { PasswordSection } from './password-section.tsx';
 import { forgetUserChanged, hasUserChanged } from './session.ts';
 import { SpecialtiesField } from './specialties-field.tsx';
 import { useCurrentUser } from './use-current-user.ts';
@@ -58,7 +59,11 @@ function ProfileOf({ user }: { user: User }) {
 
       {/* The form is filled once, so never from an older answer that is still remembered. */}
       {isFetchedAfterMount && profile?.user.id === user.id ? (
-        <ProfileForm user={user} profile={profile} />
+        <>
+          <ProfileForm user={user} profile={profile} />
+          {/* Not in the first step of a new user, who has just chosen a password. */}
+          {profile.user.profileCompleted && <PasswordSection user={profile.user} />}
+        </>
       ) : error && !isFetching ? (
         <div className="mt-5.5 flex flex-col items-start gap-4">
           <ErrorBox>{errorText(tCommon, error)}</ErrorBox>

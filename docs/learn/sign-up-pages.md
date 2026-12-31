@@ -380,10 +380,11 @@ export function useSignUp() {
     password: useNewPasswordText(),
 ```
 
-ونص كلمة المرور في ملف وحده، `use-new-password-text.ts`، لأن صفحة إعادة التعيين تستخدمه أيضًا:
+ونص كلمة المرور في ملف وحده، `use-new-password-text.ts`، لأن إعادة التعيين وتغيير كلمة المرور يستخدمانه أيضًا:
 
 ```tsx
     if (rule === 'too_common') return t('errors.passwordCommon');
+    if (rule === 'same_as_current') return t('errors.passwordSame');
     return t(rule === 'too_big' ? 'errors.passwordTooLong' : 'errors.passwordTooShort');
 ```
 
@@ -790,7 +791,7 @@ const clockText = (seconds: number) =>
 | التسجيل كاملًا بالإنجليزية | الرحلة نفسها من اليسار إلى اليمين |
 | أخطاء ثم نجاح | كلمة مرور شائعة، ثم رمز خاطئ، ثم تبديل اللغة، ثم الرمز الصحيح |
 
-تشغّلها بهذا الأمر. لها قاعدة بيانات خاصة، فلا تلمس بياناتك، وتترك مع باقي اختبارات المتصفح 22 رسالة في Mailpit:
+تشغّلها بهذا الأمر. لها قاعدة بيانات خاصة، فلا تلمس بياناتك، وتترك مع باقي اختبارات المتصفح 30 رسالة في Mailpit:
 
 ```sh
 npx playwright install --only-shell chromium   # مرة واحدة فقط
