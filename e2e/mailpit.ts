@@ -45,3 +45,8 @@ export async function readCodeEmail(
   if (code === undefined) throw new Error('the email has no line with a 6-digit code');
   return { subject: email.Subject, code };
 }
+
+/** For an email without a code. */
+export async function readSubject(to: string, count: number): Promise<string> {
+  return (await readEmail(to, count)).Subject;
+}
