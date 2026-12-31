@@ -10,14 +10,13 @@ goes through the Scrum Master, and (on the roadmap) meetings that turn into task
 
 - Sign up with an email and password, confirmed with a 6-digit code
 - Sign in, with an emailed code on a new device, and sign out
-- Reset a forgotten password with an emailed code
+- Reset a forgotten password with an emailed code, or change it while signed in
 - Your profile: name and specialties
 - Create a company and become its CEO. Its data is separate from every other company
 - Every page in Arabic and English, from right to left and from left to right
 
-**Not built yet:** changing the password while signed in, signing in with Google or GitHub,
-inviting people to a company, and everything inside it: teams, projects, backlog, sprints, task
-requests and reports.
+**Not built yet:** signing in with Google or GitHub, inviting people to a company, and everything
+inside it: teams, projects, backlog, sprints, task requests and reports.
 
 ## The idea
 

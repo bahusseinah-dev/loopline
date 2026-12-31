@@ -99,6 +99,18 @@
     "saving": "Saving…",
     "saved": "Saved."
   },
+  "passwordChange": {
+    "title": "Password",
+    "open": "Change password",
+    "intro": "You will be signed out on your other devices.",
+    "current": "Current password",
+    "forgot": "Forgot it? Sign out, then press \"Forgot your password?\" on the sign-in page.",
+    "new": "New password",
+    "save": "Save new password",
+    "saving": "Saving…",
+    "cancel": "Cancel",
+    "changed": "Your password was changed. You are signed out on your other devices."
+  },
   "errors": {
     "nameRequired": "Enter your name.",
     "nameTooLong": "Use 100 characters or fewer.",
@@ -117,6 +129,8 @@
     "sessionEnded": "Your session has ended. Sign in again.",
     "signOutFailed": "We could not sign you out. You may still be signed in. Try again.",
     "nothingChosen": "Choose at least one specialty, or \"I don't code\".",
-    "userChanged": "Another person signed in on this browser, so the last changes were not saved. This is now the profile of {{name}}."
+    "userChanged": "Another person signed in on this browser, so the last changes were not saved. This is now the profile of {{name}}.",
+    "currentPasswordWrong": "Current password is incorrect.",
+    "passwordSame": "Choose a password different from the current one."
   }
 }

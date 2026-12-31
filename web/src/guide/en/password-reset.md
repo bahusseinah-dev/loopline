@@ -12,7 +12,7 @@ If you forgot your password, set a new one with a code that we send to your emai
 
 That is all: the new password works and you are signed in.
 
-If you are signed in on this browser, sign out first. The "Sign in" page opens only then.
+If you are signed in on this browser, sign out first. The "Sign in" page opens only then. If you still know your password, change it from your profile without signing out.
 
 ## What changes after that
 

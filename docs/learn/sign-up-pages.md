@@ -380,10 +380,11 @@ export function useSignUp() {
     password: useNewPasswordText(),
 ```
 
-ونص كلمة المرور في ملف وحده، `use-new-password-text.ts`، لأن صفحة إعادة التعيين تستخدمه أيضًا:
+ونص كلمة المرور في ملف وحده، `use-new-password-text.ts`، لأن إعادة التعيين وتغيير كلمة المرور يستخدمانه أيضًا:
 
 ```tsx
     if (rule === 'too_common') return t('errors.passwordCommon');
+    if (rule === 'same_as_current') return t('errors.passwordSame');
     return t(rule === 'too_big' ? 'errors.passwordTooLong' : 'errors.passwordTooShort');
 ```
 

@@ -20,9 +20,15 @@ function outline(text: string): string[] {
 
 describe('guide files', () => {
   it('has a file about every feature that exists', () => {
-    const features = ['sign-up', 'sign-in', 'sign-out', 'password-reset', 'profile', 'company'].map(
-      (name) => `${name}.md`,
-    );
+    const features = [
+      'sign-up',
+      'sign-in',
+      'sign-out',
+      'password-reset',
+      'change-password',
+      'profile',
+      'company',
+    ].map((name) => `${name}.md`);
     expect(names).toEqual(expect.arrayContaining(features));
   });
 
