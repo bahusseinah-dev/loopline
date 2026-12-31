@@ -10,6 +10,9 @@
     "server",
     "web"
   ],
+  "scarfSettings": {
+    "enabled": false
+  },
   "scripts": {
     "dev": "concurrently --kill-others --names server,web \"npm run dev -w server\" \"npm run dev -w web\"",
     "db:generate": "npm run db:generate -w server --",
