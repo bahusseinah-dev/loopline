@@ -99,7 +99,7 @@ export const authDocs: RouteDoc[] = [
       TOO_LARGE,
       OTHER_SITE,
       tooMany(
-        'Too many sign-ups from this network, or too many emails to this address. Nothing was saved or sent.',
+        'Too many sign-ups from this network, or too many emails to this address. Nothing was saved or sent. Forms with a wrong field count too, so check the fields in the app first.',
       ),
       emailFailed('sign-up'),
       SERVER_FAILED,
@@ -330,7 +330,7 @@ export const authDocs: RouteDoc[] = [
       TOO_LARGE,
       OTHER_SITE,
       tooMany(
-        'Too many password resets from this network, or too many emails to this address. Nothing was saved or sent.',
+        'Too many password resets from this network, or too many emails to this address. Nothing was saved or sent. Forms with a wrong field count too, so check the fields in the app first.',
       ),
       emailFailed('password reset'),
       SERVER_FAILED,

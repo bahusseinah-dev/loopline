@@ -120,7 +120,7 @@ export const RESEND_ERRORS: ErrorDoc[] = [
     retryAfterSeconds: 42,
   },
   tooMany(
-    'Too many requests to send a code again from this network, or too many emails to this address. Nothing was sent.',
+    'Too many requests to send a code again from this network, or too many emails to this address. Nothing was sent. Requests that came too soon count too, so keep the button off during the countdown.',
   ),
   {
     code: 'EMAIL_FAILED',
