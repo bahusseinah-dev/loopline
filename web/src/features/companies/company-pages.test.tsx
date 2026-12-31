@@ -86,7 +86,7 @@ describe('the welcome page', () => {
       heading: 'Welcome to نسق',
       text: 'You are a CEO of this company.',
       profile: 'your profile',
-      links: ['Home', 'Profile'],
+      links: ['Home', 'Invitations', 'Profile'],
     },
     {
       browser: 'ar',
@@ -94,7 +94,7 @@ describe('the welcome page', () => {
       heading: 'أهلًا بك في نسق',
       text: 'أنت مدير تنفيذي في هذه الشركة.',
       profile: 'ملفك الشخصي',
-      links: ['الرئيسية', 'الملف الشخصي'],
+      links: ['الرئيسية', 'الدعوات', 'الملف الشخصي'],
     },
     {
       browser: 'en',
@@ -121,8 +121,9 @@ describe('the welcome page', () => {
     expect(/CEO|تنفيذي/.test(document.body.textContent)).toBe(role === 'ceo');
 
     const nav = within(screen.getByRole('navigation'));
-    const [home, ofProfile] = nav.getAllByRole('link');
-    expect([home?.textContent, ofProfile?.textContent]).toEqual(links);
+    const all = nav.getAllByRole('link');
+    expect(all.map((link) => link.textContent)).toEqual(links);
+    const [home, ofProfile] = [all[0], all.at(-1)];
     expect(home?.getAttribute('aria-current')).toBe('page');
     expect(ofProfile?.getAttribute('aria-current')).toBeNull();
 
@@ -218,6 +219,7 @@ describe('the menu of a phone', () => {
       within(menu).getByRole('button', { name: 'Close menu' }),
       within(menu).getByRole('link', { name: 'Loopline' }),
       within(menu).getByRole('link', { name: 'Home' }),
+      within(menu).getByRole('link', { name: 'Invitations' }),
       within(menu).getByRole('link', { name: 'Profile' }),
     ];
     for (const one of [...inside, inside[0]]) {
@@ -410,7 +412,7 @@ describe('two companies', () => {
   it('an answer that was on its way does not bring the company back', async () => {
     const { user, queryClient } = openNotes(nasaq);
     await screen.findByText('Nasaq: notes of Nasaq');
-    const old = { id: nasaq, name: 'Nasaq', role: 'ceo' };
+    const old = { id: nasaq, name: 'Nasaq', role: 'ceo', canInvite: true };
     const late = held(() => Promise.resolve(Response.json(old)));
     server.next.set(COMPANY, late.answer);
     act(() => void queryClient.refetchQueries({ queryKey: companyInfoKey(nasaq) }));

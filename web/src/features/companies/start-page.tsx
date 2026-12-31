@@ -1,5 +1,5 @@
 import type { ReceivedInvitation } from '@loopline/shared';
-import { useId, useState, type ReactNode } from 'react';
+import { useId, useState } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, Navigate } from 'react-router';
 import { Chevron } from '@/components/chevron.tsx';
@@ -10,20 +10,9 @@ import { firstPageFor, type User } from '@/features/accounts/first-page.ts';
 import { useCurrentUser } from '@/features/accounts/use-current-user.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { cn } from '@/lib/utils.ts';
-import { daysLeft } from './days-left.ts';
+import { daysLeft } from './calendar-days.ts';
+import { CHOICE_CLASSES, ChoiceText } from './choice-text.tsx';
 import { useReceivedInvitations } from './use-received-invitations.ts';
-
-const CHOICE_CLASSES =
-  'flex w-full cursor-pointer items-center justify-between gap-4 rounded-lg p-5 text-start';
-
-function ChoiceText({ title, hint }: { title: ReactNode; hint: ReactNode }) {
-  return (
-    <span className="min-w-0 wrap-anywhere">
-      <span className="block text-lg/7 font-semibold">{title}</span>
-      <span className="text-muted-foreground mt-0.5 block text-[15px]/6">{hint}</span>
-    </span>
-  );
-}
 
 /** The choice of somebody without a company (UC08). */
 export function StartPage() {
@@ -112,7 +101,7 @@ function WaitingLink({ invitation }: { invitation: ReceivedInvitation }) {
               components={{ inviter: <bdi>{invitation.inviterName}</bdi> }}
             />
             {' · '}
-            {t('start.invited.expires', { count: daysLeft(invitation.expiresAt, now) })}
+            {t('invitation.expires', { count: daysLeft(invitation.expiresAt, now) })}
           </>
         }
       />

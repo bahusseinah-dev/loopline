@@ -22,6 +22,7 @@ export const COMPANY = {
   id: '0197a3c9-e210-7d8b-8a4f-6b1c2d3e4f50',
   name: 'Nasaq Software',
   role: 'ceo',
+  canInvite: true,
 } satisfies CompanyResponse;
 
 export const INVITATION = {

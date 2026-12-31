@@ -1,6 +1,8 @@
 import { Trans, useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { companyPath } from '@/features/accounts/first-page.ts';
+import { cn } from '@/lib/utils.ts';
+import { CHOICE_CLASSES, ChoiceText } from './choice-text.tsx';
 import { useCompany, useCompanyId } from './use-company.ts';
 
 /** The first page of a company, until teams and projects exist (D135). */
@@ -23,6 +25,14 @@ export function WelcomePage() {
         />
       </h1>
       <p className="text-muted-foreground mt-1.5 leading-6.5">{t(`welcome.${company.role}`)}</p>
+      {company.role === 'ceo' && (
+        <Link
+          to={companyPath(companyId, '/members/invite')}
+          className={cn(CHOICE_CLASSES, 'border-input/70 mt-5.5 border')}
+        >
+          <ChoiceText title={t('invite.title')} hint={t('welcome.inviteHint')} />
+        </Link>
+      )}
       <p className="mt-5.5 leading-7">
         <Trans
           t={t}

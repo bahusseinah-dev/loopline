@@ -1,6 +1,6 @@
 # Join a company with an invitation
 
-Somebody in the company sends the invitation to your email. It works for 7 days, and only with the email that it was sent to.
+Somebody in the company sends the invitation to your email. It works for 7 days, and only with the email that it was sent to. The page shows how many days are left, and "Today only" on the last day.
 
 ## Steps
 

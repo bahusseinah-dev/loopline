@@ -29,6 +29,7 @@ describe('guide files', () => {
       'profile',
       'company',
       'invitation',
+      'invite',
     ].map((name) => `${name}.md`);
     expect(names).toEqual(expect.arrayContaining(features));
   });

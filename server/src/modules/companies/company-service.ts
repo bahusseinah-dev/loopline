@@ -14,6 +14,7 @@ import {
   saveLastCompany,
   type Membership,
 } from './company-repository.ts';
+import { hasInviteGrant } from './invitation-repository.ts';
 
 /** The same name again within this time is a double click, or a retry after a lost answer (D149). */
 const REPEAT_MS = 60_000;
@@ -37,6 +38,14 @@ export type CompanyService = {
   ) => Promise<{ user: SignedInUser; company: CompanyResponse }>;
 };
 
+/** What the pages use to offer inviting. Every request about invitations checks it again. */
+async function canInvite(
+  db: Pick<Db, 'select'>,
+  { id: membershipId, tenantId, role }: Membership,
+): Promise<boolean> {
+  return role === 'ceo' || hasInviteGrant(db, { tenantId, membershipId });
+}
+
 export function createCompanyService(options: {
   db: Db;
   /** The clock, so tests can move it. */
@@ -55,10 +64,11 @@ export function createCompanyService(options: {
       return membership;
     },
 
-    getCompany: async ({ tenantId, role }) => {
+    getCompany: async (membership) => {
+      const { tenantId, role } = membership;
       const company = await findCompany(db, { tenantId });
       if (company === undefined) throw new Error('the company of the membership was not found');
-      return { ...company, role };
+      return { ...company, role, canInvite: await canInvite(db, membership) };
     },
 
     createCompany: async (userId, { name }) =>
@@ -80,13 +90,20 @@ export function createCompanyService(options: {
             company.endedAt === null &&
             company.createdAt.getTime() > now.getTime() - REPEAT_MS,
         );
-        const open = async (tenantId: TenantId, role: Membership['role']) => {
+        const open = async (tenantId: TenantId) => {
           const user = await saveLastCompany(tx, { tenantId, userId });
           if (user === undefined) throw new Error('the user of the session was not found');
-          return { user, company: { id: tenantId, name, role } };
+          // Read again: a repeated one can have another role by now.
+          const membership = await findActiveMembership(tx, { tenantId, userId });
+          if (membership === undefined) throw new Error('the new membership was not found');
+          const { role } = membership;
+          return {
+            user,
+            company: { id: tenantId, name, role, canInvite: await canInvite(tx, membership) },
+          };
         };
         // Before the limit, so that the answer of the last allowed one can also be repeated.
-        if (repeated !== undefined) return open(repeated.tenantId, repeated.role);
+        if (repeated !== undefined) return open(repeated.tenantId);
 
         // Newest first, so this is the one that has to leave the window.
         const blocking = created[CREATE_LIMIT.max - 1];
@@ -95,11 +112,10 @@ export function createCompanyService(options: {
           throw new AppError('TOO_MANY_ATTEMPTS', { retryAfterSeconds: Math.ceil(waitMs / 1_000) });
         }
 
-        const role = 'ceo';
         const tenantId = await insertCompany(tx, { name, createdAt: now });
         // The same time as the company: that is how findCreatedCompanies knows who created it.
-        await insertMembership(tx, { tenantId, userId, role, startedAt: now });
-        return open(tenantId, role);
+        await insertMembership(tx, { tenantId, userId, role: 'ceo', startedAt: now });
+        return open(tenantId);
       }),
   };
 }

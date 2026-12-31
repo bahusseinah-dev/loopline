@@ -4,7 +4,6 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import { companyPath } from '@/features/accounts/first-page.ts';
 import { readInvitation } from '@/features/accounts/kept-invitation.ts';
 import { createTestServer, failure, held, offline, openTab } from './company-test-app.tsx';
-import { daysLeft } from './days-left.ts';
 
 const OPEN = 'POST /api/received-invitations/open';
 const LIST = 'GET /api/received-invitations';
@@ -308,14 +307,6 @@ describe('the invitation', () => {
       'Valid',
     ]);
     expect(main.querySelector('[dir="auto"]')).toBeNull();
-  });
-
-  it('counts whole days, and never one too many', () => {
-    const now = Date.parse('2027-01-01T12:00:00Z');
-    expect(daysLeft('2027-01-08T11:59:59Z', now)).toBe(6);
-    expect(daysLeft('2027-01-02T12:00:00Z', now)).toBe(1);
-    expect(daysLeft('2027-01-02T11:59:59Z', now)).toBe(0);
-    expect(daysLeft('2026-12-31T12:00:00Z', now)).toBe(0);
   });
 
   it('two clicks on Accept: one request, and "Accepting…" until the answer', async () => {
@@ -906,9 +897,13 @@ describe('the wrong person', () => {
 });
 
 describe('the choice page with invitations', () => {
-  const inDays = (days: number): Partial<ReceivedInvitation> => ({
-    expiresAt: new Date(Date.now() + (days + 0.5) * 86_400_000).toISOString(),
-  });
+  /** At this hour on a later day of the calendar, and one second before midnight today for 0. */
+  const inDays = (days: number): Partial<ReceivedInvitation> => {
+    const date = new Date();
+    if (days === 0) date.setHours(23, 59, 59);
+    date.setDate(date.getDate() + days);
+    return { expiresAt: date.toISOString() };
+  };
 
   it.each([
     {
@@ -948,8 +943,8 @@ describe('the choice page with invitations', () => {
   });
 
   it.each([
-    ['en', 'You have invitations', 'Expires in 1 day', 'Expires in less than a day'],
-    ['ar', 'لديك دعوتان', 'تنتهي بعد يوم', 'تنتهي خلال أقل من يوم'],
+    ['en', 'You have invitations', 'Expires tomorrow', 'Expires today'],
+    ['ar', 'لديك دعوتان', 'تنتهي غدًا', 'تنتهي اليوم'],
   ])('two invitations: a card for each (%s)', async (browser, heading, one, none) => {
     const madar = server.addCompany('Madar', [[server.sara, 'ceo']]);
     server.signedIn = server.omar;

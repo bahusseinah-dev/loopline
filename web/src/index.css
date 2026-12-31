@@ -21,6 +21,17 @@
   --color-accent-foreground: var(--accent-foreground);
   --color-accent-strong: var(--accent-strong);
   --color-destructive: var(--destructive);
+  --color-success: var(--success);
+  --color-success-border: var(--success-border);
+  --color-success-foreground: var(--success-foreground);
+  --color-badge-yellow: var(--badge-yellow);
+  --color-badge-yellow-foreground: var(--badge-yellow-foreground);
+  --color-badge-red: var(--badge-red);
+  --color-badge-red-foreground: var(--badge-red-foreground);
+  --color-badge-green: var(--badge-green);
+  --color-badge-green-foreground: var(--badge-green-foreground);
+  --color-badge-grey: var(--badge-grey);
+  --color-badge-grey-foreground: var(--badge-grey-foreground);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -47,6 +58,19 @@
   --accent-foreground: #212529;
   --accent-strong: #084298;
   --destructive: #b02a37;
+  /* The green box after something worked. */
+  --success: #f0f8f4;
+  --success-border: #a3cfbb;
+  --success-foreground: #0a3622;
+  /* The word of a status. The blue one is --accent. */
+  --badge-yellow: #fff3cd;
+  --badge-yellow-foreground: #664d03;
+  --badge-red: #f8d7da;
+  --badge-red-foreground: #58151c;
+  --badge-green: #d1e7dd;
+  --badge-green-foreground: #0a3622;
+  --badge-grey: #e9ecef;
+  --badge-grey-foreground: #495057;
   --border: #dee2e6;
   --input: #868e96;
   --ring: #0a58ca;

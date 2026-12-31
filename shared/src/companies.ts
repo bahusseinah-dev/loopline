@@ -11,7 +11,7 @@ export const COMPANY_ID_HEADER = 'X-Company-Id';
 /** A person's role in the company. Roles in a team or project are something else (G4). */
 export const COMPANY_ROLES = ['ceo', 'employee'] as const;
 
-/** GET /api/company: the current company, and the role of the signed-in user in it. */
+/** GET /api/company: the current company, and what the signed-in user is and may do in it. */
 export const companyResponseSchema = z.object({
   id: z.uuid().meta({
     description: "The company's id. Send it in the header `X-Company-Id`.",
@@ -21,6 +21,11 @@ export const companyResponseSchema = z.object({
   role: z.enum(COMPANY_ROLES).meta({
     description: 'What the signed-in user is in this company: `ceo` or `employee`.',
     example: 'ceo',
+  }),
+  canInvite: z.boolean().meta({
+    description:
+      '`true`: the signed-in user can invite people and see the invitations. Always for a `ceo`, and for an `employee` with the permission.',
+    example: true,
   }),
 });
 

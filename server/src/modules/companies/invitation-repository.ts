@@ -66,7 +66,7 @@ function activeInviteGrant(
 }
 
 export async function hasInviteGrant(
-  db: Db,
+  db: Pick<Db, 'select'>,
   { tenantId, membershipId }: { tenantId: TenantId; membershipId: string },
 ): Promise<boolean> {
   return (await activeInviteGrant(db, { tenantId, membershipId })).length > 0;

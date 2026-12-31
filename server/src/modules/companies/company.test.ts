@@ -5,7 +5,7 @@ import { Router } from 'express';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../db/client.ts';
-import { memberships, type TenantId } from '../../db/schema.ts';
+import { memberships, permissionGrants, type TenantId } from '../../db/schema.ts';
 import { openTestDatabase } from '../../db/test-database.ts';
 import { AppError } from '../../errors.ts';
 import {
@@ -14,6 +14,7 @@ import {
   inTwoCompanies,
   type CompanyWorld,
 } from './company-test-world.ts';
+import { INVITATIONS, inInviteWorld } from './invitation-test-world.ts';
 import { currentMembership } from './require-membership.ts';
 
 const COMPANY = '/api/company';
@@ -47,12 +48,56 @@ describe('GET /api/company', () => {
     await inWorld(async ({ sara, omar, lina, nasaq, other }) => {
       const ofSara = await sara.send('get', COMPANY, { company: nasaq });
       expect(ofSara.status).toBe(200);
-      expect(ofSara.body).toEqual({ id: nasaq, name: 'Nasaq', role: 'ceo' });
+      expect(ofSara.body).toEqual({ id: nasaq, name: 'Nasaq', role: 'ceo', canInvite: true });
       expect(companyResponseSchema.parse(ofSara.body)).toEqual(ofSara.body);
       const ofOmar = await omar.send('get', COMPANY, { company: nasaq });
-      expect(ofOmar.body).toEqual({ id: nasaq, name: 'Nasaq', role: 'employee' });
+      expect(ofOmar.body).toEqual({ id: nasaq, name: 'Nasaq', role: 'employee', canInvite: false });
       const ofLina = await lina.send('get', COMPANY, { company: other });
-      expect(ofLina.body).toEqual({ id: other, name: 'Other company', role: 'ceo' });
+      expect(ofLina.body).toEqual({
+        id: other,
+        name: 'Other company',
+        role: 'ceo',
+        canInvite: true,
+      });
+    });
+  });
+
+  it('canInvite: an employee has the permission of this company, until it is taken away', async () => {
+    await inInviteWorld(database, async ({ omar, nasaq, other, addMembership, ...world }) => {
+      const canInvite = async (company = nasaq) =>
+        companyResponseSchema.parse((await omar.send('get', COMPANY, { company })).body).canInvite;
+      expect(await canInvite()).toBe(false);
+      // One that was taken away, and one in another company, are none.
+      await world.grantTo(omar, { revoked: true });
+      await addMembership({ tenantId: other, userId: omar.id, role: 'employee' });
+      await world.grantTo(omar, { tenantId: other });
+      expect(await canInvite()).toBe(false);
+      expect(await canInvite(other)).toBe(true);
+
+      await world.grantTo(omar);
+      expect(await canInvite()).toBe(true);
+      // As for the list itself.
+      const list = () => omar.send('get', INVITATIONS, { company: nasaq });
+      expect((await list()).status).toBe(200);
+      await database.db
+        .update(permissionGrants)
+        .set({ revokedAt: new Date() })
+        .where(eq(permissionGrants.membershipId, await world.membershipOf(omar)));
+      expect(await canInvite()).toBe(false);
+      expect(errorCodeOf(await list())).toBe('FORBIDDEN');
+    });
+  });
+
+  it('canInvite: does not come back with a new membership', async () => {
+    await inInviteWorld(database, async ({ omar, nasaq, addMembership, grantTo }) => {
+      await grantTo(omar);
+      await database.db
+        .update(memberships)
+        .set({ endedAt: new Date() })
+        .where(and(eq(memberships.userId, omar.id), eq(memberships.tenantId, nasaq)));
+      await addMembership({ tenantId: nasaq, userId: omar.id, role: 'employee' });
+      const res = await omar.send('get', COMPANY, { company: nasaq });
+      expect(res.body).toMatchObject({ role: 'employee', canInvite: false });
     });
   });
 });

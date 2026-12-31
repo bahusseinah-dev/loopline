@@ -1,15 +1,15 @@
 import type { ReceivedInvitation } from '@loopline/shared';
-import { AlertDialog } from 'radix-ui';
 import { useState, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
+import { ConfirmDialog } from '@/components/confirm-dialog.tsx';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { Button } from '@/components/ui/button.tsx';
 import { firstPageFor, type User } from '@/features/accounts/first-page.ts';
 import { forgetInvitation } from '@/features/accounts/kept-invitation.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { firstLetter } from '@/lib/first-letter.ts';
-import { daysLeft } from './days-left.ts';
+import { daysLeft } from './calendar-days.ts';
 import { outcomeOf, type Outcome } from './invitation-outcome.ts';
 import { useAnswerInvitation } from './use-received-invitations.ts';
 
@@ -139,62 +139,31 @@ export function InvitationCard(props: {
           </span>
         </Button>
 
-        <AlertDialog.Root
+        <ConfirmDialog
           open={confirming}
-          onOpenChange={(open) => {
-            // It stays while an answer is on its way.
-            if (!isAnswering()) setConfirming(open);
-          }}
-        >
-          <AlertDialog.Trigger asChild>
+          onOpenChange={setConfirming}
+          trigger={
             <Button size="lg" variant="outline" className="border-input">
               {t('invitation.decline')}
             </Button>
-          </AlertDialog.Trigger>
-          <AlertDialog.Portal>
-            <AlertDialog.Overlay className="fixed inset-0 z-20 bg-black/50" />
-            {/* The outer part centers it, and scrolls when a phone is too low for it. */}
-            <AlertDialog.Content className="fixed inset-0 z-30 flex overflow-y-auto p-4 outline-none">
-              <div className="bg-background m-auto w-full max-w-120 rounded-lg p-6">
-                <AlertDialog.Title className="text-xl/7 font-semibold">
-                  {t('invitation.confirm.title')}
-                </AlertDialog.Title>
-                <AlertDialog.Description className="mt-4 leading-6.5 wrap-anywhere">
-                  <Trans
-                    t={t}
-                    i18nKey="invitation.confirm.text"
-                    components={{ company: <bdi className="font-semibold">{companyName}</bdi> }}
-                  />
-                </AlertDialog.Description>
-                {decline.error && <div className="mt-4">{boxFor(decline.error)}</div>}
-                <div className="mt-5.5 flex flex-wrap justify-end gap-2.5">
-                  {/* Radix puts the focus on this one first. */}
-                  <AlertDialog.Cancel asChild>
-                    <Button size="lg" variant="outline" className="border-input">
-                      {t('invitation.confirm.back')}
-                    </Button>
-                  </AlertDialog.Cancel>
-                  {/* Not AlertDialog.Action, which closes the window before the answer is here. */}
-                  <Button
-                    size="lg"
-                    variant="destructive"
-                    aria-disabled={decline.isPending}
-                    onClick={sendDecline}
-                    className="aria-disabled:cursor-progress"
-                  >
-                    <span aria-live="polite">
-                      {t(
-                        decline.isPending
-                          ? 'invitation.confirm.declining'
-                          : 'invitation.confirm.decline',
-                      )}
-                    </span>
-                  </Button>
-                </div>
-              </div>
-            </AlertDialog.Content>
-          </AlertDialog.Portal>
-        </AlertDialog.Root>
+          }
+          title={t('invitation.confirm.title')}
+          text={
+            <Trans
+              t={t}
+              i18nKey="invitation.confirm.text"
+              components={{ company: <bdi className="font-semibold">{companyName}</bdi> }}
+            />
+          }
+          error={boxFor(decline.error)}
+          back={t('invitation.confirm.back')}
+          confirm={t(
+            decline.isPending ? 'invitation.confirm.declining' : 'invitation.confirm.decline',
+          )}
+          // Also while accepting: only one answer can be on its way.
+          pending={accept.isPending || decline.isPending}
+          onConfirm={sendDecline}
+        />
       </div>
     </div>
   );

@@ -293,11 +293,10 @@ export async function findCompany(
 وهذه آخرها:
 
 ```ts
-        const role = 'ceo';
         const tenantId = await insertCompany(tx, { name, createdAt: now });
         // The same time as the company: that is how findCreatedCompanies knows who created it.
-        await insertMembership(tx, { tenantId, userId, role, startedAt: now });
-        return open(tenantId, role);
+        await insertMembership(tx, { tenantId, userId, role: 'ceo', startedAt: now });
+        return open(tenantId);
 ```
 
 1. نقفل صف المستخدم.

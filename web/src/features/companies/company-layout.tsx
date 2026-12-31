@@ -18,8 +18,8 @@ export function CompanyLayout() {
     <AppFrame
       profilePath={companyPath(companyId, '/profile')}
       // While loading it is there without a name, so the page does not jump afterwards.
-      sidebar={<Sidebar companyId={companyId} name={company?.name} />}
-      topBarStart={<CompanyMenu companyId={companyId} name={company?.name} />}
+      sidebar={<Sidebar companyId={companyId} company={company ?? undefined} />}
+      topBarStart={<CompanyMenu companyId={companyId} company={company ?? undefined} />}
     />
   );
 }
