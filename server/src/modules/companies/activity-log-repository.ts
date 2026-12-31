@@ -6,6 +6,7 @@ import { activityLog, type TenantId } from '../../db/schema.ts';
 export type ActivityAction =
   | 'invitation_sent'
   | 'invitation_resent'
+  | 'invitation_cancelled'
   | 'invitation_accepted'
   | 'invitation_declined'
   | 'team_member_added';

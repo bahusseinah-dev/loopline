@@ -324,14 +324,14 @@ These apply to every use case and are not repeated below.
 ### UC14 — Cancel or resend an invitation · إلغاء دعوة أو إعادة إرسالها
 - **Actor:** any `ceo`; the inviter, for their own invitations, while they hold `invite_members` (D159)
 - **Pre:** `status = 'pending'` (expired ones included)
-- **Flow (resend):** new token, `expires_at` = now + 7 days, queue the email. The old link stops working.
+- **Flow (resend):** new token, `expires_at` = now + 7 days, queue the email. The old link stops working. The role, team and message stay. The inviter stays too, and the email names them; if they left the company, the `ceo` who resends becomes the inviter (D178).
 - **Alt:** cancel → status `cancelled`, the link stops working at once.
-- **Errors:** `STALE_STATE`: already accepted, declined or cancelled. After a decline or a cancel, send a new invitation (UC13).
+- **Errors:** `NOT_FOUND`: not in this company. `FORBIDDEN`: no permission to invite, or somebody else's invitation; and on resend also one that this person could not send today, because of its role or team (D179). `STALE_STATE`: already accepted, declined or cancelled. After a decline or a cancel, send a new invitation (UC13). On resend `TOO_MANY_ATTEMPTS`: a limit was reached (D167), nothing changes and the old link still works. On resend `EMAIL_FAILED`: the new token is saved, so the old link is dead; resend again.
 - **Writes:** `invitations`, `emails`
 - **Logs:** `invitation_resent` or `invitation_cancelled`
 - **Notifies:** on resend, `invitation_received` → invited user, if they have an account
 - **View:** a `ceo` sees all invitations of the company, another inviter only their own (D159). The list shows status; show "expired" when `status = 'pending'` and `expires_at` has passed.
-- **Refs:** S2.4, D159
+- **Refs:** S2.4, D159, D167, D177–D179
 
 ### UC15 — End a membership · إنهاء عضوية موظف
 - **Actor:** `ceo`

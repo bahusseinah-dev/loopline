@@ -528,7 +528,7 @@ erDiagram
 | `status` | text | إجباري؛ افتراضي `'pending'`؛ القيم: `pending`، `accepted`، `declined`، `cancelled` | «منتهية» تُحسب من `expires_at` |
 | `invited_by` | uuid | FK → `memberships`؛ إجباري |  |
 | `expires_at` | timestamptz | إجباري | بعد 7 أيام |
-| `responded_at` | timestamptz |  |  |
+| `responded_at` | timestamptz |  | وقت القبول أو الرفض أو الإلغاء (القرار 177) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `UNIQUE INDEX (tenant_id, lower(email)) WHERE status = 'pending'`
