@@ -231,7 +231,7 @@ erDiagram
 | `user_id` | uuid | FK → `users`؛ إجباري |  |
 | `token_hash` | text | فريد؛ إجباري |  |
 | `expires_at` | timestamptz | إجباري |  |
-| `revoked_at` | timestamptz |  | عند الخروج أو إعادة تعيين كلمة المرور، أو عند دخول جديد في المتصفح نفسه (القرار 144) |
+| `revoked_at` | timestamptz |  | عند الخروج، أو إعادة تعيين كلمة المرور، أو تغييرها من متصفح آخر (القرار 154)، أو عند دخول جديد في المتصفح نفسه (القرار 144) |
 | `created_at` | timestamptz | إجباري؛ افتراضي `now()` |  |
 
 - `INDEX (user_id)`

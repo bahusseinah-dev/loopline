@@ -82,7 +82,7 @@ These apply to every use case and are not repeated below.
 | Sign-up attempt validity | 1 hour | D139 |
 | Sign-in attempt validity | 1 hour | D144 |
 | Password reset attempt validity | 1 hour | D153 |
-| Session validity | 30 days, fixed | D139 |
+| Session validity | 30 days, fixed. 1 minute for a session that a password change replaced | D139, D154 |
 | Sign-up emails per address | 5 per hour and 10 per day, in any letter case; failed emails do not count | D141 |
 | Sign-ups per IP | 20 per hour | D141 |
 | New-device emails per account | 5 per hour and 10 per day, apart from sign-up emails; failed emails do not count | D144 |
@@ -90,9 +90,10 @@ These apply to every use case and are not repeated below.
 | Password reset requests per IP | 20 per hour | D153 |
 | Code resends per IP | 20 per hour, sign-up, sign-in and password reset together | D141, D144, D153 |
 | Failed code checks per IP | 30 per hour, sign-up, sign-in and password reset together; correct codes do not count | D141, D144, D153 |
-| Wrong passwords per IP | 20 per hour; correct ones do not count | D144 |
+| Wrong passwords per IP | 20 per hour, signing in and changing the password together; correct ones do not count | D144, D154 |
 | Wrong passwords per email, from unknown devices | 30 per 15 minutes, in any letter case, with or without an account | D144 |
 | Wrong passwords per known device | 30 per 15 minutes, counted apart | D144 |
+| Wrong current passwords per user, when changing the password | 10 per hour, counted apart from signing in | D154 |
 | Known device | 1 year since the last sign-in on it, in the cookie and on the server | D140, D144 |
 | People remembered in one browser | 5 | D144 |
 | Name length | 1 to 100 characters | D140 |
@@ -240,13 +241,20 @@ These apply to every use case and are not repeated below.
 - **Refs:** S1.6, D146
 
 ### UC64 — Change password while signed in · تغيير كلمة المرور داخل الموقع
-Planned, not built yet.
 - **Actor:** registered user
-- **Flow:** on the profile page, enter the current password and a new one, with no emailed code → save the new password → set `revoked_at` on this user's other sessions; this browser stays signed in → after the commit, send the "password changed" email of UC04.
-- **Errors:** `VALIDATION`: weak or common new password. `INVALID_CREDENTIALS`: the current password is wrong. `TOO_MANY_ATTEMPTS`: too many wrong passwords.
-- **Writes:** `users.password_hash`, `sessions.revoked_at`, `sign_in_attempts`, `emails`
-- **Open, to decide before building:** an account without a password, and whether the other known devices are forgotten as in UC04.
-- **Refs:** S1.8, D28, D152
+- **Flow:**
+  1. On the profile page, enter the current password and a new one, with no emailed code. The rules for the new password are checked first, and that it is not the same as the current one, so neither counts as a wrong password.
+  2. Check the current password.
+  3. In one transaction, with the user's row locked first: check that the stored password is still the one from step 2 → save the new `password_hash` → set `revoked_at` on this user's sessions in other browsers → delete all their `trusted_devices` and `sign_in_attempts` → make the codes of open password resets for their email useless → create a new session and a `trusted_devices` row for this browser. Its old session ends after 1 minute: other tabs may still be sending the old token.
+  4. After the commit, send the "password changed" email of UC04. If it fails, the change still succeeds.
+- **Alt:**
+  - The account has no password (it signs in with Google or GitHub) → `INVALID_CREDENTIALS`. It gets its first one with UC04.
+  - The password was changed or reset at the same moment → `INVALID_CREDENTIALS`, and nothing is saved.
+  - This browser was signed out at the same moment → `UNAUTHENTICATED`, and nothing is saved.
+  - The user forgot the current password → sign out, then UC04.
+- **Errors:** `VALIDATION`: weak or common new password, or the same as the current one. `INVALID_CREDENTIALS`: the current password is wrong; the user stays signed in. `TOO_MANY_ATTEMPTS`: too many wrong passwords, for this account or from this IP; then the correct one is refused too. `USER_CHANGED`: the form was opened for another person (D147).
+- **Writes:** `users.password_hash`, `sessions`, `trusted_devices`, `sign_in_attempts`, `verification_codes`, `emails`
+- **Refs:** S1.8, D28, D144, D152, D154
 
 ---
 
