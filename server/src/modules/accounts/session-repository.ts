@@ -18,6 +18,19 @@ export async function revokeSession(tx: Tx, tokenHash: string, now: Date): Promi
     .where(and(eq(sessions.tokenHash, tokenHash), isNull(sessions.revokedAt)));
 }
 
+/** Every open session of this user, in every browser. */
+export async function revokeUserSessions(tx: Tx, userId: string, now: Date): Promise<void> {
+  await tx
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+}
+
+/** Every browser that this user confirmed. Other people's devices there are other rows. */
+export async function deleteTrustedDevices(tx: Tx, userId: string): Promise<void> {
+  await tx.delete(trustedDevices).where(eq(trustedDevices.userId, userId));
+}
+
 export async function insertTrustedDevice(
   tx: Tx,
   device: { userId: string; tokenHash: string; createdAt: Date; lastUsedAt: Date },

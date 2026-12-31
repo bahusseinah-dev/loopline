@@ -34,6 +34,22 @@ export const verifyCodeRequestSchema = z.object({
   code: z.string().regex(/^[0-9]{6}$/),
 });
 
+/** POST /api/auth/password-reset. The answer never says whether the email has an account. */
+export const passwordResetRequestSchema = z.object({
+  email: emailSchema,
+  /** The language of the page, for the email to an address without an account. */
+  locale: localeSchema,
+});
+
+export type PasswordResetRequest = z.infer<typeof passwordResetRequestSchema>;
+
+/** POST /api/auth/password-reset/verify: the code and the new password together (D153). */
+export const confirmPasswordResetRequestSchema = verifyCodeRequestSchema.extend({
+  password: passwordSchema,
+});
+
+export type ConfirmPasswordResetRequest = z.infer<typeof confirmPasswordResetRequestSchema>;
+
 /** What sending a code answers: the seconds until the next one may be sent. */
 export const codeSentResponseSchema = z.object({
   resendInSeconds: z.int().nonnegative(),
@@ -41,7 +57,7 @@ export const codeSentResponseSchema = z.object({
 
 export type CodeSentResponse = z.infer<typeof codeSentResponseSchema>;
 
-/** What the code page shows after a refresh. GET /api/auth/sign-up and /sign-in. */
+/** What the code page shows after a refresh. GET /api/auth/sign-up, /sign-in and /password-reset. */
 export const openCodeResponseSchema = codeSentResponseSchema.extend({
   email: z.string(),
   /** The last email could not be sent, so the page must not say "We sent a code" (D142). */

@@ -10,6 +10,7 @@ import { createCompaniesRouter } from '../companies/company-routes.ts';
 import { createCompanyService } from '../companies/company-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
+import { createPasswordResetService, type PasswordResetService } from './password-reset-service.ts';
 import { createProfileRouter } from './profile-routes.ts';
 import { createProfileService, type ProfileService } from './profile-service.ts';
 import { createSessionService, type SessionService } from './session-service.ts';
@@ -31,12 +32,15 @@ export type World = {
   restart: () => Express;
   service: SignUpService;
   signInService: SignInService;
+  passwordResetService: PasswordResetService;
   sessions: SessionService;
   profiles: ProfileService;
   sent: EmailMessage[];
   log: () => string;
   advance: (ms: number) => void;
   breakMail: (broken: boolean) => void;
+  /** Runs just before each email leaves, to see what is already saved at that moment. */
+  beforeSend: (look: () => Promise<void>) => void;
   /** Signs up and returns the token and the emailed code. */
   signUp: (input?: SignUpInput) => Promise<{ token: string; code: string }>;
 };
@@ -66,6 +70,7 @@ export async function inAuthWorld(
   await withCommits(database.pool, async () => {
     let time = Date.parse('2030-01-01T00:00:00.000Z');
     let broken = false;
+    let look = () => Promise.resolve();
     const now = () => new Date(time);
     const sent: EmailMessage[] = [];
     const { logger, lines } = createMemoryLogger();
@@ -75,10 +80,10 @@ export async function inAuthWorld(
     const emailService = createEmailService({
       db,
       sender: {
-        send: (message) => {
-          if (broken) return Promise.reject(new EmailSendError('ECONNREFUSED'));
+        send: async (message) => {
+          await look();
+          if (broken) throw new EmailSendError('ECONNREFUSED');
           sent.push(message);
-          return Promise.resolve();
         },
       },
       logger,
@@ -96,6 +101,13 @@ export async function inAuthWorld(
     const sessions = createSessionService({ db, now });
     const service = createSignUpService({ db, verificationCodes, sessions, now });
     const signInService = createSignInService({ db, verificationCodes, sessions, limits, now });
+    const passwordResetService = createPasswordResetService({
+      db,
+      verificationCodes,
+      sessions,
+      emailService,
+      now,
+    });
     const profiles = createProfileService({ db, now });
     const companies = createCompanyService({ db, now });
     const startServer = () =>
@@ -106,6 +118,7 @@ export async function inAuthWorld(
         authRouter: createAuthRouter({
           signUp: service,
           signIn: signInService,
+          passwordReset: passwordResetService,
           sessions,
           secureCookies: options.secureCookies ?? false,
           limits,
@@ -124,6 +137,7 @@ export async function inAuthWorld(
       restart: startServer,
       service,
       signInService,
+      passwordResetService,
       sessions,
       profiles,
       sent,
@@ -133,6 +147,9 @@ export async function inAuthWorld(
       },
       breakMail: (value) => {
         broken = value;
+      },
+      beforeSend: (value) => {
+        look = value;
       },
       signUp: async (input = SARA) => {
         const { token, send } = await service.startSignUp(input);

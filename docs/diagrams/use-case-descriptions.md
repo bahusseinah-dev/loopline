@@ -81,12 +81,15 @@ These apply to every use case and are not repeated below.
 | Password length | 8 to 128 characters, not a common password | S1.3, D139 |
 | Sign-up attempt validity | 1 hour | D139 |
 | Sign-in attempt validity | 1 hour | D144 |
+| Password reset attempt validity | 1 hour | D153 |
 | Session validity | 30 days, fixed | D139 |
 | Sign-up emails per address | 5 per hour and 10 per day, in any letter case; failed emails do not count | D141 |
 | Sign-ups per IP | 20 per hour | D141 |
 | New-device emails per account | 5 per hour and 10 per day, apart from sign-up emails; failed emails do not count | D144 |
-| Code resends per IP | 20 per hour, sign-up and sign-in together | D141, D144 |
-| Failed code checks per IP | 30 per hour, sign-up and sign-in together; correct codes do not count | D141, D144 |
+| Password reset emails per address | 5 per hour and 10 per day, with and without an account, apart from the other two; failed emails do not count | D153 |
+| Password reset requests per IP | 20 per hour | D153 |
+| Code resends per IP | 20 per hour, sign-up, sign-in and password reset together | D141, D144, D153 |
+| Failed code checks per IP | 30 per hour, sign-up, sign-in and password reset together; correct codes do not count | D141, D144, D153 |
 | Wrong passwords per IP | 20 per hour; correct ones do not count | D144 |
 | Wrong passwords per email, from unknown devices | 30 per 15 minutes, in any letter case, with or without an account | D144 |
 | Wrong passwords per known device | 30 per 15 minutes, counted apart | D144 |
@@ -194,20 +197,31 @@ These apply to every use case and are not repeated below.
 
 ### UC04 — Reset password · إعادة تعيين كلمة المرور
 - **Actor:** visitor
-- **Flow:** enter email → UC05 with purpose `password_reset` → set the new password → revoke all other sessions of this user and delete their `sign_in_attempts` → sign in on this device.
-- **Alt:** unknown email → show the same "code sent" screen, send nothing.
-- **Errors:** `VALIDATION`: weak or common password.
-- **Writes:** `users.password_hash`, `sessions.revoked_at`, `sign_in_attempts`, `verification_codes`
-- **Refs:** S1.5, D144
+- **Flow:**
+  1. User enters their email. Save a `password_reset_attempts` row, valid for 1 hour, for any valid email. The browser gets a random token in a cookie; the row stores only its hash.
+  2. Include UC05 with purpose `password_reset`. A code works only with the attempt it was sent for.
+  3. User enters the code and the new password together. The rules for the password are checked first, so a weak one does not count as a wrong attempt.
+  4. In the transaction that marks the code as used, with the user's row locked first: save the new `password_hash` → set `revoked_at` on all sessions of this user → delete all their `trusted_devices` and `sign_in_attempts` → end this attempt, and make the codes of other open attempts for this email useless → create a session and a `trusted_devices` row for this browser. The session that this browser had before gets `revoked_at` too, whoever it belongs to (D144). Other people's known devices stay, also in this browser.
+  5. After the commit, send the "password changed" email to the owner, in their language. If it fails, the reset still succeeds.
+  6. Continue as in UC03 step 5.
+- **Alt:**
+  - The email has no account → every step, answer and limit is the same, and so is the slow work. Only the email differs: it says that there is no account, in the language of the page, and the code is sent to nobody. The answers show the email as it was typed, never as the account has it.
+  - The account has no password (it signs in with Google or GitHub) → the same steps set its first one.
+  - A sign-in with the old password runs at the same time → it either finishes first and is closed by step 4, or it gets the error of a wrong password or an ended attempt.
+  - Another open attempt for this email → its wrong codes get the same answers as before, so its owner does not learn that there is an account. Its real code gives `CODE_INVALID`; a resend sends a new one that works.
+- **Cleanup:** each request also deletes attempts that expired more than a day ago, with their codes and emails.
+- **Errors:** `VALIDATION`: bad email, a code that is not 6 digits, weak or common password. `NOT_FOUND`: no open attempt for this browser, so ask again. `TOO_MANY_ATTEMPTS`: too many requests from this IP or emails to this address, the same with and without an account; nothing is saved or sent. The errors of UC05.
+- **Writes:** `password_reset_attempts`, `verification_codes`, `emails`, `users.password_hash`, `sessions`, `trusted_devices`, `sign_in_attempts`
+- **Refs:** S1.5, D144, D153
 
 ### UC05 — Verify an emailed code · التحقق برمز على الإيميل
 - **Actor:** none directly. Included by UC02 and UC04; extends UC03 on a new device. External: email service
 - **Flow:** lock the owner's row (the attempt for `sign_up` and `password_reset`, the user for `new_device`) → invalidate older unused codes with the same purpose by setting `expires_at` to now → create a code, store only its HMAC → save the email in `emails` as `pending` → commit → send it and wait for the result, up to 3 attempts and about 9 seconds (D137) → user enters the code → set `used_at`.
-- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Signing in again within the 60 seconds sends nothing: the last code still counts, in any browser where this user passed the password step, and the screen shows the seconds that remain. Registering again is a new attempt with its own code (D139). The API returns `resendInSeconds` after sending (D138). For a refreshed code page, `GET /sign-up` and `GET /sign-in` also return `emailFailed`: the newest code's email could not be sent (D142).
-- **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed. `TOO_MANY_ATTEMPTS` (HTTP 429): too many resends or failed checks from this IP, counted for sign-up and sign-in together, or too many emails to this address. Sign-up emails and `new_device` emails are counted apart, so a stranger's sign-ups cannot use up the owner's codes.
+- **Alt:** resend, allowed 60 seconds after the last send. It replaces the previous code. After `EMAIL_FAILED`, or once the code was used, there is no wait. Signing in again within the 60 seconds sends nothing: the last code still counts, in any browser where this user passed the password step, and the screen shows the seconds that remain. Registering again, or asking for another password reset, is a new attempt with its own code (D139, D153). The API returns `resendInSeconds` after sending (D138). For a refreshed code page, `GET /sign-up`, `GET /sign-in` and `GET /password-reset` also return `emailFailed`: the newest code's email could not be sent (D142).
+- **Errors:** `CODE_INVALID` (HTTP 400): wrong code, increment `failed_attempts`; the count stays saved. Only the newest code is checked, so a replaced code is a wrong code. `CODE_EXPIRED` (HTTP 400): past `expires_at`, already used, or 5 wrong attempts, starting with the 5th itself; a new code is needed. `RESEND_TOO_SOON` (HTTP 429): under 60 seconds; carries `retryAfterSeconds`. `EMAIL_FAILED` (HTTP 503): all 3 attempts failed. `TOO_MANY_ATTEMPTS` (HTTP 429): too many resends or failed checks from this IP, counted for sign-up, sign-in and password reset together, or too many emails to this address. Sign-up, `new_device` and password-reset emails are counted apart, so a stranger's sign-ups cannot use up the owner's codes.
 - **Writes:** `verification_codes`, `emails`
 - **Rule:** never write the code to `emails`, `error_logs` or any log.
-- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138, D139, D141, D144
+- **Refs:** S1.3, S1.4, S1.5, S9.3, D84, D137, D138, D139, D141, D144, D153
 
 ### UC06 — Edit name and specialties · تعديل الاسم والتخصصات
 - **Actor:** registered user
@@ -219,7 +233,7 @@ These apply to every use case and are not repeated below.
 
 ### UC07 — Sign out · تسجيل الخروج
 - **Actor:** registered user
-- **Flow:** set `revoked_at` on the session of this browser only → delete its cookie, and the cookies of an unfinished sign-up or sign-in → the client forgets all loaded data and opens the sign-in page. The device stays trusted, so the next sign-in here needs no code. Other open tabs of this browser are signed out too.
+- **Flow:** set `revoked_at` on the session of this browser only → delete its cookie, and the cookies of an unfinished sign-up, sign-in or password reset → the client forgets all loaded data and opens the sign-in page. The device stays trusted, so the next sign-in here needs no code. Other open tabs of this browser are signed out too.
 - **Alt:** no session, or one that is unknown, expired or already revoked → the same success. This is an exception to G1: there is no `UNAUTHENTICATED`, because the user is already out (D146).
 - **Errors:** `INTERNAL`: nothing was saved, and the cookies stay, so that trying again works. The client must not say that the user is signed out, also when there is no connection.
 - **Writes:** `sessions`

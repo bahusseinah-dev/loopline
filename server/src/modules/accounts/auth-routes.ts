@@ -1,4 +1,6 @@
 import {
+  confirmPasswordResetRequestSchema,
+  passwordResetRequestSchema,
   signInRequestSchema,
   signUpRequestSchema,
   verifyCodeRequestSchema,
@@ -19,13 +21,17 @@ import {
 } from './auth-cookies.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import { createRequireUser, currentUser } from './require-user.ts';
+import type { PasswordResetService } from './password-reset-service.ts';
 import type { SessionService } from './session-service.ts';
 import type { SignInService } from './sign-in-service.ts';
 import type { SignUpService } from './sign-up-service.ts';
 import { userResponse } from './user-response.ts';
 
-/** The token of the sign-up or sign-in that waits for its code. */
-function attemptToken(req: Request, name: 'loopline_sign_up' | 'loopline_sign_in'): string {
+/** The token of the sign-up, sign-in or password reset that waits for its code. */
+function attemptToken(
+  req: Request,
+  name: 'loopline_sign_up' | 'loopline_sign_in' | 'loopline_password_reset',
+): string {
   const token = readAuthCookie(req, name);
   // The same answer as for an attempt that is over: the app goes back to the form.
   if (token === undefined) throw new AppError('NOT_FOUND');
@@ -36,11 +42,12 @@ function attemptToken(req: Request, name: 'loopline_sign_up' | 'loopline_sign_in
 export function createAuthRouter(options: {
   signUp: SignUpService;
   signIn: SignInService;
+  passwordReset: PasswordResetService;
   sessions: SessionService;
   secureCookies: boolean;
   limits?: Limits;
 }): Router {
-  const { signUp, signIn, sessions, limits = LIMITS } = options;
+  const { signUp, signIn, passwordReset, sessions, limits = LIMITS } = options;
   const cookies = createAuthCookies({ secure: options.secureCookies });
   const router = Router();
 
@@ -55,8 +62,9 @@ export function createAuthRouter(options: {
     cookies.set(res, 'loopline_device', device);
   }
 
-  // Sign-up and sign-in share the two limits for codes: another form gives no new guesses.
+  // All three share the two limits for codes: another form gives no new guesses.
   const limitSignUps = createIpLimit(limits.signUpsPerIp);
+  const limitPasswordResets = createIpLimit(limits.passwordResetsPerIp);
   const limitResends = createIpLimit(limits.resendsPerIp);
   const limitFailedChecks = createIpLimit(limits.failedCodeChecksPerIp, {
     onlyErrors: ['CODE_INVALID', 'CODE_EXPIRED'],
@@ -143,6 +151,39 @@ export function createAuthRouter(options: {
     res.json((await signIn.resendSignInCode(token)) satisfies CodeSentResponse);
   });
 
+  // Nothing in these answers may say whether the email has an account (D153).
+  router.post('/password-reset', limitPasswordResets, async (req, res) => {
+    const { token, send } = await passwordReset.startPasswordReset(
+      parseBody(passwordResetRequestSchema, req.body),
+    );
+    // Before sending, as in sign-up: after EMAIL_FAILED the browser needs the cookie.
+    cookies.set(res, 'loopline_password_reset', token);
+    res.json((await send()) satisfies CodeSentResponse);
+  });
+
+  router.get('/password-reset', async (req, res) => {
+    const token = attemptToken(req, 'loopline_password_reset');
+    res.json((await passwordReset.findOpenPasswordReset(token)) satisfies OpenCodeResponse);
+  });
+
+  router.post('/password-reset/verify', limitFailedChecks, async (req, res) => {
+    const token = attemptToken(req, 'loopline_password_reset');
+    const { user, tellOwner, ...tokens } = await passwordReset.confirmPasswordReset({
+      ...parseBody(confirmPasswordResetRequestSchema, req.body),
+      token,
+      oldSessionToken: readAuthCookie(req, 'loopline_session'),
+    });
+    setSignedIn(req, res, tokens);
+    cookies.clear(res, 'loopline_password_reset');
+    await tellOwner();
+    res.json(userResponse(user));
+  });
+
+  router.post('/password-reset/resend', limitResends, async (req, res) => {
+    const token = attemptToken(req, 'loopline_password_reset');
+    res.json((await passwordReset.resendPasswordResetCode(token)) satisfies CodeSentResponse);
+  });
+
   // No requireUser: whoever has no session any more wanted exactly that (D146).
   router.post('/sign-out', async (req, res) => {
     const token = readAuthCookie(req, 'loopline_session');
@@ -153,6 +194,7 @@ export function createAuthRouter(options: {
     // An unfinished attempt would show its email to the next person.
     cookies.clear(res, 'loopline_sign_up');
     cookies.clear(res, 'loopline_sign_in');
+    cookies.clear(res, 'loopline_password_reset');
     res.json({} satisfies SignOutResponse);
   });
 

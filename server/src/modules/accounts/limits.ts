@@ -8,12 +8,12 @@ export type Limits = {
   /** After this many wrong tries a code is dead. */
   wrongTriesPerCode: number;
   /**
-   * All of these apply at once. Sign-up emails, which are codes and "account already exists"
-   * together, and new-device codes are counted apart: a stranger can cause the first kind, and
-   * must not use up the second.
+   * All of these apply at once. Counted apart for sign-up, a new device and a password reset: a
+   * stranger can cause the first and the last kind, and must not use up the others.
    */
   codeEmailsPerAddress: readonly { max: number; windowMs: number }[];
   signUpsPerIp: IpLimit;
+  passwordResetsPerIp: IpLimit;
   resendsPerIp: IpLimit;
   /** Only wrong and expired codes count, not correct ones. */
   failedCodeChecksPerIp: IpLimit;
@@ -26,17 +26,19 @@ export type Limits = {
 };
 
 /**
- * Every limit of sign-up and sign-in (D141, D144). A test passes its own numbers to the services instead. There is
- * no environment variable for them on purpose: production cannot be weakened by a wrong setting.
+ * Every limit of sign-up, sign-in and password reset (D141, D144, D153). A test passes its own
+ * numbers to the services instead. There is no environment variable for them on purpose: production cannot be weakened by a wrong setting.
  */
 export const LIMITS: Limits = {
   wrongTriesPerCode: 5,
-  // sign-up-service.ts deletes old emails. No window here may be longer than it keeps them: a day.
+  // sign-up-service.ts and password-reset-service.ts delete old emails. No window here may be
+  // longer than they keep them: a day.
   codeEmailsPerAddress: [
     { max: 5, windowMs: HOUR_MS },
     { max: 10, windowMs: 24 * HOUR_MS },
   ],
   signUpsPerIp: { max: 20, windowMs: HOUR_MS },
+  passwordResetsPerIp: { max: 20, windowMs: HOUR_MS },
   resendsPerIp: { max: 20, windowMs: HOUR_MS },
   failedCodeChecksPerIp: { max: 30, windowMs: HOUR_MS },
   // Lower than the next one, so one address alone cannot block somebody's account.

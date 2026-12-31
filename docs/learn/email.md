@@ -423,30 +423,30 @@ function reasonOf(error: unknown): string {
 هذا قلب الميزة:
 
 ```ts
-    deliver: async ({ id, to, template }, content) => {
-      const lastAttempt = timing.waitsMs.length + 1;
+  const deliver: EmailService['deliver'] = async ({ id, to, template }, content) => {
+    const lastAttempt = timing.waitsMs.length + 1;
 
-      for (let attempt = 1; attempt <= lastAttempt; attempt += 1) {
-        const reason = await attemptOnce(to, content);
-        // No address in the log, and never the content.
-        const details = { emailId: id, template, attempt };
+    for (let attempt = 1; attempt <= lastAttempt; attempt += 1) {
+      const reason = await attemptOnce(to, content);
+      // No address in the log, and never the content.
+      const details = { emailId: id, template, attempt };
 
-        if (reason === null) {
-          await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
-          logger.info(details, 'email sent');
-          return;
-        }
-
-        const final = attempt === lastAttempt;
-        await recordFailedAttempt(db, id, { attempts: attempt, reason, final });
-        if (final) {
-          logger.error({ ...details, reason }, 'email failed');
-          throw new AppError('EMAIL_FAILED');
-        }
-        logger.warn({ ...details, reason }, 'email attempt failed');
-        await sleep(timing.waitsMs[attempt - 1]);
+      if (reason === null) {
+        await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
+        logger.info(details, 'email sent');
+        return;
       }
-    },
+
+      const final = attempt === lastAttempt;
+      await recordFailedAttempt(db, id, { attempts: attempt, reason, final });
+      if (final) {
+        logger.error({ ...details, reason }, 'email failed');
+        throw new AppError('EMAIL_FAILED');
+      }
+      logger.warn({ ...details, reason }, 'email attempt failed');
+      await sleep(timing.waitsMs[attempt - 1]);
+    }
+  };
 ```
 
 الجزء الأول:

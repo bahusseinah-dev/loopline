@@ -438,12 +438,14 @@ export function hashToken(token: string): string {
 ```ts
 export const LIMITS: Limits = {
   wrongTriesPerCode: 5,
-  // sign-up-service.ts deletes old emails. No window here may be longer than it keeps them: a day.
+  // sign-up-service.ts and password-reset-service.ts delete old emails. No window here may be
+  // longer than they keep them: a day.
   codeEmailsPerAddress: [
     { max: 5, windowMs: HOUR_MS },
     { max: 10, windowMs: 24 * HOUR_MS },
   ],
   signUpsPerIp: { max: 20, windowMs: HOUR_MS },
+  passwordResetsPerIp: { max: 20, windowMs: HOUR_MS },
   resendsPerIp: { max: 20, windowMs: HOUR_MS },
   failedCodeChecksPerIp: { max: 30, windowMs: HOUR_MS },
   // Lower than the next one, so one address alone cannot block somebody's account.
@@ -453,7 +455,7 @@ export const LIMITS: Limits = {
 };
 ```
 
-الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). هنا نشرح حدود التسجيل.
+الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). و`passwordResetsPerIp` لإعادة تعيين كلمة المرور. هنا نشرح حدود التسجيل.
 
 **عنوان IP** هو عنوان الجهاز أو الشبكة على الإنترنت.
 
@@ -461,8 +463,8 @@ export const LIMITS: Limits = {
 |---|---|---|
 | 5 إيميلات في الساعة و10 في اليوم لكل عنوان إيميل | إغراق بريد شخص | قاعدة البيانات |
 | 20 تسجيلًا في الساعة لكل IP | التسجيل الآلي | ذاكرة الخادم |
-| 20 إعادة إرسال في الساعة لكل IP، مع الدخول | الضغط الآلي على الزر | ذاكرة الخادم |
-| 30 رمزًا فاشلًا في الساعة لكل IP، مع الدخول | تخمين الرموز في محاولات كثيرة | ذاكرة الخادم |
+| 20 إعادة إرسال في الساعة لكل IP، مع الدخول وإعادة تعيين كلمة المرور | الضغط الآلي على الزر | ذاكرة الخادم |
+| 30 رمزًا فاشلًا في الساعة لكل IP، مع الدخول وإعادة تعيين كلمة المرور | تخمين الرموز في محاولات كثيرة | ذاكرة الخادم |
 
 - ما في الذاكرة يبدأ من الصفر إذا أُعيد تشغيل الخادم. حد الإيميل يبقى، لأنه يُحسب من جدول `emails`.
 - كل الحدود تعيد الجواب نفسه: `TOO_MANY_ATTEMPTS` بالحالة 429، مع `retryAfterSeconds`. ولا نقول أي حد هو.

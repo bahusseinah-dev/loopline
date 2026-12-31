@@ -1,4 +1,4 @@
-import { and, desc, eq, gt, isNull, sql, type SQL } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, isNull, sql, type SQL } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
 import {
   emails,
@@ -130,6 +130,22 @@ export async function insertCode(
   },
 ): Promise<void> {
   await tx.insert(verificationCodes).values(code);
+}
+
+/** The codes of attempts that are about to be deleted, and the emails that carried them. */
+export async function deleteCodesOf(
+  tx: Tx,
+  column:
+    typeof verificationCodes.signUpAttemptId | typeof verificationCodes.passwordResetAttemptId,
+  attemptIds: string[],
+): Promise<void> {
+  // The codes point at the emails, so they go first.
+  const codes = await tx
+    .delete(verificationCodes)
+    .where(inArray(column, attemptIds))
+    .returning({ emailId: verificationCodes.emailId });
+  const emailIds = codes.map((code) => code.emailId);
+  if (emailIds.length > 0) await tx.delete(emails).where(inArray(emails.id, emailIds));
 }
 
 export async function markCodeUsed(tx: Tx, id: string, now: Date): Promise<void> {

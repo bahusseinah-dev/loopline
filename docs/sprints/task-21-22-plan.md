@@ -43,7 +43,7 @@ In one transaction: mark the code as used, save the password, then:
 |---|---|
 | Sessions | All of this user's are closed, on every browser. This browser's old session is closed too, whoever it belongs to (D144) |
 | Unfinished sign-ins | Deleted |
-| Other open resets for this email | Ended |
+| Other open resets for this email | Their codes stop working. Changed while building: ending them would show a stranger with an open request that the email has an account |
 | Known devices | **All forgotten**; this browser becomes known again |
 | This browser | **Signed in at once**, then `firstPageFor`, including the return page (D151) |
 

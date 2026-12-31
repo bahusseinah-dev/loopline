@@ -127,6 +127,7 @@ sequenceDiagram
     // An unfinished attempt would show its email to the next person.
     cookies.clear(res, 'loopline_sign_up');
     cookies.clear(res, 'loopline_sign_in');
+    cookies.clear(res, 'loopline_password_reset');
     res.json({} satisfies SignOutResponse);
   });
 ```

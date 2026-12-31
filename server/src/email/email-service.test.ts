@@ -103,6 +103,27 @@ describe('email service', () => {
     });
   });
 
+  it('notify never throws, not even when the result cannot be saved', async () => {
+    await withCommits(database.pool, async () => {
+      const failed = new EmailSendError('ECONNREFUSED');
+      const { logger, lines } = createMemoryLogger();
+      const { sender, sent } = fakeSender([failed, failed, failed, null]);
+      const service = createEmailService({ db: database.db, sender, logger, timing: FAST });
+
+      const queue = () => service.queue(database.db, { to: TO, template: 'password_changed' });
+      const refused = await queue();
+      await service.notify(refused, content);
+      expect(await readRow(refused.id)).toMatchObject({ status: 'failed', attempts: 3 });
+      expect(JSON.stringify(lines())).not.toContain('was not saved');
+
+      // PostgreSQL refuses this id, so the email leaves but its row cannot say so.
+      await service.notify({ ...(await queue()), id: 'not a uuid' }, content);
+      expect(sent).toHaveLength(1);
+      expect(JSON.stringify(lines())).toContain('was not saved');
+      expect(JSON.stringify(lines())).not.toContain(TO);
+    });
+  });
+
   it('fails with EMAIL_FAILED after 3 attempts', async () => {
     await withCommits(database.pool, async () => {
       const { sender, sent } = fakeSender([
