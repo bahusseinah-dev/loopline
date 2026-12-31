@@ -1,0 +1,25 @@
+import type { CompanyResponse, UserResponse } from '@loopline/shared';
+
+// The same person and the same company on the whole page, so a reader can follow them.
+
+/** Right after signing up. */
+export const NEW_USER = {
+  id: '0197a3c2-5b7e-7c41-9d02-3f6a8e1b4c55',
+  name: 'Sara Ali',
+  email: 'sara@example.com',
+  locale: 'en',
+  profileCompleted: false,
+  companyId: null,
+} satisfies UserResponse['user'];
+
+export const COMPANY = {
+  id: '0197a3c9-e210-7d8b-8a4f-6b1c2d3e4f50',
+  name: 'Nasaq Software',
+  role: 'ceo',
+} satisfies CompanyResponse;
+
+/** After creating the company. */
+export const USER_WITH_COMPANY = { ...NEW_USER, companyId: COMPANY.id };
+
+/** After saving the profile too. */
+export const READY_USER = { ...USER_WITH_COMPANY, profileCompleted: true };

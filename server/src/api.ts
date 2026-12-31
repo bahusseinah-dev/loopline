@@ -8,6 +8,7 @@ export function createApiRouter(options: {
   profileRouter: Router;
   companiesRouter: Router;
   companyArea: Router;
+  docsRouter?: Router | undefined;
 }): Router {
   const router = Router();
 
@@ -15,6 +16,8 @@ export function createApiRouter(options: {
   router.use('/profile', options.profileRouter);
   router.use('/companies', options.companiesRouter);
   router.use(options.companyArea);
+
+  if (options.docsRouter) router.use('/docs', options.docsRouter);
 
   // The app has its own notFound too. This one makes sure an unknown /api address always gets
   // our JSON error, even if the server also answers page addresses one day.
