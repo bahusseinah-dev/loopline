@@ -1,4 +1,4 @@
-import { and, eq, gt, isNull } from 'drizzle-orm';
+import { and, eq, gt, isNull, ne, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
 import { sessions, trustedDevices, users, type TenantId } from '../../db/schema.ts';
 import { companyToOpen } from '../companies/across-companies.ts';
@@ -24,6 +24,45 @@ export async function revokeUserSessions(tx: Tx, userId: string, now: Date): Pro
     .update(sessions)
     .set({ revokedAt: now })
     .where(and(eq(sessions.userId, userId), isNull(sessions.revokedAt)));
+}
+
+/** Every open session of this user, except the one with this token. */
+export async function revokeOtherSessions(
+  tx: Tx,
+  { userId, tokenHash }: { userId: string; tokenHash: string },
+  now: Date,
+): Promise<void> {
+  await tx
+    .update(sessions)
+    .set({ revokedAt: now })
+    .where(
+      and(
+        eq(sessions.userId, userId),
+        ne(sessions.tokenHash, tokenHash),
+        isNull(sessions.revokedAt),
+      ),
+    );
+}
+
+/** The open session with this token now ends at `until`. False when none is open. */
+export async function shortenSession(
+  tx: Tx,
+  tokenHash: string,
+  { now, until }: { now: Date; until: Date },
+): Promise<boolean> {
+  const open = await tx
+    .update(sessions)
+    // Never later than it would have ended anyway.
+    .set({ expiresAt: sql`least(${sessions.expiresAt}, ${until.toISOString()}::timestamptz)` })
+    .where(
+      and(
+        eq(sessions.tokenHash, tokenHash),
+        gt(sessions.expiresAt, now),
+        isNull(sessions.revokedAt),
+      ),
+    )
+    .returning({ id: sessions.id });
+  return open.length > 0;
 }
 
 /** Every browser that this user confirmed. Other people's devices there are other rows. */

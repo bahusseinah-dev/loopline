@@ -452,10 +452,11 @@ export const LIMITS: Limits = {
   wrongPasswordsPerIp: { max: 20, windowMs: HOUR_MS },
   wrongPasswordsPerEmail: { max: 30, windowMs: 15 * MINUTE_MS },
   wrongPasswordsPerKnownDevice: { max: 30, windowMs: 15 * MINUTE_MS },
+  wrongCurrentPasswordsPerUser: { max: 10, windowMs: HOUR_MS },
 };
 ```
 
-الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). و`passwordResetsPerIp` لإعادة تعيين كلمة المرور، كما في [`password-reset.md`](password-reset.md). هنا نشرح حدود التسجيل.
+الحدود الثلاثة التي تبدأ بـ `wrongPasswords` لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). والحد الأخير لتغيير كلمة المرور من داخل الموقع (القرار 154). و`passwordResetsPerIp` لإعادة تعيين كلمة المرور، كما في [`password-reset.md`](password-reset.md). هنا نشرح حدود التسجيل.
 
 **عنوان IP** هو عنوان الجهاز أو الشبكة على الإنترنت.
 

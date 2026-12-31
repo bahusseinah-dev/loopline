@@ -17,16 +17,18 @@ export type Limits = {
   resendsPerIp: IpLimit;
   /** Only wrong and expired codes count, not correct ones. */
   failedCodeChecksPerIp: IpLimit;
-  /** Correct passwords do not count, here and in the next two. */
+  /** Correct passwords do not count, here and in the next three. Also for changing the password. */
   wrongPasswordsPerIp: IpLimit;
   /** By the typed email, with or without an account. For browsers that the account does not know. */
   wrongPasswordsPerEmail: AttemptLimit;
   /** Apart from the one above, so an attack on an account does not stop its owner's devices. */
   wrongPasswordsPerKnownDevice: AttemptLimit;
+  /** When changing the password. Apart from signing in, so that a stranger cannot use it up. */
+  wrongCurrentPasswordsPerUser: AttemptLimit;
 };
 
 /**
- * Every limit of sign-up, sign-in and password reset (D141, D144, D153). A test passes its own
+ * Every limit of sign-up, sign-in and passwords (D141, D144, D153, D154). A test passes its own
  * numbers to the services instead. There is no environment variable for them on purpose: production cannot be weakened by a wrong setting.
  */
 export const LIMITS: Limits = {
@@ -45,4 +47,5 @@ export const LIMITS: Limits = {
   wrongPasswordsPerIp: { max: 20, windowMs: HOUR_MS },
   wrongPasswordsPerEmail: { max: 30, windowMs: 15 * MINUTE_MS },
   wrongPasswordsPerKnownDevice: { max: 30, windowMs: 15 * MINUTE_MS },
+  wrongCurrentPasswordsPerUser: { max: 10, windowMs: HOUR_MS },
 };

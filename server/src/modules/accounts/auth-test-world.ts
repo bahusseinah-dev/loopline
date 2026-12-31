@@ -10,6 +10,10 @@ import { createCompaniesRouter } from '../companies/company-routes.ts';
 import { createCompanyService } from '../companies/company-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
 import { LIMITS, type Limits } from './limits.ts';
+import {
+  createPasswordChangeService,
+  type PasswordChangeService,
+} from './password-change-service.ts';
 import { createPasswordResetService, type PasswordResetService } from './password-reset-service.ts';
 import { createProfileRouter } from './profile-routes.ts';
 import { createProfileService, type ProfileService } from './profile-service.ts';
@@ -33,6 +37,7 @@ export type World = {
   service: SignUpService;
   signInService: SignInService;
   passwordResetService: PasswordResetService;
+  passwordChangeService: PasswordChangeService;
   sessions: SessionService;
   profiles: ProfileService;
   sent: EmailMessage[];
@@ -108,6 +113,13 @@ export async function inAuthWorld(
       emailService,
       now,
     });
+    const passwordChangeService = createPasswordChangeService({
+      db,
+      sessions,
+      emailService,
+      limits,
+      now,
+    });
     const profiles = createProfileService({ db, now });
     const companies = createCompanyService({ db, now });
     const startServer = () =>
@@ -119,6 +131,7 @@ export async function inAuthWorld(
           signUp: service,
           signIn: signInService,
           passwordReset: passwordResetService,
+          passwordChange: passwordChangeService,
           sessions,
           secureCookies: options.secureCookies ?? false,
           limits,
@@ -138,6 +151,7 @@ export async function inAuthWorld(
       service,
       signInService,
       passwordResetService,
+      passwordChangeService,
       sessions,
       profiles,
       sent,

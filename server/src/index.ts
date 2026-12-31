@@ -6,6 +6,7 @@ import { createEmailService } from './email/email-service.ts';
 import { createSmtpSender } from './email/smtp-sender.ts';
 import { createLogger } from './logger.ts';
 import { createAuthRouter } from './modules/accounts/auth-routes.ts';
+import { createPasswordChangeService } from './modules/accounts/password-change-service.ts';
 import { createPasswordResetService } from './modules/accounts/password-reset-service.ts';
 import { createProfileRouter } from './modules/accounts/profile-routes.ts';
 import { createProfileService } from './modules/accounts/profile-service.ts';
@@ -65,6 +66,7 @@ const passwordReset = createPasswordResetService({
   sessions,
   emailService,
 });
+const passwordChange = createPasswordChangeService({ db, sessions, emailService });
 const app = createApp({
   logger,
   checkDatabase: database.check,
@@ -73,6 +75,7 @@ const app = createApp({
     signUp,
     signIn,
     passwordReset,
+    passwordChange,
     sessions,
     secureCookies: config.nodeEnv === 'production',
   }),

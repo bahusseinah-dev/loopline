@@ -54,6 +54,15 @@ export async function lockUser(
   return row;
 }
 
+/** Null for an account that has no password. */
+export async function findPasswordHash(db: Db, userId: string): Promise<string | null> {
+  const [user] = await db
+    .select({ passwordHash: users.passwordHash })
+    .from(users)
+    .where(eq(users.id, userId));
+  return user?.passwordHash ?? null;
+}
+
 export async function markDeviceUsed(tx: Tx, id: string, now: Date): Promise<void> {
   await tx.update(trustedDevices).set({ lastUsedAt: now }).where(eq(trustedDevices.id, id));
 }

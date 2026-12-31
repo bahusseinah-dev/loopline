@@ -1,4 +1,5 @@
 import {
+  changePasswordRequestSchema,
   confirmPasswordResetRequestSchema,
   passwordResetRequestSchema,
   signInRequestSchema,
@@ -21,6 +22,7 @@ import {
 } from './auth-cookies.ts';
 import { LIMITS, type Limits } from './limits.ts';
 import { createRequireUser, currentUser } from './require-user.ts';
+import type { PasswordChangeService } from './password-change-service.ts';
 import type { PasswordResetService } from './password-reset-service.ts';
 import type { SessionService } from './session-service.ts';
 import type { SignInService } from './sign-in-service.ts';
@@ -43,13 +45,15 @@ export function createAuthRouter(options: {
   signUp: SignUpService;
   signIn: SignInService;
   passwordReset: PasswordResetService;
+  passwordChange: PasswordChangeService;
   sessions: SessionService;
   secureCookies: boolean;
   limits?: Limits;
 }): Router {
-  const { signUp, signIn, passwordReset, sessions, limits = LIMITS } = options;
+  const { signUp, signIn, passwordReset, passwordChange, sessions, limits = LIMITS } = options;
   const cookies = createAuthCookies({ secure: options.secureCookies });
   const router = Router();
+  const requireUser = createRequireUser(sessions);
 
   /** Signs this browser in. The device cookie starts a new year each time. */
   function setSignedIn(
@@ -69,6 +73,7 @@ export function createAuthRouter(options: {
   const limitFailedChecks = createIpLimit(limits.failedCodeChecksPerIp, {
     onlyErrors: ['CODE_INVALID', 'CODE_EXPIRED'],
   });
+  // Shared by signing in and changing the password, for the same reason.
   const limitWrongPasswords = createIpLimit(limits.wrongPasswordsPerIp, {
     onlyErrors: ['INVALID_CREDENTIALS'],
   });
@@ -184,6 +189,20 @@ export function createAuthRouter(options: {
     res.json((await passwordReset.resendPasswordResetCode(token)) satisfies CodeSentResponse);
   });
 
+  router.post('/password', requireUser, limitWrongPasswords, async (req, res) => {
+    const sessionToken = readAuthCookie(req, 'loopline_session');
+    // Never happens after requireUser. It is here for TypeScript.
+    if (sessionToken === undefined) throw new AppError('UNAUTHENTICATED');
+    const { user, tellOwner, ...tokens } = await passwordChange.changePassword({
+      ...parseBody(changePasswordRequestSchema, req.body),
+      userId: currentUser(req).id,
+      sessionToken,
+    });
+    setSignedIn(req, res, tokens);
+    await tellOwner();
+    res.json(userResponse(user));
+  });
+
   // No requireUser: whoever has no session any more wanted exactly that (D146).
   router.post('/sign-out', async (req, res) => {
     const token = readAuthCookie(req, 'loopline_session');
@@ -198,7 +217,7 @@ export function createAuthRouter(options: {
     res.json({} satisfies SignOutResponse);
   });
 
-  router.get('/me', createRequireUser(sessions), (req, res) => {
+  router.get('/me', requireUser, (req, res) => {
     res.json(userResponse(currentUser(req)));
   });
 

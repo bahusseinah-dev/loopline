@@ -82,15 +82,26 @@ export const userResponseSchema = z.object({
 export type UserResponse = z.infer<typeof userResponseSchema>;
 
 /**
- * POST /api/auth/sign-in. The rules for a new password are not used here: a wrong password is
+ * A password that already exists. The rules for a new one are not used here: a wrong password is
  * simply wrong, and the answer must not say more than that.
  */
+const existingPasswordSchema = z.string().normalize('NFKC').min(1).max(PASSWORD_MAX_LENGTH);
+
+/** POST /api/auth/sign-in */
 export const signInRequestSchema = z.object({
   email: emailSchema,
-  password: z.string().normalize('NFKC').min(1).max(PASSWORD_MAX_LENGTH),
+  password: existingPasswordSchema,
 });
 
 export type SignInRequest = z.infer<typeof signInRequestSchema>;
+
+/** POST /api/auth/password, by a signed-in user (UC64). `password` is the new one. */
+export const changePasswordRequestSchema = z.object({
+  currentPassword: existingPasswordSchema,
+  password: passwordSchema,
+});
+
+export type ChangePasswordRequest = z.infer<typeof changePasswordRequestSchema>;
 
 /** A known device is signed in at once. A new one needs the emailed code first. */
 export const signInResponseSchema = z.discriminatedUnion('status', [

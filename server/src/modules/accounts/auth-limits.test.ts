@@ -70,7 +70,7 @@ function stopIpClock(): (ms: number) => void {
   return (ms) => vi.setSystemTime(Date.now() + ms);
 }
 
-it('has the numbers of decisions 141, 144 and 153', () => {
+it('has the numbers of decisions 141, 144, 153 and 154', () => {
   expect(LIMITS).toEqual({
     wrongTriesPerCode: 5,
     codeEmailsPerAddress: [
@@ -84,6 +84,7 @@ it('has the numbers of decisions 141, 144 and 153', () => {
     wrongPasswordsPerIp: { max: 20, windowMs: HOUR },
     wrongPasswordsPerEmail: { max: 30, windowMs: 15 * MINUTE },
     wrongPasswordsPerKnownDevice: { max: 30, windowMs: 15 * MINUTE },
+    wrongCurrentPasswordsPerUser: { max: 10, windowMs: HOUR },
   });
 });
 
