@@ -14,6 +14,7 @@
     "title": "Sign in",
     "email": "Email",
     "password": "Password",
+    "forgotPassword": "Forgot your password?",
     "submit": "Sign in",
     "submitting": "Signing in…",
     "noAccount": "New to Loopline?",
@@ -43,6 +44,18 @@
     "intro": "We don't recognize this device. We sent a 6-digit code to <email/>. It works for 10 minutes.",
     "introFailed": "We need to confirm this device with a 6-digit code sent to <email/>.",
     "goBack": "Back to sign in"
+  },
+  "passwordReset": {
+    "title": "Reset your password",
+    "intro": "Enter your email and we will send you a 6-digit code.",
+    "email": "Email",
+    "submit": "Send the code",
+    "backToSignIn": "Back to sign in",
+    "codeTitle": "Set a new password",
+    "codeIntro": "We sent an email to <email/>. If it has a Loopline account, you will find a 6-digit code that works for 10 minutes.",
+    "password": "New password",
+    "save": "Save and sign in",
+    "saving": "Saving…"
   },
   "accountMenu": {
     "label": "Account menu",
@@ -100,6 +113,7 @@
     "passwordRequired": "Enter your password.",
     "invalidCredentials": "Email or password is incorrect",
     "signInEnded": "This sign-in has ended. Sign in again.",
+    "passwordResetEnded": "This password reset has ended. Start again.",
     "sessionEnded": "Your session has ended. Sign in again.",
     "signOutFailed": "We could not sign you out. You may still be signed in. Try again.",
     "nothingChosen": "Choose at least one specialty, or \"I don't code\".",

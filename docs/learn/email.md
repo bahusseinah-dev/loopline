@@ -13,7 +13,8 @@
 ميزة الإيميل مسؤولة عن **الإرسال فقط**:
 
 - تجهّز نص الرسالة بالعربية أو بالإنجليزية.
-- إذا كان للإيميل حساب من قبل، تجهّز رسالة «لديك حساب بالفعل» بدل الرمز (القرار 139).
+- إذا سجّل شخص بإيميل له حساب من قبل، تجهّز رسالة «لديك حساب بالفعل» بدل الرمز (القرار 139).
+- عند إعادة تعيين كلمة المرور، تجهّز أيضًا رسالتي «لا يوجد حساب» و«كلمة مرور جديدة» (القرار 153).
 - ترسلها، وتحاول حتى 3 مرات إذا حدث خطأ.
 - تحفظ في قاعدة البيانات هل وصلت الرسالة إلى خادم الإيميل أم لا.
 
@@ -22,7 +23,7 @@
 - إذا نجح الإرسال: شاشة «أدخل الرمز»، ورسالة في بريده.
 - إذا فشلت المحاولات الثلاث: رسالة تقول إننا لم نستطع إرسال الإيميل، وزر للمحاولة من جديد.
 
-> **الوضع الآن:** يرسل الخادم الإيميل عند التسجيل، من العنوان `/api/auth/sign-up`، وعند طلب رمز جديد، من العنوان `/api/auth/sign-up/resend`. العنوان الأول تستخدمه صفحة التسجيل `/sign-up`، والثاني تستخدمه صفحة الرمز `/sign-up/code`. ويرسل رمزًا أيضًا عند الدخول من جهاز جديد، كما في [`sign-in.md`](sign-in.md). وتستطيع تجربة الإرسال وحده بأمر من الـ terminal، كما في القسم 7.
+> **الوضع الآن:** يرسل الخادم الإيميل عند التسجيل، من العنوان `/api/auth/sign-up`، وعند طلب رمز جديد، من العنوان `/api/auth/sign-up/resend`. العنوان الأول تستخدمه صفحة التسجيل `/sign-up`، والثاني تستخدمه صفحة الرمز `/sign-up/code`. ويرسل رمزًا أيضًا عند الدخول من جهاز جديد، كما في [`sign-in.md`](sign-in.md)، وعند إعادة تعيين كلمة المرور، كما في [`password-reset.md`](password-reset.md). وتستطيع تجربة الإرسال وحده بأمر من الـ terminal، كما في القسم 7.
 
 ---
 
@@ -75,6 +76,8 @@ sequenceDiagram
 |---|---|---|
 | `code-email.ts` | يكتب رسالة الرمز: العنوان، وHTML، والنص العادي | تغيير الكلمات لا يلمس كود الإرسال |
 | `account-exists-email.ts` | يكتب رسالة «لديك حساب بالفعل»، دون رمز | لكل رسالة ملفها |
+| `no-account-email.ts` | يكتب رسالة «لا يوجد حساب»، عند إعادة تعيين كلمة المرور | لكل رسالة ملفها |
+| `password-changed-email.ts` | يكتب رسالة «كلمة مرور جديدة»، بعد إعادة التعيين | لكل رسالة ملفها |
 | `email-layout.ts` | يكتب إطار HTML حول أي رسالة: الاتجاه، والخط، واسم الموقع | الشكل في مكان واحد لكل الرسائل |
 | `email-sender.ts` | يحدد **شكل** أي مرسل إيميل، دون أن يرسل شيئًا | باقي الكود يعتمد على الشكل، لا على Mailpit |
 | `smtp-sender.ts` | يرسل فعلًا، محاولة واحدة فقط | الملف الوحيد الذي يعرف مكتبة Nodemailer |
@@ -82,7 +85,7 @@ sequenceDiagram
 | `email-service.ts` | يدير العملية: الحفظ، والمحاولات، والانتظار، والسجل | القواعد هنا، بعيدًا عن تفاصيل SMTP وقاعدة البيانات |
 | `send-test-email.ts` | أمر صغير يرسل رسالة تجريبية | للتجربة فقط، لا يستخدمه الموقع |
 
-وأربعة ملفات اختبار تنتهي أسماؤها بـ `.test.ts`.
+وخمسة ملفات اختبار تنتهي أسماؤها بـ `.test.ts`.
 
 **Nodemailer** مكتبة جاهزة لـ Node.js تعرف كيف تتحدث SMTP، فلا نكتب ذلك بأنفسنا.
 
@@ -254,7 +257,7 @@ export async function insertPendingEmail(
 - `insert(emails)` تضيف صفًا إلى جدول `emails`.
 - `values` فيها العنوان ونوع الرسالة ووقت الحفظ فقط.
 - لا نكتب `status` هنا، لأن قاعدة البيانات تضع `pending` تلقائيًا، وتضع `attempts` صفرًا.
-- `EmailTemplate` نوع يسمح بثلاثة أسماء فقط للرسالة: `sign_up_code` أو `new_device_code` أو `account_exists`.
+- `EmailTemplate` نوع يسمح بستة أسماء فقط للرسالة: `sign_up_code` و`new_device_code` و`password_reset_code` و`account_exists` و`no_account` و`password_changed`.
 - `returning` تطلب من قاعدة البيانات أن تعيد رقم الصف.
 - النتيجة قائمة، فنأخذ أول عنصر منها بكتابة `[row]`.
 
@@ -423,30 +426,30 @@ function reasonOf(error: unknown): string {
 هذا قلب الميزة:
 
 ```ts
-    deliver: async ({ id, to, template }, content) => {
-      const lastAttempt = timing.waitsMs.length + 1;
+  const deliver: EmailService['deliver'] = async ({ id, to, template }, content) => {
+    const lastAttempt = timing.waitsMs.length + 1;
 
-      for (let attempt = 1; attempt <= lastAttempt; attempt += 1) {
-        const reason = await attemptOnce(to, content);
-        // No address in the log, and never the content.
-        const details = { emailId: id, template, attempt };
+    for (let attempt = 1; attempt <= lastAttempt; attempt += 1) {
+      const reason = await attemptOnce(to, content);
+      // No address in the log, and never the content.
+      const details = { emailId: id, template, attempt };
 
-        if (reason === null) {
-          await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
-          logger.info(details, 'email sent');
-          return;
-        }
-
-        const final = attempt === lastAttempt;
-        await recordFailedAttempt(db, id, { attempts: attempt, reason, final });
-        if (final) {
-          logger.error({ ...details, reason }, 'email failed');
-          throw new AppError('EMAIL_FAILED');
-        }
-        logger.warn({ ...details, reason }, 'email attempt failed');
-        await sleep(timing.waitsMs[attempt - 1]);
+      if (reason === null) {
+        await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
+        logger.info(details, 'email sent');
+        return;
       }
-    },
+
+      const final = attempt === lastAttempt;
+      await recordFailedAttempt(db, id, { attempts: attempt, reason, final });
+      if (final) {
+        logger.error({ ...details, reason }, 'email failed');
+        throw new AppError('EMAIL_FAILED');
+      }
+      logger.warn({ ...details, reason }, 'email attempt failed');
+      await sleep(timing.waitsMs[attempt - 1]);
+    }
+  };
 ```
 
 الجزء الأول:
@@ -467,6 +470,8 @@ function reasonOf(error: unknown): string {
 - `recordFailedAttempt` تحفظ عدد المحاولات والسبب **فورًا**. إذا توقف الخادم فجأة، يبقى ما حدث محفوظًا.
 - إذا كانت آخر محاولة، نرمي `AppError` بالرمز `EMAIL_FAILED`. ويحوّله الخادم إلى جواب بالحالة 503، أي «الخدمة غير متاحة مؤقتًا».
 - وإلا ننتظر بـ `sleep`، ثم تعود الحلقة إلى محاولة جديدة.
+
+**وإذا لم يكن الإيميل ضروريًا لإكمال العمل؟** رسالة «كلمة مرور جديدة» تُرسل بعد أن حُفظ كل شيء. لذلك تستخدم `notify`، وهي `deliver` نفسها لكنها لا ترمي خطأ. شرحها في القسم 4.9 من [`password-reset.md`](password-reset.md).
 
 **لماذا المحاولة الأولى رقمها 1 وليس 0؟** لأننا نحفظ الرقم في قاعدة البيانات ونقرؤه في السجل. لكن القائمة `waitsMs` تبدأ من 0، ولذلك نكتب `attempt - 1`.
 
@@ -489,7 +494,7 @@ function reasonOf(error: unknown): string {
 
 ### 4.9 كيف يبقى الرمز سريًا؟
 
-الرمز مثل مفتاح مؤقت. من يعرفه يستطيع تأكيد الحساب. لذلك لا يظهر إلا في الرسالة نفسها:
+الرمز مثل مفتاح مؤقت. من يعرفه يستطيع تأكيد الحساب، أو تعيين كلمة مرور جديدة له. لذلك لا يظهر إلا في الرسالة نفسها:
 
 | المكان | كيف نحميه |
 |---|---|
@@ -551,6 +556,7 @@ function reasonOf(error: unknown): string {
 |---|---|
 | `code-email.test.ts` | النصوص والاتجاه صحيحان في اللغتين، والرمز ليس في العنوان |
 | `account-exists-email.test.ts` | نص رسالة «لديك حساب بالفعل» واتجاهها في اللغتين |
+| `password-reset-emails.test.ts` | نص رسالتي «لا يوجد حساب» و«كلمة مرور جديدة» واتجاههما في اللغتين |
 | `email-service.test.ts` | المحاولات، وتغيّر الصف، وسرية الرمز |
 | `smtp-sender.test.ts` | رسالة حقيقية تصل إلى Mailpit، والوقت يُحترم |
 

@@ -1,10 +1,12 @@
 import type { Db, Tx } from '../../db/client.ts';
 import { AppError } from '../../errors.ts';
 import {
+  deleteTrustedDevices,
   findSessionUser,
   insertSession,
   insertTrustedDevice,
   revokeSession,
+  revokeUserSessions,
   type SignedInUser,
 } from './session-repository.ts';
 import { createToken, hashToken } from './token-crypto.ts';
@@ -26,6 +28,11 @@ export type SessionService = {
   createSession: (tx: Tx, userId: string, oldToken?: string) => Promise<string>;
   /** Remembers this browser, so that signing in here needs no code. Returns its token. */
   trustDevice: (tx: Tx, userId: string) => Promise<string>;
+  /**
+   * Signs this user out of every browser and forgets all their known devices (D153). Call it with
+   * the user's row locked, or a sign-in at the same moment could add one that this does not see.
+   */
+  endEverywhere: (tx: Tx, userId: string) => Promise<void>;
   /** Closes this session only (UC07). Does nothing when it is unknown or already over. */
   endSession: (token: string) => Promise<void>;
   /** Throws UNAUTHENTICATED when the token opens no session. */
@@ -63,6 +70,11 @@ export function createSessionService(options: {
         lastUsedAt: now,
       });
       return token;
+    },
+
+    endEverywhere: async (tx, userId) => {
+      await revokeUserSessions(tx, userId, clock());
+      await deleteTrustedDevices(tx, userId);
     },
 
     endSession: async (token) => {

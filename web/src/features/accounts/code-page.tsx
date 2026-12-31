@@ -13,14 +13,18 @@ import { useOpenCode, type CodeFlow } from './use-open-code.ts';
 
 const isNotFound = (error: Error | null) => error instanceof ApiError && error.code === 'NOT_FOUND';
 
-/** The page for an emailed code. Signing up and a new device differ only in these props. */
+/**
+ * The page for an emailed code. Signing up, a new device and a password reset differ only in these
+ * props, and the last one also asks for the new password.
+ */
 export function CodePage(props: {
   flow: CodeFlow;
   title: string;
   /** The keys of the text above the field: after a sent email, and after a failed one. */
   introKeys:
     | { sent: 'code.intro'; failed: 'code.introFailed' }
-    | { sent: 'newDevice.intro'; failed: 'newDevice.introFailed' };
+    | { sent: 'newDevice.intro'; failed: 'newDevice.introFailed' }
+    | { sent: 'passwordReset.codeIntro'; failed: 'code.introFailed' };
   /** The line under the form. It gets what the form in front of this page shows again. */
   footer: (back: FormState) => ReactNode;
 }) {
@@ -68,6 +72,7 @@ export function CodePage(props: {
                 }}
               />
             }
+            withNewPassword={flow === 'password-reset'}
             emailFailed={data.emailFailed}
             resendInSeconds={data.resendInSeconds}
             waitStartedAt={dataUpdatedAt}

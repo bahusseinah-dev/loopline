@@ -1,4 +1,5 @@
 import type { CookieOptions, Request, Response } from 'express';
+import { PASSWORD_RESET_VALID_MS } from './password-reset-service.ts';
 import { DEVICE_VALID_MS, SESSION_VALID_MS } from './session-service.ts';
 import { SIGN_IN_ATTEMPT_VALID_MS } from './sign-in-service.ts';
 import { ATTEMPT_VALID_MS } from './sign-up-service.ts';
@@ -9,6 +10,7 @@ const MAX_AGE_MS = {
   loopline_device: DEVICE_VALID_MS,
   loopline_sign_up: ATTEMPT_VALID_MS,
   loopline_sign_in: SIGN_IN_ATTEMPT_VALID_MS,
+  loopline_password_reset: PASSWORD_RESET_VALID_MS,
 };
 
 export type AuthCookie = keyof typeof MAX_AGE_MS;

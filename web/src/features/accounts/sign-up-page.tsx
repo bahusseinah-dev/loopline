@@ -13,6 +13,7 @@ import { errorText } from '@/lib/error-text.ts';
 import { firstPageFor } from './first-page.ts';
 import { readFormState, type FormState } from './form-state.ts';
 import { useCurrentUser } from './use-current-user.ts';
+import { useNewPasswordText } from './use-new-password-text.ts';
 import { useSignUp } from './use-sign-up.ts';
 
 // The language is not a field: it is the language of the page.
@@ -39,10 +40,7 @@ function useFieldTexts() {
   return {
     name: (rule: string) => t(rule === 'too_big' ? 'errors.nameTooLong' : 'errors.nameRequired'),
     email: () => t('errors.emailInvalid'),
-    password: (rule: string) => {
-      if (rule === 'too_common') return t('errors.passwordCommon');
-      return t(rule === 'too_big' ? 'errors.passwordTooLong' : 'errors.passwordTooShort');
-    },
+    password: useNewPasswordText(),
   };
 }
 

@@ -1,7 +1,8 @@
 import { and, eq, getTableColumns, gt, inArray, lt } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
-import { emails, signUpAttempts, users, verificationCodes } from '../../db/schema.ts';
+import { signUpAttempts, users, verificationCodes } from '../../db/schema.ts';
 import { signedInUser, type SignedInUser } from './session-repository.ts';
+import { deleteCodesOf } from './verification-code-repository.ts';
 
 export type SignUpAttempt = typeof signUpAttempts.$inferSelect;
 export type User = typeof users.$inferSelect & SignedInUser;
@@ -45,13 +46,7 @@ export async function deleteOldAttempts(tx: Tx, before: Date): Promise<void> {
   if (old.length === 0) return;
   const ids = old.map((attempt) => attempt.id);
 
-  // The codes point at the other two tables, so they go first.
-  const codes = await tx
-    .delete(verificationCodes)
-    .where(inArray(verificationCodes.signUpAttemptId, ids))
-    .returning({ emailId: verificationCodes.emailId });
-  const emailIds = codes.map((code) => code.emailId);
-  if (emailIds.length > 0) await tx.delete(emails).where(inArray(emails.id, emailIds));
+  await deleteCodesOf(tx, verificationCodes.signUpAttemptId, ids);
   await tx.delete(signUpAttempts).where(inArray(signUpAttempts.id, ids));
 }
 

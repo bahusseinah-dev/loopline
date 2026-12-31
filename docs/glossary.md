@@ -11,6 +11,7 @@
 | user | A person's account on the platform | مستخدم | membership |
 | sign-up attempt | A filled-in sign-up form that waits for its code; becomes a user after the correct code | محاولة تسجيل | user |
 | sign-in attempt | A correct password on a new device that waits for its code; becomes a session after the correct code | محاولة دخول | session |
+| password reset attempt | A request to reset a forgotten password that waits for its code and the new password; exists for any email, with or without an account | محاولة إعادة تعيين كلمة المرور | sign-in attempt |
 | company | A software company; the unit of data isolation (`tenant_id`) | شركة | team |
 | current company | The company that a page works in, named by every request about a company | الشركة الحالية | last company (`last_company_id`), which is only opened first |
 | membership | One period of a user belonging to a company, with a role | عضوية | user, team member |

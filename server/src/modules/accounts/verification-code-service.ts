@@ -11,6 +11,7 @@ import {
   lockAddress,
   type EmailTemplate,
 } from '../../email/email-repository.ts';
+import { renderNoAccountEmail } from '../../email/no-account-email.ts';
 import type { EmailContent } from '../../email/email-sender.ts';
 import type { EmailService, QueuedEmail } from '../../email/email-service.ts';
 import { AppError } from '../../errors.ts';
@@ -34,16 +35,18 @@ export const RESEND_AFTER_SECONDS = 60;
 const TEMPLATES: Record<CodeEmailPurpose, EmailTemplate> = {
   sign_up: 'sign_up_code',
   new_device: 'new_device_code',
+  password_reset: 'password_reset_code',
 };
 
 /**
- * Which emails count together towards the limit. Both kinds of answer to a sign-up: with only one
- * of them, the limit would say who has an account. New-device codes apart: only somebody with the
- * password can cause them, so a stranger's sign-ups must not use them up (D144).
+ * Which emails count together towards the limit. Both kinds of answer to a sign-up, and both to a
+ * password reset: with only one of them, the limit would say who has an account. Each purpose
+ * apart: a stranger's sign-ups must not use up the codes that an owner needs (D144, D153).
  */
 const COUNTED_TOGETHER: Record<CodeEmailPurpose, EmailTemplate[]> = {
   sign_up: ['sign_up_code', 'account_exists'],
   new_device: ['new_device_code'],
+  password_reset: ['password_reset_code', 'no_account'],
 };
 
 export type { CodeOwner };
@@ -111,9 +114,9 @@ export function createVerificationCodeService(options: {
   // The owner's row and not the code's, because before the first code there is no code to lock.
 
   /**
-   * Somebody signs up with an email that has an account: the owner of the account is told, and
-   * the code is sent to nobody. All the rest is the same as for a new email, so the person who
-   * signs up cannot see the difference (D139).
+   * Somebody signs up with an email that has an account, or resets the password of an email that
+   * has none: the email says so, and the code is sent to nobody. All the rest is the same as in
+   * the other case, so the person at the form cannot see the difference (D139, D153).
    */
   async function writeMessage(
     tx: Tx,
@@ -122,7 +125,23 @@ export function createVerificationCodeService(options: {
     code: string,
   ): Promise<CodeMessage> {
     const account =
-      purpose === 'sign_up' ? await findAccountByEmail(tx, recipient.email) : undefined;
+      purpose === 'new_device' ? undefined : await findAccountByEmail(tx, recipient.email);
+
+    if (purpose === 'password_reset') {
+      if (account === undefined) {
+        return {
+          to: recipient.email,
+          template: 'no_account',
+          content: renderNoAccountEmail({ locale: recipient.locale }),
+        };
+      }
+      return {
+        to: account.email,
+        template: TEMPLATES[purpose],
+        content: renderCodeEmail({ purpose, locale: account.locale, code }),
+      };
+    }
+
     if (account !== undefined) {
       return {
         to: account.email,
@@ -172,7 +191,7 @@ export function createVerificationCodeService(options: {
     const recipient = await lockOwner(tx, owner);
     if (recipient === undefined) throw new Error('the owner of the code does not exist');
     // Always after the owner's lock, never before it, so two requests cannot block each other.
-    if (owner.purpose === 'sign_up') await lockAddress(tx, recipient.email);
+    if (owner.purpose !== 'new_device') await lockAddress(tx, recipient.email);
     const now = clock();
 
     const resendInSeconds = resendWaitSeconds(await findNewestCode(tx, owner), now);

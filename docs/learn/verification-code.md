@@ -5,7 +5,7 @@
 **كيف تقرأ هذا الملف:** اقرأ الأقسام 1 و2 و3 أولًا لتأخذ الصورة العامة. ثم افتح ملفات الكود بجانب القسم 4.
 
 **قبله:** [`email.md`](email.md). هناك شرح `async` و`await` والـ transaction والـ commit وإرسال الرسالة نفسها، ولا نعيده هنا.
-**بعده:** [`sign-up.md`](sign-up.md). هناك رحلة التسجيل كاملة، من النموذج إلى مستخدم داخل الموقع. ثم [`sign-in.md`](sign-in.md)، وفيه الدخول من جهاز جديد.
+**بعده:** [`sign-up.md`](sign-up.md). هناك رحلة التسجيل كاملة، من النموذج إلى مستخدم داخل الموقع. ثم [`sign-in.md`](sign-in.md)، وفيه الدخول من جهاز جديد، و[`password-reset.md`](password-reset.md)، وفيه نسيان كلمة المرور.
 
 ---
 
@@ -30,7 +30,7 @@
 | طلب رمزًا جديدًا قبل 60 ثانية | `RESEND_TOO_SOON` | 429 |
 | فشل إرسال الإيميل | `EMAIL_FAILED` | 503 |
 
-الآلية نفسها تخدم الدخول من جهاز جديد أيضًا. لذلك هي منفصلة عن التسجيل.
+الآلية نفسها تخدم الدخول من جهاز جديد وإعادة تعيين كلمة المرور أيضًا. لذلك هي منفصلة عن التسجيل.
 
 > **الوضع الآن:** الميزة تعمل من المتصفح: صفحة التسجيل `/sign-up`، ثم صفحة الرمز `/sign-up/code`. وتستطيع تجربته من الـ terminal، كما في القسم 7.
 
@@ -42,7 +42,7 @@
 
 - **Hash:** بصمة لنص. النص نفسه يعطي البصمة نفسها دائمًا، ولا توجد طريقة مباشرة للرجوع من البصمة إلى النص.
 - **HMAC:** بصمة يدخل في حسابها مفتاح سري. من لا يملك المفتاح لا يستطيع حسابها.
-- **صاحب الرمز (owner):** الصف الذي ينتمي إليه الرمز. عند التسجيل هو محاولة التسجيل، لأن المستخدم غير موجود بعد. وعند الجهاز الجديد هو المستخدم.
+- **صاحب الرمز (owner):** الصف الذي ينتمي إليه الرمز. عند التسجيل هو محاولة التسجيل، لأن المستخدم غير موجود بعد. وعند الجهاز الجديد هو المستخدم. وعند إعادة تعيين كلمة المرور هو محاولة إعادة التعيين، لأن الإيميل قد لا يكون له حساب.
 
 ```mermaid
 sequenceDiagram
@@ -93,7 +93,7 @@ sequenceDiagram
 
 | العمود | معناه |
 |---|---|
-| `sign_up_attempt_id` أو `user_id` | صاحب الرمز. واحد منهما فقط ممتلئ |
+| `sign_up_attempt_id` أو `user_id` أو `password_reset_attempt_id` | صاحب الرمز. واحد منها فقط ممتلئ، حسب `purpose` |
 | `email_id` | الإيميل الذي حمل الرمز |
 | `code_hash` | البصمة، لا الرمز |
 | `failed_attempts` | عدد المحاولات الخاطئة |
@@ -164,11 +164,14 @@ export function codeMatches(storedHash: string, input: HashInput): boolean {
 كل عملية على الرمز تبدأ بهذه الدالة. وهذا جزء التسجيل منها، في `verification-code-repository.ts`:
 
 ```ts
-      ? await tx
-          .select({ email: signUpAttempts.email, locale: signUpAttempts.locale })
-          .from(signUpAttempts)
-          .where(eq(signUpAttempts.id, owner.signUpAttemptId))
-          .for('update')
+    case 'sign_up': {
+      const [row] = await tx
+        .select({ email: signUpAttempts.email, locale: signUpAttempts.locale })
+        .from(signUpAttempts)
+        .where(eq(signUpAttempts.id, owner.signUpAttemptId))
+        .for('update');
+      return row;
+    }
 ```
 
 - `select` تقرأ الإيميل واللغة من صف محاولة التسجيل.
@@ -216,7 +219,7 @@ function resendWaitSeconds(newest: NewestCode | undefined, now: Date): number {
 ```
 
 - إذا أُرسل رمز منذ أقل من 60 ثانية، نتوقف ولا نحفظ شيئًا. الرمز السابق ما زال يعمل.
-- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. رسائل التسجيل لها عدد، ورموز الجهاز الجديد لها عدد آخر. شرحها في [`sign-up.md`](sign-up.md).
+- `checkAddressLimits` تمنع إرسال رسائل كثيرة إلى عنوان واحد. لرسائل التسجيل عدد، ولرموز الجهاز الجديد عدد، ولرسائل إعادة تعيين كلمة المرور عدد. شرحها في [`sign-up.md`](sign-up.md).
 - `expireOpenCodes` تنهي الرموز القديمة.
 
 وهكذا تنتهي الرموز القديمة:
@@ -313,7 +316,7 @@ sequenceDiagram
     const recipient = await lockOwner(tx, owner);
     if (recipient === undefined) throw new Error('the owner of the code does not exist');
     // Always after the owner's lock, never before it, so two requests cannot block each other.
-    if (owner.purpose === 'sign_up') await lockAddress(tx, recipient.email);
+    if (owner.purpose !== 'new_device') await lockAddress(tx, recipient.email);
     const now = clock();
 ```
 

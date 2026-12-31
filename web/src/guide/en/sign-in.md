@@ -25,7 +25,8 @@ After that we remember this browser, and you do not need a code here again. You 
 
 - you use another browser or another device,
 - you delete the cookies of your browser, or use a private window,
-- you did not sign in on this browser for a year.
+- you did not sign in on this browser for a year,
+- you reset your password on another browser or device.
 
 ## The email did not arrive
 
@@ -38,6 +39,7 @@ After that we remember this browser, and you do not need a code here again. You 
 
 - Press "Show" to see the password that you wrote. Check the keyboard language and capital letters.
 - Check that this is the email of your account.
+- If you do not remember the password, press "Forgot your password?" and set a new one.
 - We do not say which of the two is wrong, so that nobody can find out who uses Loopline.
 
 ## "Too many attempts"
@@ -51,7 +53,10 @@ People who share one internet connection, for example in an office, also share a
 You were signed in, and Loopline does not know this session any more. Sign in again. This happens when:
 
 - 30 days passed since you signed in,
-- you deleted the cookies of your browser.
+- you deleted the cookies of your browser,
+- your password was reset on another browser or device.
+
+If you did not reset it yourself, secure your email account first, then press "Forgot your password?".
 
 After you sign in, the page where you were opens again. What you wrote there and did not save is gone.
 

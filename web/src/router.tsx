@@ -2,6 +2,8 @@ import type { RouteObject } from 'react-router';
 import { AppLayout } from '@/components/app-frame.tsx';
 import { AuthLayout } from '@/components/auth-layout.tsx';
 import { FirstPageRedirect } from '@/features/accounts/first-page-redirect.tsx';
+import { PasswordResetCodePage } from '@/features/accounts/password-reset-code-page.tsx';
+import { PasswordResetPage } from '@/features/accounts/password-reset-page.tsx';
 import { FirstProfilePage, ProfilePage } from '@/features/accounts/profile-page.tsx';
 import { RequireUser } from '@/features/accounts/require-user.tsx';
 import { SignInCodePage } from '@/features/accounts/sign-in-code-page.tsx';
@@ -38,6 +40,8 @@ export const routes: RouteObject[] = [
       { path: '/sign-up/code', Component: SignUpCodePage },
       { path: '/sign-in', Component: SignInPage },
       { path: '/sign-in/code', Component: SignInCodePage },
+      { path: '/password-reset', Component: PasswordResetPage },
+      { path: '/password-reset/code', Component: PasswordResetCodePage },
     ],
   },
   companyRoutes([

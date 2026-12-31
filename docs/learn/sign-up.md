@@ -307,7 +307,8 @@ export function hashToken(token: string): string {
 
 ```ts
     const account =
-      purpose === 'sign_up' ? await findAccountByEmail(tx, recipient.email) : undefined;
+      purpose === 'new_device' ? undefined : await findAccountByEmail(tx, recipient.email);
+    // ...
     if (account !== undefined) {
       return {
         to: account.email,
@@ -317,6 +318,7 @@ export function hashToken(token: string): string {
     }
 ```
 
+- لا نبحث عن حساب عند الدخول من جهاز جديد، لأن المستخدم معروف. والجزء الناقص مكان `// ...` يخص إعادة تعيين كلمة المرور، وشرحه في [`password-reset.md`](password-reset.md).
 - إذا وُجد حساب، تصل إلى صاحبه رسالة «لديك حساب بالفعل»، بلغته هو.
 - الرمز يُنشأ وتُحفظ بصمته كالعادة، لكنه **لا يُرسل إلى أحد**.
 - المتصفح يرى الجواب نفسه، والـ cookie نفسها، والأخطاء نفسها عند رمز خاطئ.
@@ -427,7 +429,7 @@ export function hashToken(token: string): string {
       ),
 ```
 
-البصمة مطابقة، والجلسة لم تنتهِ، ولم تُلغَ. الإلغاء `revoked_at` يكتبه تسجيل الخروج، وشرحه في [`sign-out.md`](sign-out.md)، وتكتبه أيضًا كل جلسة جديدة في المتصفح نفسه، كما رأينا في القسم 4.8.
+البصمة مطابقة، والجلسة لم تنتهِ، ولم تُلغَ. الإلغاء `revoked_at` يكتبه تسجيل الخروج، وشرحه في [`sign-out.md`](sign-out.md)، وتكتبه أيضًا كل جلسة جديدة في المتصفح نفسه، كما رأينا في القسم 4.8. وإعادة تعيين كلمة المرور تكتبه في كل جلسات المستخدم، كما في [`password-reset.md`](password-reset.md).
 
 **لماذا نحفظ الجلسة في قاعدة البيانات؟** لأننا نستطيع إلغاءها من الخادم في أي لحظة، ولا ننتظر حتى تنتهي.
 
@@ -436,12 +438,14 @@ export function hashToken(token: string): string {
 ```ts
 export const LIMITS: Limits = {
   wrongTriesPerCode: 5,
-  // sign-up-service.ts deletes old emails. No window here may be longer than it keeps them: a day.
+  // sign-up-service.ts and password-reset-service.ts delete old emails. No window here may be
+  // longer than they keep them: a day.
   codeEmailsPerAddress: [
     { max: 5, windowMs: HOUR_MS },
     { max: 10, windowMs: 24 * HOUR_MS },
   ],
   signUpsPerIp: { max: 20, windowMs: HOUR_MS },
+  passwordResetsPerIp: { max: 20, windowMs: HOUR_MS },
   resendsPerIp: { max: 20, windowMs: HOUR_MS },
   failedCodeChecksPerIp: { max: 30, windowMs: HOUR_MS },
   // Lower than the next one, so one address alone cannot block somebody's account.
@@ -451,7 +455,7 @@ export const LIMITS: Limits = {
 };
 ```
 
-الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). هنا نشرح حدود التسجيل.
+الحدود الثلاثة الأخيرة، التي تبدأ بـ `wrongPasswords`، لصفحة الدخول، وشرحها في [`sign-in.md`](sign-in.md). و`passwordResetsPerIp` لإعادة تعيين كلمة المرور، كما في [`password-reset.md`](password-reset.md). هنا نشرح حدود التسجيل.
 
 **عنوان IP** هو عنوان الجهاز أو الشبكة على الإنترنت.
 
@@ -459,8 +463,8 @@ export const LIMITS: Limits = {
 |---|---|---|
 | 5 إيميلات في الساعة و10 في اليوم لكل عنوان إيميل | إغراق بريد شخص | قاعدة البيانات |
 | 20 تسجيلًا في الساعة لكل IP | التسجيل الآلي | ذاكرة الخادم |
-| 20 إعادة إرسال في الساعة لكل IP، مع الدخول | الضغط الآلي على الزر | ذاكرة الخادم |
-| 30 رمزًا فاشلًا في الساعة لكل IP، مع الدخول | تخمين الرموز في محاولات كثيرة | ذاكرة الخادم |
+| 20 إعادة إرسال في الساعة لكل IP، مع الدخول وإعادة تعيين كلمة المرور | الضغط الآلي على الزر | ذاكرة الخادم |
+| 30 رمزًا فاشلًا في الساعة لكل IP، مع الدخول وإعادة تعيين كلمة المرور | تخمين الرموز في محاولات كثيرة | ذاكرة الخادم |
 
 - ما في الذاكرة يبدأ من الصفر إذا أُعيد تشغيل الخادم. حد الإيميل يبقى، لأنه يُحسب من جدول `emails`.
 - كل الحدود تعيد الجواب نفسه: `TOO_MANY_ATTEMPTS` بالحالة 429، مع `retryAfterSeconds`. ولا نقول أي حد هو.
@@ -476,7 +480,7 @@ export const LIMITS: Limits = {
     const waitMs = Math.max(...waits);
 ```
 
-- `times` أوقات إيميلات التسجيل السابقة إلى هذا العنوان، الأحدث أولًا. رموز الجهاز الجديد تُعدّ وحدها.
+- `times` أوقات إيميلات التسجيل السابقة إلى هذا العنوان، الأحدث أولًا. رموز الجهاز الجديد تُعدّ وحدها، ورسائل إعادة تعيين كلمة المرور وحدها.
 - لقاعدة «5 في الساعة» ننظر إلى الإيميل الخامس من الأحدث. إذا لم يوجد، فلا انتظار.
 - إذا وُجد، ننتظر حتى يمر عليه ساعة. عندها يفرغ مكان واحد.
 - نأخذ أطول انتظار من القاعدتين، لأن الاثنتين يجب أن تسمحا.

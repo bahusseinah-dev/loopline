@@ -2,14 +2,20 @@ import {
   codeSentResponseSchema,
   openCodeResponseSchema,
   userResponseSchema,
+  type ConfirmPasswordResetRequest,
   type OpenCodeResponse,
 } from '@loopline/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ApiError, apiRequest } from '@/lib/api.ts';
+import { tellOtherTabsToAskAgain } from './other-tabs.ts';
 import { saveCurrentUser } from './use-current-user.ts';
 
 /** What the code is for. Also the last part of its addresses, on the server and in the app. */
-export type CodeFlow = 'sign-up' | 'sign-in';
+export type CodeFlow = 'sign-up' | 'sign-in' | 'password-reset';
+
+/** What the code page sends. Only a password reset has a password. */
+export type CodeInput = Pick<ConfirmPasswordResetRequest, 'code'> &
+  Partial<Pick<ConfirmPasswordResetRequest, 'password'>>;
 
 /** The requests of a code page. `openCode` always holds the newest state of the sending. */
 export function useOpenCode(flow: CodeFlow) {
@@ -38,13 +44,18 @@ export function useOpenCode(flow: CodeFlow) {
 
   const verify = useMutation({
     mutationKey: sendingKey,
-    mutationFn: (code: string) =>
+    mutationFn: (body: CodeInput) =>
       apiRequest(userResponseSchema, `/api/auth/${flow}/verify`, {
         method: 'POST',
-        body: { code },
+        body,
         userId: null,
       }),
-    onSuccess: ({ user }) => saveCurrentUser(queryClient, user),
+    onSuccess: async ({ user }) => {
+      await saveCurrentUser(queryClient, user);
+      // Somebody else may have been signed in here. Their data must not stay in an open tab.
+      if (flow === 'password-reset') tellOtherTabsToAskAgain();
+    },
+    // What was sent can hold a password, so forget it when the page closes.
     gcTime: 0,
     networkMode: 'always',
   });

@@ -7,8 +7,22 @@ const CODE = '048213';
 const cases: [EmailLocale, CodeEmailPurpose, string, string, string][] = [
   ['en', 'sign_up', 'ltr', 'Your Loopline verification code', 'This code works for 10 minutes.'],
   ['en', 'new_device', 'ltr', 'Sign-in from a new device', 'This code works for 10 minutes.'],
+  [
+    'en',
+    'password_reset',
+    'ltr',
+    'Reset your Loopline password',
+    'This code works for 10 minutes.',
+  ],
   ['ar', 'sign_up', 'rtl', 'رمز التحقق من Loopline', 'الرمز صالح لمدة 10 دقائق.'],
   ['ar', 'new_device', 'rtl', 'دخول من جهاز جديد', 'الرمز صالح لمدة 10 دقائق.'],
+  [
+    'ar',
+    'password_reset',
+    'rtl',
+    'إعادة تعيين كلمة المرور في Loopline',
+    'الرمز صالح لمدة 10 دقائق.',
+  ],
 ];
 
 describe('renderCodeEmail', () => {
@@ -32,9 +46,10 @@ describe('renderCodeEmail', () => {
 
   it('uses a different text for each purpose', () => {
     for (const locale of ['ar', 'en'] as const) {
-      const signUp = renderCodeEmail({ purpose: 'sign_up', locale, code: CODE });
-      const newDevice = renderCodeEmail({ purpose: 'new_device', locale, code: CODE });
-      expect(signUp.text).not.toBe(newDevice.text);
+      const texts = (['sign_up', 'new_device', 'password_reset'] as const).map(
+        (purpose) => renderCodeEmail({ purpose, locale, code: CODE }).text,
+      );
+      expect(new Set(texts).size).toBe(3);
     }
   });
 

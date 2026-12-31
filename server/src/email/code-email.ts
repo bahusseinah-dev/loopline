@@ -1,7 +1,7 @@
 import { renderLayout, type EmailLocale } from './email-layout.ts';
 import type { EmailContent } from './email-sender.ts';
 
-export type CodeEmailPurpose = 'sign_up' | 'new_device';
+export type CodeEmailPurpose = 'sign_up' | 'new_device' | 'password_reset';
 
 /** How long a code works. The email says it, so the code itself must use this value too. */
 export const CODE_VALID_MINUTES = 10;
@@ -23,6 +23,11 @@ const TEXTS: Record<EmailLocale, LocaleTexts> = {
       intro: 'Use this code to finish signing in from a new device:',
       footer: "If this wasn't you, don't share this code.",
     },
+    password_reset: {
+      subject: 'Reset your Loopline password',
+      intro: 'Use this code to set a new password:',
+      footer: "If you didn't ask for this, don't share this code. Your password has not changed.",
+    },
   },
   ar: {
     validity: `الرمز صالح لمدة ${String(CODE_VALID_MINUTES)} دقائق.`,
@@ -35,6 +40,11 @@ const TEXTS: Record<EmailLocale, LocaleTexts> = {
       subject: 'دخول من جهاز جديد',
       intro: 'استخدم هذا الرمز لإكمال الدخول من جهاز جديد:',
       footer: 'إذا لم تكن أنت، فلا تشارك هذا الرمز مع أحد.',
+    },
+    password_reset: {
+      subject: 'إعادة تعيين كلمة المرور في Loopline',
+      intro: 'استخدم هذا الرمز لتعيين كلمة مرور جديدة:',
+      footer: 'إذا لم تطلب هذا الرمز، فلا تشاركه مع أحد. كلمة مرورك لم تتغير.',
     },
   },
 };

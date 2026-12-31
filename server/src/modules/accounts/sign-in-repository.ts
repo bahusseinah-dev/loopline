@@ -89,6 +89,11 @@ export async function findOpenSignInAttempt(
   return attempt;
 }
 
+/** Also the open ones, after a new password (D153). */
+export async function deleteSignInAttempts(tx: Tx, userId: string): Promise<void> {
+  await tx.delete(signInAttempts).where(eq(signInAttempts.userId, userId));
+}
+
 /** False when it was already gone. */
 export async function deleteSignInAttempt(tx: Tx, id: string): Promise<boolean> {
   const deleted = await tx

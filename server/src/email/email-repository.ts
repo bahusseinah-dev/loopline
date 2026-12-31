@@ -5,7 +5,13 @@ import { emails } from '../db/schema.ts';
 // Works with `db` and with the transaction object that Drizzle hands to a callback.
 export type EmailDb = Pick<Db, 'insert' | 'update'>;
 
-export type EmailTemplate = 'sign_up_code' | 'new_device_code' | 'account_exists';
+export type EmailTemplate =
+  | 'sign_up_code'
+  | 'new_device_code'
+  | 'password_reset_code'
+  | 'account_exists'
+  | 'no_account'
+  | 'password_changed';
 
 export async function insertPendingEmail(
   db: EmailDb,

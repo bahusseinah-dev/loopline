@@ -36,6 +36,11 @@ export type EmailService = {
    * every attempt failed.
    */
   deliver: (email: QueuedEmail, content: EmailContent) => Promise<void>;
+  /**
+   * The same, for an email about something that is already done. It never throws: the log and the
+   * row say that the email failed, and the user must not think that their action did.
+   */
+  notify: (email: QueuedEmail, content: EmailContent) => Promise<void>;
 };
 
 export function createEmailService(options: {
@@ -60,34 +65,46 @@ export function createEmailService(options: {
     }
   }
 
+  const deliver: EmailService['deliver'] = async ({ id, to, template }, content) => {
+    const lastAttempt = timing.waitsMs.length + 1;
+
+    for (let attempt = 1; attempt <= lastAttempt; attempt += 1) {
+      const reason = await attemptOnce(to, content);
+      // No address in the log, and never the content.
+      const details = { emailId: id, template, attempt };
+
+      if (reason === null) {
+        await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
+        logger.info(details, 'email sent');
+        return;
+      }
+
+      const final = attempt === lastAttempt;
+      await recordFailedAttempt(db, id, { attempts: attempt, reason, final });
+      if (final) {
+        logger.error({ ...details, reason }, 'email failed');
+        throw new AppError('EMAIL_FAILED');
+      }
+      logger.warn({ ...details, reason }, 'email attempt failed');
+      await sleep(timing.waitsMs[attempt - 1]);
+    }
+  };
+
   return {
     queue: async (tx, email) => ({
       ...email,
       id: await insertPendingEmail(tx, { ...email, createdAt: now() }),
     }),
 
-    deliver: async ({ id, to, template }, content) => {
-      const lastAttempt = timing.waitsMs.length + 1;
+    deliver,
 
-      for (let attempt = 1; attempt <= lastAttempt; attempt += 1) {
-        const reason = await attemptOnce(to, content);
-        // No address in the log, and never the content.
-        const details = { emailId: id, template, attempt };
-
-        if (reason === null) {
-          await markEmailSent(db, id, { attempts: attempt, sentAt: now() });
-          logger.info(details, 'email sent');
-          return;
-        }
-
-        const final = attempt === lastAttempt;
-        await recordFailedAttempt(db, id, { attempts: attempt, reason, final });
-        if (final) {
-          logger.error({ ...details, reason }, 'email failed');
-          throw new AppError('EMAIL_FAILED');
-        }
-        logger.warn({ ...details, reason }, 'email attempt failed');
-        await sleep(timing.waitsMs[attempt - 1]);
+    notify: async (email, content) => {
+      try {
+        await deliver(email, content);
+      } catch (err) {
+        // EMAIL_FAILED was already logged, with its reason.
+        if (err instanceof AppError) return;
+        logger.error({ err, emailId: email.id }, 'the result of an email was not saved');
       }
     },
   };

@@ -1,7 +1,13 @@
 import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Database } from '../../db/client.ts';
-import { emails, signUpAttempts, users, verificationCodes } from '../../db/schema.ts';
+import {
+  emails,
+  passwordResetAttempts,
+  signUpAttempts,
+  users,
+  verificationCodes,
+} from '../../db/schema.ts';
 import { meetAtLock, openTestDatabase, withCommits } from '../../db/test-database.ts';
 import { EmailSendError, type EmailMessage } from '../../email/email-sender.ts';
 import { createEmailService } from '../../email/email-service.ts';
@@ -75,6 +81,20 @@ async function addAttempt(email = 'sara@example.com'): Promise<SignUpOwner> {
     .returning({ id: signUpAttempts.id });
   if (attempt === undefined) throw new Error('no attempt was returned');
   return { purpose: 'sign_up', signUpAttemptId: attempt.id };
+}
+
+async function addReset(email: string): Promise<CodeOwner> {
+  const [attempt] = await database.db
+    .insert(passwordResetAttempts)
+    .values({
+      tokenHash: `hash of ${email}`,
+      email,
+      locale: 'en',
+      expiresAt: new Date('2030-01-01T01:00:00.000Z'),
+    })
+    .returning({ id: passwordResetAttempts.id });
+  if (attempt === undefined) throw new Error('no attempt was returned');
+  return { purpose: 'password_reset', passwordResetAttemptId: attempt.id };
 }
 
 /** Real commits, because the service opens its own transactions. The clock only moves by hand. */
@@ -263,6 +283,7 @@ describe('verifyCode', () => {
       const others: CodeOwner[] = [
         await addAttempt('SARA@example.com'),
         { purpose: 'new_device', userId: await addUser() },
+        await addReset('sara@example.com'),
       ];
 
       for (const other of others) {
@@ -386,6 +407,33 @@ describe('prepareCode', () => {
       // There is a code all the same, so wrong attempts behave as for a new email.
       expect(await readCodes(owner)).toHaveLength(1);
       expect(await errorOf(service.resendCode(owner))).toMatchObject({ code: 'RESEND_TOO_SOON' });
+    });
+  });
+
+  it('sends a reset code to an account, and "no account" to any other email', async () => {
+    await inWorld(async ({ service, sent }) => {
+      await database.db
+        .insert(users)
+        .values({ email: 'Omar@example.com', name: 'Omar', locale: 'ar' });
+      const known = await addReset('omar@EXAMPLE.com');
+      const unknown = await addReset('nobody@example.com');
+      for (const owner of [known, unknown]) {
+        expect(await service.resendCode(owner)).toEqual({ resendInSeconds: 60 });
+      }
+
+      // To the owner in their language, and to anybody else in the language of the page.
+      expect(sent.map(({ to, subject }) => [to, subject])).toEqual([
+        ['Omar@example.com', 'إعادة تعيين كلمة المرور في Loopline'],
+        ['nobody@example.com', 'No Loopline account with this email'],
+      ]);
+      expect(sent[1]?.text).not.toMatch(/[0-9]/);
+      // Both have a code, so wrong attempts behave the same.
+      const codes = await database.db.select().from(verificationCodes);
+      expect(codes.map((code) => [code.purpose, code.userId])).toEqual([
+        ['password_reset', null],
+        ['password_reset', null],
+      ]);
+      expect(await service.verifyCode({ ...known, code: codeIn(sent[0]) }, done)).toBe('done');
     });
   });
 

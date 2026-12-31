@@ -3,8 +3,8 @@ import type { i18n } from 'i18next';
 import { useEffect, type ComponentProps } from 'react';
 import { I18nextProvider } from 'react-i18next';
 import { RouterProvider } from 'react-router/dom';
-import { listenToOtherTabs } from './features/accounts/other-tabs.ts';
-import { leaveSession } from './features/accounts/session.ts';
+import { listenForAskAgain, listenToOtherTabs } from './features/accounts/other-tabs.ts';
+import { CURRENT_USER_KEY, leaveSession } from './features/accounts/session.ts';
 
 // Takes its parts as props, so tests can pass a fresh set and a router with no real address bar.
 export function App(props: {
@@ -16,6 +16,10 @@ export function App(props: {
   // Here and not in a page: it has to work on every page.
   useEffect(
     () => listenToOtherTabs((userId) => void leaveSession(queryClient, userId)),
+    [queryClient],
+  );
+  useEffect(
+    () => listenForAskAgain(() => void queryClient.refetchQueries({ queryKey: CURRENT_USER_KEY })),
     [queryClient],
   );
 

@@ -127,6 +127,7 @@ sequenceDiagram
     // An unfinished attempt would show its email to the next person.
     cookies.clear(res, 'loopline_sign_up');
     cookies.clear(res, 'loopline_sign_in');
+    cookies.clear(res, 'loopline_password_reset');
     res.json({} satisfies SignOutResponse);
   });
 ```
@@ -201,6 +202,8 @@ export function tellOtherTabs(userId: string): void {
 ```
 
 `listenToOtherTabs` تعيد دالة تغلق القناة، فتصبح هي الـ cleanup.
+
+وفي الملف نفسه قناة ثانية، لإعادة تعيين كلمة المرور. الفرق بينهما في القسم 4.10 من [`password-reset.md`](password-reset.md).
 
 **لماذا نرسل معرّف المستخدم؟** تخيل أن سارة خرجت من tab، ودخل عمر بسرعة. إذا وصلت الرسالة إلى tab صار لعمر، يجب ألا تُخرجه. الشرط الأول في `leaveSession` يقارن المعرّف، ويتجاهلها.
 
