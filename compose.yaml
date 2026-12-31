@@ -1,5 +1,7 @@
-# Local development services. Start with: docker compose up -d
-# Values come from .env (copy .env.example to .env first).
+# Two ways to use this file:
+#   docker compose up -d             PostgreSQL and Mailpit, for development with `npm run dev`
+#   docker compose --profile app up  the whole app, with nothing else installed (decision 155)
+# Values come from .env if it exists. The defaults are those of .env.example.
 # Versions are pinned to match docs/architecture.md.
 
 name: loopline
@@ -10,9 +12,9 @@ services:
     image: postgres:18.7-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:?set POSTGRES_USER in .env}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
-      POSTGRES_DB: ${POSTGRES_DB:?set POSTGRES_DB in .env}
+      POSTGRES_USER: ${POSTGRES_USER:-loopline}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loopline}
+      POSTGRES_DB: ${POSTGRES_DB:-loopline}
     ports:
       # Bound to 127.0.0.1 so the database is not reachable from the network.
       # Host port 5433 because a local PostgreSQL 16 already uses 5432.
@@ -41,6 +43,75 @@ services:
       timeout: 3s
       retries: 10
 
+  server:
+    profiles: [app]
+    build: .
+    # Handles the stop signal, so stopping is quick.
+    init: true
+    command: ['node', 'server/src/docker-start.ts']
+    environment:
+      # Not production: there is no HTTPS here, and a browser or a mobile app would then not send
+      # the cookies back.
+      NODE_ENV: development
+      LOG_LEVEL: warn
+      # Inside the container only. No port of it is published: the web app passes /api on.
+      HOST: 0.0.0.0
+      PORT: 3000
+      # The web container adds no address of its own, so an X-Forwarded-For could only be invented.
+      TRUST_PROXY_HOPS: 0
+      POSTGRES_HOST: db:5432
+      POSTGRES_USER: ${POSTGRES_USER:-loopline}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-loopline}
+      # Apart from POSTGRES_DB, which `npm run dev` uses.
+      APP_DATABASE: loopline_app
+      SECRET_FILE: /data/verification-code-secret
+      SMTP_HOST: mail
+      SMTP_PORT: 1025
+      EMAIL_FROM: Loopline <no-reply@loopline.test>
+    volumes:
+      - app-data:/data
+    depends_on:
+      db:
+        condition: service_healthy
+      mail:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:3000/health']
+      interval: 3s
+      timeout: 3s
+      retries: 10
+      start_period: 90s
+
+  web:
+    profiles: [app]
+    build: .
+    init: true
+    working_dir: /app/web
+    # The same port inside and outside, so the address that Vite prints is the right one.
+    command:
+      - node
+      - ../node_modules/vite/bin/vite.js
+      - preview
+      - --configLoader=native
+      - --host=0.0.0.0
+      - --port=${APP_PORT:-8080}
+      - --strictPort
+    environment:
+      API_HOST: server
+      PORT: 3000
+    ports:
+      - '127.0.0.1:${APP_PORT:-8080}:${APP_PORT:-8080}'
+    depends_on:
+      server:
+        condition: service_healthy
+    healthcheck:
+      test: ['CMD', 'wget', '-q', '-O', '/dev/null', 'http://127.0.0.1:${APP_PORT:-8080}/']
+      interval: 3s
+      timeout: 3s
+      retries: 10
+
 volumes:
   db-data:
     name: loopline-db-data
+  # Only the secret of the server. Without a fixed name, so another copy gets one of its own.
+  app-data:

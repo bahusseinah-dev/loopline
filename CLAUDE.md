@@ -26,7 +26,7 @@ If two documents conflict, or a case is not covered: **stop and ask**. Do not gu
 2. Implement that task only. No extra features, no unrelated refactoring.
 3. Run the checks below. Show failures as they are.
 4. **Explain, then stop.** In English, short and clear: what changed, why this way, and each new concept in simple words with where it appears in the code. Do not start the next task until the owner says so.
-5. One branch per story (`s1.3-register-email`), one commit per task. Project setup tasks share the branch `setup-project`. **Never push, open a PR or merge until the owner says so.** The owner merges.
+5. One branch per story (`s1.3-register-email`), one commit per task. A setup task without a story gets its own branch too (`run-with-docker`). **Never push, open a PR or merge until the owner says so.** The owner merges.
 6. **Learning notes.** Every finished feature gets one Arabic explanation in `docs/learn/`, in the same style as `docs/learn/email.md`, without comparisons to other tools. It goes in its own commit, after the owner approves the feature. When code shown in one of these files changes, update that file in the same commit.
 
 Talk to the owner in English, short and clear: plans, explanations and questions (D129). Code, comments, commits and PRs are in English. The docs in `docs/` stay in Arabic.
@@ -75,6 +75,7 @@ Each command is added by the task that needs it (task 1 adds `check`). Update th
 
 ```sh
 docker compose up -d     # PostgreSQL and Mailpit
+docker compose --profile app up -d --build  # the whole app in Docker, on http://127.0.0.1:8080, with a database of its own (D155). Stop: docker compose stop server web
 npm run dev              # server and web
 npm run db:generate      # write a migration from the changes in server/src/db/schema.ts
 npm run db:migrate       # apply migrations

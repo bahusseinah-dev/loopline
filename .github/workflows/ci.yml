@@ -93,3 +93,30 @@ jobs:
             playwright-report/
             test-results/
           retention-days: 7
+
+  docker:
+    name: Run with Docker
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # The command of the README, on a computer that has never seen the project and has no .env.
+      - name: Start everything
+        run: docker compose --profile app up --detach --build --wait --wait-timeout 300
+
+      - name: Sign up
+        run: .github/scripts/docker-check.sh first docker@example.com
+
+      - name: Start again, and find the same account
+        run: |
+          docker compose --profile app down
+          docker compose --profile app up --detach --wait --wait-timeout 120
+          .github/scripts/docker-check.sh again docker@example.com
+
+      - name: Show why it failed
+        if: failure()
+        run: docker compose --profile app logs --no-color --tail 100
