@@ -1,0 +1,3 @@
+# The same line endings on every computer. Git on Windows would otherwise change them, and the
+# files go into a Linux container: the list of common passwords, for example, is read line by line.
+* text=auto eol=lf
