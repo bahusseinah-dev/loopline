@@ -20,7 +20,7 @@ If an invitation is already waiting for you, the page "You have an invitation" o
 
 ## The pages of your company
 
-The menu beside the page shows the name of the company and its pages: "Home", "Invitations" and "Profile". "Invitations" is there only for people who may invite others. The page that is open is blue. On a phone, press the button with three lines at the top of the page to open the menu.
+The menu beside the page shows the name of the company and its pages: "Home", "Members" and "Profile". The page that is open is blue. On a phone, press the button with three lines at the top of the page to open the menu.
 
 - A CEO has the card "Invite a person" on the first page.
 - Teams and projects will appear here when they become available.

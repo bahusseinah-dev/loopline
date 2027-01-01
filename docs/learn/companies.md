@@ -217,6 +217,7 @@ export function createRequireMembership(companies: CompanyService): RequestHandl
   const routers: Record<`/${string}`, Router> = {
     '/company': createCompanyRouter({ companies }),
     '/invitations': createInvitationRouter({ invitations }),
+    '/members': createMemberRouter({ members }),
     ...testRouters,
   };
 

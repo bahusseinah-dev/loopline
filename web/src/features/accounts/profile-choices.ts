@@ -40,3 +40,9 @@ export function toggleFullStack(choices: Choice[]): Choice[] {
   const others = specialtiesOf(choices).filter((one) => !FULL_STACK.includes(one));
   return fullStackState(choices) === 'all' ? others : [...FULL_STACK, ...others];
 }
+
+/** The names to show about somebody: "Full-stack" in the place of its two, then the others. */
+export function shownSpecialties(specialties: Specialty[]): (Specialty | 'fullStack')[] {
+  if (fullStackState(specialties) !== 'all') return specialties;
+  return ['fullStack', ...specialties.filter((one) => !FULL_STACK.includes(one))];
+}

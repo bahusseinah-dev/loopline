@@ -9,6 +9,8 @@ import {
   signUpRequestSchema,
   type CompanyResponse,
   type ErrorResponse,
+  type FormerMember,
+  type Member,
   type ReceivedInvitation,
   type SentInvitation,
   type UserResponse,
@@ -27,6 +29,9 @@ type User = UserResponse['user'];
 export type Answer = () => Promise<Response>;
 
 const DAY_MS = 24 * 60 * 60 * 1_000;
+
+/** Not the id of the account: a page that mixes them up has to fail. */
+export const membershipId = (userId: string) => userId.replace(/^.{8}/, '01a2d000');
 
 const id = (n: number) => `01a2c3cb-f5a2-798a-93b0-${String(n).padStart(12, '0')}`;
 
@@ -105,6 +110,7 @@ export function createTestServer() {
     members: Map<string, CompanyResponse['role']>;
     /** The employees who may invite. */
     inviters: Set<string>;
+    former: FormerMember[];
   }[] = [];
 
   const server = {
@@ -126,6 +132,7 @@ export function createTestServer() {
         name,
         members: new Map(),
         inviters: new Set<string>(),
+        former: [],
       };
       companies.push(company);
       for (const [user, role] of members) {
@@ -177,6 +184,26 @@ export function createTestServer() {
     },
     /** Everybody who has an account. */
     people: [sara, omar],
+    /** By user. Nobody has any until a test says so. */
+    specialties: new Map<string, Member['specialties']>(),
+    addFormer: (companyId: string, name: string, details: Partial<FormerMember> = {}) => {
+      const former = companies.find((one) => one.id === companyId)?.former;
+      former?.push({
+        id: id(500 + former.length),
+        name,
+        email: `${name.toLowerCase()}@example.com`,
+        role: 'employee',
+        endedAt: '2026-11-12T12:00:00.000Z',
+        ...details,
+      });
+    },
+    /** Somebody else with an account, in a company. */
+    addMember: (companyId: string, name: string, role: CompanyResponse['role']) => {
+      const user = person(10 + server.people.length, name);
+      server.people.push(user);
+      server.joinCompany(user, companyId, role);
+      return user;
+    },
     companyNames: () => companies.map(({ name }) => name),
     requests: (request: string) => server.sent.filter((one) => one.request === request),
   };
@@ -318,6 +345,23 @@ export function createTestServer() {
     const canInvite = role === 'ceo' || company.inviters.has(user.id);
     if (request.request === 'GET /api/company')
       return ok({ id: company.id, name: company.name, role, canInvite });
+    if (request.request === 'GET /api/members') {
+      const active = [...company.members].map(([userId, memberRole]): Member => {
+        const member = server.people.find((one) => one.id === userId);
+        if (!member) throw new Error('a member has no account');
+        return {
+          id: membershipId(userId),
+          name: member.name,
+          email: member.email,
+          role: memberRole,
+          specialties: server.specialties.get(userId) ?? [],
+          profileCompleted: member.profileCompleted,
+          hasInvitePermission: memberRole === 'employee' && company.inviters.has(userId),
+          isYou: userId === user.id,
+        };
+      });
+      return ok({ active, former: company.former });
+    }
     const own = server.invitations.filter(
       (one) => one.companyId === company.id && (role === 'ceo' || one.inviterId === user.id),
     );

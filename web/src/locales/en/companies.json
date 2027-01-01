@@ -36,7 +36,7 @@
   },
   "menu": {
     "home": "Home",
-    "invitations": "Invitations",
+    "members": "Members",
     "profile": "Profile",
     "open": "Open menu",
     "close": "Close menu"
@@ -112,6 +112,23 @@
       "text": "The invitation was sent to <invited/>, and you are signed in as <current/>. Sign out, then sign in with the email that was invited.",
       "home": "My home page"
     }
+  },
+  "members": {
+    "title": "Members",
+    "everyone": "Everyone who works at <company/>.",
+    "former": "Former members",
+    "you": "(you)",
+    "canInvite": "Can invite people",
+    "notCoding": "Does not code",
+    "noProfile": "Profile not completed",
+    "columns": {
+      "name": "Name",
+      "role": "Role",
+      "specialties": "Specialties",
+      "lastRole": "Last role",
+      "endedOn": "Membership ended on"
+    },
+    "endedOn": "Membership ended on {{day}}"
   },
   "cannotInvite": {
     "title": "You cannot invite people to this company",

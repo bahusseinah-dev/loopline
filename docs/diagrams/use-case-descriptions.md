@@ -299,7 +299,8 @@ These apply to every use case and are not repeated below.
 ### UC11 — View company members · عرض أعضاء الشركة
 - **Actor:** company member
 - **Flow:** show active members with email, role, specialties and whether they hold `invite_members`; former members in a separate section with email, last role and `ended_at` (D160).
-- **Refs:** S2.5, D160
+- **Alt:** somebody left and came back → only among the active members. Left twice → one entry, the latest (D186).
+- **Refs:** S2.5, D160, D186–D188
 
 ### UC12 — Leave the company · مغادرة الشركة
 - **Actor:** company member, for themself

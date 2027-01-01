@@ -13,7 +13,7 @@ export type ProfileService = {
 };
 
 /** Each one once, always in the same order. */
-function inOrder(specialties: Specialty[]): Specialty[] {
+export function inOrder(specialties: Specialty[]): Specialty[] {
   return SPECIALTIES.filter((specialty) => specialties.includes(specialty));
 }
 

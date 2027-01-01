@@ -13,6 +13,7 @@ import {
   createInvitationService,
   type InvitationService,
 } from '../companies/invitation-service.ts';
+import { createMemberService } from '../companies/member-service.ts';
 import { createReceivedInvitationRouter } from '../companies/received-invitation-routes.ts';
 import { createReceivedInvitationService } from '../companies/received-invitation-service.ts';
 import { createAuthRouter } from './auth-routes.ts';
@@ -167,6 +168,7 @@ export async function inAuthWorld(
         companyArea: createCompanyArea({
           companies,
           invitations,
+          members: createMemberService({ db }),
           sessions,
           testRouters: options.companyRouters ?? {},
         }),

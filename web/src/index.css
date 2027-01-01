@@ -32,6 +32,8 @@
   --color-badge-green-foreground: var(--badge-green-foreground);
   --color-badge-grey: var(--badge-grey);
   --color-badge-grey-foreground: var(--badge-grey-foreground);
+  --color-chip: var(--chip);
+  --color-accent-border: var(--accent-border);
   --color-border: var(--border);
   --color-input: var(--input);
   --color-ring: var(--ring);
@@ -57,6 +59,7 @@
   --accent: #e7f1ff;
   --accent-foreground: #212529;
   --accent-strong: #084298;
+  --accent-border: #9ec5fe;
   --destructive: #b02a37;
   /* The green box after something worked. */
   --success: #f0f8f4;
@@ -69,6 +72,8 @@
   --badge-red-foreground: #58151c;
   --badge-green: #d1e7dd;
   --badge-green-foreground: #0a3622;
+  /* A word that is no status, such as a specialty. */
+  --chip: #f1f3f5;
   --badge-grey: #e9ecef;
   --badge-grey-foreground: #495057;
   --border: #dee2e6;

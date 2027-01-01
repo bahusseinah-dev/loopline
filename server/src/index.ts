@@ -18,6 +18,7 @@ import { createCompanyArea } from './modules/companies/company-area.ts';
 import { createCompaniesRouter } from './modules/companies/company-routes.ts';
 import { createCompanyService } from './modules/companies/company-service.ts';
 import { createInvitationService } from './modules/companies/invitation-service.ts';
+import { createMemberService } from './modules/companies/member-service.ts';
 import { createReceivedInvitationRouter } from './modules/companies/received-invitation-routes.ts';
 import { createReceivedInvitationService } from './modules/companies/received-invitation-service.ts';
 
@@ -94,7 +95,12 @@ const app = createApp({
     receivedInvitations: createReceivedInvitationService({ db }),
     sessions,
   }),
-  companyArea: createCompanyArea({ companies, invitations, sessions }),
+  companyArea: createCompanyArea({
+    companies,
+    invitations,
+    members: createMemberService({ db }),
+    sessions,
+  }),
   docsRouter,
 });
 

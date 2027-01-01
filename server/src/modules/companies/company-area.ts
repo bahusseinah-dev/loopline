@@ -5,6 +5,8 @@ import { createCompanyRouter } from './company-routes.ts';
 import type { CompanyService } from './company-service.ts';
 import { createInvitationRouter } from './invitation-routes.ts';
 import type { InvitationService } from './invitation-service.ts';
+import { createMemberRouter } from './member-routes.ts';
+import type { MemberService } from './member-service.ts';
 import { createRequireMembership } from './require-membership.ts';
 
 /**
@@ -15,16 +17,18 @@ export function createCompanyArea(options: {
   sessions: SessionService;
   companies: CompanyService;
   invitations: InvitationService;
+  members: MemberService;
   /** Routes that only a test has. */
   testRouters?: Record<`/${string}`, Router>;
 }): Router {
-  const { sessions, companies, invitations, testRouters } = options;
+  const { sessions, companies, invitations, members, testRouters } = options;
   const requireUser = createRequireUser(sessions);
   const requireMembership = createRequireMembership(companies);
 
   const routers: Record<`/${string}`, Router> = {
     '/company': createCompanyRouter({ companies }),
     '/invitations': createInvitationRouter({ invitations }),
+    '/members': createMemberRouter({ members }),
     ...testRouters,
   };
 

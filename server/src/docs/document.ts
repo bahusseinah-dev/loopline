@@ -17,6 +17,7 @@ export const TAGS = {
   Password: 'Resetting a forgotten password, and changing one.',
   Profile: 'The name and the specialties of the signed-in person.',
   Companies: 'Creating a company, and reading the current one.',
+  Members: 'The people of a company.',
   Invitations: 'Inviting people to a company, and answering an invitation.',
   Health: 'For the people who run the server. Not for the app.',
 };

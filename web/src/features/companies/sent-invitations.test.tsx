@@ -39,7 +39,7 @@ async function openForm(options?: Options) {
 
 async function openList(options?: Options) {
   const tab = openTab(list(), options);
-  await title(options?.browser === 'ar' ? 'الدعوات' : 'Invitations');
+  await title(options?.browser === 'ar' ? 'الأعضاء' : 'Members');
   return tab;
 }
 
@@ -89,14 +89,14 @@ describe('who may invite', () => {
       'يستطيع المدير التنفيذي منحك الصلاحية.',
       'الانتقال إلى صفحتي الرئيسية',
     ],
-  ])('an employee without the permission: no link, and a message (%s)', async (browser, ...all) => {
+  ])('an employee without the permission: no tabs, and a message (%s)', async (browser, ...all) => {
     const [heading, text, home] = all;
     signInOmar({ mayInvite: false });
     for (const path of [list(), form()]) {
       const { view, user, pathIs } = openTab(path, { browser });
       await title(heading);
       expect(main().getByText(text)).toBeTruthy();
-      expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(2);
+      expect(within(screen.getByRole('navigation')).getAllByRole('link')).toHaveLength(3);
       await user.click(button(home));
       await pathIs(companyPath(nasaq));
       // The card is only for a CEO.
@@ -106,20 +106,23 @@ describe('who may invite', () => {
     expect(server.requests(LIST)).toEqual([]);
   });
 
-  it('the link in the menu stays blue on both pages', async () => {
+  it('the link in the menu stays blue on all three pages', async () => {
     signInOmar();
     const { user, pathIs } = openTab(companyPath(nasaq));
     await title('Welcome to Nasaq');
     const link = () =>
       within(screen.getByRole('navigation')).getByRole('link', { current: 'page' });
     expect(link().textContent).toBe('Home');
-    await user.click(screen.getByRole('link', { name: 'Invitations' }));
+    await user.click(screen.getByRole('link', { name: 'Members' }));
+    await pathIs(companyPath(nasaq, '/members'));
+    expect(link().textContent).toBe('Members');
+    await user.click(await main().findByRole('link', { name: 'Invitations' }));
     await pathIs(list());
-    await title('Invitations');
-    expect(link().textContent).toBe('Invitations');
+    await title('Members');
+    expect(link().textContent).toBe('Members');
     await user.click(main().getByRole('link', { name: 'Invite a person' }));
     await pathIs(form());
-    expect(link().textContent).toBe('Invitations');
+    expect(link().textContent).toBe('Members');
   });
 
   it.each([
@@ -221,7 +224,8 @@ describe('the form', () => {
     await expectMessage(`Invitation sent to ${NEW}.`);
     await user.click(screen.getByRole('link', { name: 'Home' }));
     await pathIs(companyPath(nasaq));
-    await user.click(screen.getByRole('link', { name: 'Invitations' }));
+    await user.click(screen.getByRole('link', { name: 'Members' }));
+    await user.click(await main().findByRole('link', { name: 'Invitations' }));
     await table();
     expect(screen.queryByText(/^Invitation sent/)).toBeNull();
   });
@@ -578,7 +582,8 @@ describe('the list', () => {
     const { user } = openTab(list());
     expect((await screen.findByRole('alert')).textContent).toBe(GENERIC);
     await user.click(button('Try again'));
-    await title('Invitations');
+    expect(await main().findByText('No invitations yet')).toBeTruthy();
+    await title('Members');
   });
 
   it('the permission is taken away before the list is loaded', async () => {

@@ -27,16 +27,16 @@ function CompanyNav({
 }: Props & { Name?: ElementType; onChoose?: () => void }) {
   const { t } = useTranslation('companies');
   // Each new area adds its line together with the story that builds it (D135).
-  const invitations = companyPath(companyId, '/members/invitations');
+  const members = companyPath(companyId, '/members');
   const links = [
     { to: companyPath(companyId), text: t('menu.home') },
-    ...(company?.canInvite ? [{ to: invitations, text: t('menu.invitations') }] : []),
+    { to: members, text: t('menu.members') },
     { to: companyPath(companyId, '/profile'), text: t('menu.profile') },
   ];
   const { pathname } = useLocation();
   const isOpen = (path: string) => matchPath(path, pathname) !== null;
-  // The form belongs to the list, and has no link of its own.
-  const isInviting = isOpen(companyPath(companyId, '/members/invite'));
+  // The invitations are a tab of the members, and the form belongs to them.
+  const isInMembers = isOpen(`${members}/*`);
 
   return (
     <>
@@ -57,7 +57,7 @@ function CompanyNav({
             key={to}
             to={to}
             // Only this address itself: the others start with the one of the first link.
-            aria-current={isOpen(to) || (isInviting && to === invitations) ? 'page' : undefined}
+            aria-current={(to === members ? isInMembers : isOpen(to)) ? 'page' : undefined}
             onClick={onChoose}
             className={`${FOCUS_CLASSES} aria-[current=page]:bg-primary flex h-11 items-center px-3.5 text-[15px] hover:bg-white/10 aria-[current=page]:font-semibold aria-[current=page]:text-white`}
           >

@@ -1,6 +1,8 @@
 import type {
   CompanyResponse,
+  FormerMember,
   InvitationResponse,
+  Member,
   ReceivedInvitation,
   SentInvitation,
   UserResponse,
@@ -71,3 +73,35 @@ export const USER_WITH_COMPANY = { ...NEW_USER, companyId: COMPANY.id };
 
 /** After saving the profile too. */
 export const READY_USER = { ...USER_WITH_COMPANY, profileCompleted: true };
+
+/** The same two people, in the list of the company. */
+export const MEMBERS = [
+  {
+    id: '0197a3c9-e211-7a1b-9c2d-3e4f5a6b7c8d',
+    name: NEW_USER.name,
+    email: NEW_USER.email,
+    role: 'ceo',
+    specialties: ['backend', 'database'],
+    profileCompleted: true,
+    hasInvitePermission: false,
+    isYou: true,
+  },
+  {
+    id: '0197a3da-3c4d-7e5f-8a6b-7c8d9e0f1a2b',
+    name: OMAR.name,
+    email: OMAR.email,
+    role: 'employee',
+    specialties: [],
+    profileCompleted: false,
+    hasInvitePermission: false,
+    isYou: false,
+  },
+] satisfies Member[];
+
+export const FORMER_MEMBER = {
+  id: '0197a3ca-1b2c-7d3e-8f4a-5b6c7d8e9f0a',
+  name: 'Samer Issa',
+  email: 'samer@example.com',
+  role: 'employee',
+  endedAt: '2026-12-30T14:05:00.000Z',
+} satisfies FormerMember;

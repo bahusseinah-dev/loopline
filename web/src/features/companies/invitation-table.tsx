@@ -3,6 +3,7 @@ import type { MouseEvent } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils.ts';
 import { daysLeft, daysSince } from './calendar-days.ts';
+import { dayText } from './day-text.ts';
 
 export type RowActions = {
   /** Something is on its way, so no other action starts. */
@@ -179,15 +180,7 @@ function When({ invitation, now }: { invitation: SentInvitation; now: number }) 
   if (status === 'expired')
     return <>{t('invitation.expired', { count: daysSince(expiresAt, now) })}</>;
   if (endedAt === null) return null;
-  // The Arabic names of the months in Syria, with the digits of the rest of the app.
-  const locale = i18n.language === 'ar' ? 'ar-SY-u-nu-latn' : 'en-GB';
-  // Not `dateStyle`, which writes the Arabic month as a number.
-  const format = new Intl.DateTimeFormat(locale, {
-    day: 'numeric',
-    month: 'short',
-    year: 'numeric',
-  });
-  return <>{format.format(new Date(endedAt))}</>;
+  return <>{dayText(endedAt, i18n.language)}</>;
 }
 
 function Actions({ invitation, actions }: { invitation: SentInvitation; actions: RowActions }) {
