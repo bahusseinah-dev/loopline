@@ -551,7 +551,10 @@ describe('a dead link', () => {
     expect(screen.getByRole('main').textContent).toContain(
       browser === 'en' ? dead.enText : dead.arText,
     );
-    expect(document.activeElement).toBe(heading);
+    // React sets the focus a moment after the heading is there.
+    await waitFor(() => {
+      expect(document.activeElement).toBe(heading);
+    });
     expect(readInvitation()).toBeUndefined();
     expect(server.requests(OPEN)).toHaveLength(1);
 
