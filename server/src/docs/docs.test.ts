@@ -48,7 +48,12 @@ function buildApp(options: { extraRouter?: Router; docsRouter?: Router } = {}): 
       receivedInvitations: missing,
       sessions,
     }),
-    companyArea: createCompanyArea({ companies, invitations: missing, sessions }),
+    companyArea: createCompanyArea({
+      companies,
+      invitations: missing,
+      members: missing,
+      sessions,
+    }),
     ...options,
   });
 }

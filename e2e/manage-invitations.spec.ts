@@ -12,13 +12,14 @@ import {
 import { readCodeEmail, readInvitationLink } from './mailpit.ts';
 
 // Every row, state and error is proven by the page and server tests. Here: the pages with the
-// real server, the real emails and the links in them. Not here: an employee who may invite,
-// because no page can give the permission yet, and an email that fails.
+// real server, the real emails and the links in them. Not here: an employee who may invite, who is
+// in members.spec.ts, and an email that fails.
 
 const LANGUAGES = [
   {
     ...ARABIC,
-    menu: 'الدعوات',
+    menu: 'الأعضاء',
+    tab: 'الدعوات',
     inviteTitle: 'دعوة شخص',
     message: 'رسالة (اختياري)',
     send: 'إرسال الدعوة',
@@ -30,7 +31,8 @@ const LANGUAGES = [
   },
   {
     ...ENGLISH,
-    menu: 'Invitations',
+    menu: 'Members',
+    tab: 'Invitations',
     inviteTitle: 'Invite a person',
     message: 'Message (optional)',
     send: 'Send invitation',
@@ -80,6 +82,7 @@ for (const text of LANGUAGES) {
       await expect(page).toHaveURL('/profile');
 
       await sara.getByRole('navigation').getByRole('link', { name: text.menu }).click();
+      await sara.getByRole('main').getByRole('link', { name: text.tab }).click();
       const past = sara.getByRole('table', { name: text.past });
       await expect(past.getByRole('row').filter({ hasText: email })).toContainText(text.accepted);
       // The message of the first visit did not come back.
@@ -144,8 +147,9 @@ test.describe('on a phone', () => {
 
     // Through the menu of a phone.
     await press(page, 'فتح القائمة');
-    await page.getByRole('dialog').getByRole('link', { name: 'الدعوات' }).click();
-    await heading(page, 'الدعوات');
+    await page.getByRole('dialog').getByRole('link', { name: 'الأعضاء' }).click();
+    await heading(page, 'الأعضاء');
+    await page.getByRole('main').getByRole('link', { name: 'الدعوات' }).click();
     await page.getByRole('main').getByRole('link', { name: 'دعوة شخص' }).click();
     const email = `${randomUUID()}${'w'.repeat(20)}@${'w'.repeat(60)}.example.com`;
     await field(page, ARABIC.email).fill(email);

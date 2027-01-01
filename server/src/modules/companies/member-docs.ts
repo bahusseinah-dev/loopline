@@ -1,0 +1,131 @@
+import { changeMemberResponseSchema, membersResponseSchema } from '@loopline/shared';
+import { z } from 'zod';
+import type { RouteDoc } from '../../docs/document.ts';
+import {
+  NO_BODY,
+  NOT_IN_COMPANY,
+  OTHER_SITE,
+  SERVER_FAILED,
+  SIGNED_IN_ERRORS,
+  TOO_LARGE,
+  type ErrorDoc,
+} from '../../docs/errors.ts';
+import { FORMER_MEMBER, MEMBERS } from '../../docs/examples.ts';
+
+const params = z.object({
+  id: z.uuid().meta({
+    description: 'The id of the membership, from `GET /api/members`. Not the id of the person.',
+    example: '0197a3da-3c4d-7e5f-8a6b-7c8d9e0f1a2b',
+  }),
+});
+
+/** What both changes of the permission can answer before they look at the permission itself. */
+const CHANGE_ERRORS: ErrorDoc[] = [
+  NO_BODY,
+  TOO_LARGE,
+  ...SIGNED_IN_ERRORS,
+  OTHER_SITE,
+  NOT_IN_COMPANY,
+  {
+    code: 'NOT_FOUND',
+    why: 'Nobody in the company has or had a membership with this id.',
+    todo: 'Load `GET /api/members` again.',
+  },
+  {
+    code: 'FORBIDDEN',
+    why: 'Only a `ceo` may do this.',
+    todo: 'Load `GET /api/company` again, and show the button only to a `ceo`.',
+  },
+];
+
+export const memberDocs: RouteDoc[] = [
+  {
+    method: 'get',
+    path: '/api/members',
+    tag: 'Members',
+    summary: 'List the members of the company',
+    description:
+      'Everybody who is or was in the company in the header `X-Company-Id`, in one answer without pages. Every member may read it, and sees the same.\n\nSomebody who left and came back is only in `active`.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the members',
+        text: 'Show `former` in a part of its own. Without a saved profile, say so and not "does not code".',
+        schema: membersResponseSchema,
+        examples: {
+          'Two members, one who left': { active: MEMBERS, former: [FORMER_MEMBER] },
+          'only you': { active: [MEMBERS[0]], former: [] },
+        },
+      },
+    ],
+    errors: [...SIGNED_IN_ERRORS, NOT_IN_COMPANY, SERVER_FAILED],
+    next: '`GET /api/invitations` for the people who were invited, when `canInvite` of `GET /api/company` is `true`.',
+  },
+  {
+    method: 'post',
+    path: '/api/members/:id/allow-inviting',
+    params,
+    tag: 'Members',
+    summary: 'Let an employee invite people',
+    description:
+      'From their next request on, this employee can invite others with the role `employee`, and manage the invitations that they sent. Only a `ceo` can give this.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the employee can invite people now',
+        text: 'The answer is an empty object.',
+        schema: changeMemberResponseSchema,
+        examples: { allowed: {} },
+      },
+    ],
+    errors: [
+      ...CHANGE_ERRORS,
+      {
+        code: 'ALREADY_GRANTED',
+        why: 'The employee has the permission already. Maybe another `ceo` was faster.',
+        todo: 'Load `GET /api/members` again.',
+      },
+      {
+        code: 'STALE_STATE',
+        why: 'The person is a `ceo`, who can always invite, or is not in the company any more.',
+        todo: 'Load `GET /api/members` again.',
+      },
+      SERVER_FAILED,
+    ],
+    next: '`POST /api/members/:id/stop-inviting` takes it back.',
+  },
+  {
+    method: 'post',
+    path: '/api/members/:id/stop-inviting',
+    params,
+    tag: 'Members',
+    summary: 'Take the permission to invite away',
+    description:
+      'From their next request on, this employee can no longer invite, or see and change invitations. The invitations that they sent stay valid, and a `ceo` can cancel them.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the employee cannot invite people any more',
+        text: 'The answer is an empty object.',
+        schema: changeMemberResponseSchema,
+        examples: { stopped: {} },
+      },
+    ],
+    errors: [
+      ...CHANGE_ERRORS,
+      {
+        code: 'STALE_STATE',
+        why: 'The person does not have the permission, is a `ceo`, or is not in the company any more.',
+        todo: 'Load `GET /api/members` again.',
+      },
+      SERVER_FAILED,
+    ],
+    next: '`GET /api/invitations` shows a `ceo` what this person sent.',
+  },
+];

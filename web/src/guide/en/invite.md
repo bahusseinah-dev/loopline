@@ -4,16 +4,18 @@ You invite a person with their email. They join after they open the link in it a
 
 ## Steps
 
-1. Open "Invitations" in the menu of your company.
+1. Open "Members" in the menu of your company.
 2. Press "Invite a person".
 3. Write their email.
 4. Choose the role: "Employee" or "CEO". Only a CEO chooses. Whoever an employee invites joins as an employee.
 5. Write a message if you want, up to 1,000 characters. It is in the email exactly as you write it.
 6. Press "Send invitation".
 
-The list then opens, and says that the invitation was sent. On the first page of the company, a CEO also has the card "Invite a person".
+The list of invitations then opens, and says that the invitation was sent. On the first page of the company, a CEO also has the card "Invite a person".
 
 ## The list of invitations
+
+Open "Members" in the menu, then "Invitations" at the top of the page. Only people who may invite see it.
 
 A CEO sees every invitation of the company, and who sent it. An employee sees only the ones that they sent.
 

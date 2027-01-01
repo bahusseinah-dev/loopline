@@ -16,6 +16,7 @@ import { InvitationLinkPage } from '@/features/companies/invitation-link-page.ts
 import { InvitationPage } from '@/features/companies/invitation-page.tsx';
 import { InvitationsPage } from '@/features/companies/invitations-page.tsx';
 import { InvitePage } from '@/features/companies/invite-page.tsx';
+import { MembersPage } from '@/features/companies/members-page.tsx';
 import { RequireCompany } from '@/features/companies/require-company.tsx';
 import { RequireInviter } from '@/features/companies/require-inviter.tsx';
 import { StartPage } from '@/features/companies/start-page.tsx';
@@ -52,6 +53,7 @@ export const routes: RouteObject[] = [
   companyRoutes([
     { index: true, Component: WelcomePage },
     { path: 'profile', Component: ProfilePage },
+    { path: 'members', Component: MembersPage },
     {
       // No path: only for those who may invite.
       Component: RequireInviter,

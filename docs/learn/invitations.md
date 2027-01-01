@@ -576,10 +576,14 @@ async function canInvite(
 }
 ```
 
-منه تعرف القائمة الجانبية هل تعرض «الدعوات»، في `sidebar.tsx`:
+منه تعرف صفحة «الأعضاء» هل تعرض التبويبين، «الأعضاء» و«الدعوات»، وزر «دعوة شخص»، في `members-frame.tsx`:
 
 ```tsx
-    ...(company?.canInvite ? [{ to: invitations, text: t('menu.invitations') }] : []),
+        {company.canInvite && (
+          <Button size="lg" asChild>
+            <Link to={companyPath(company.id, '/members/invite')}>{t('invite.title')}</Link>
+          </Button>
+        )}
 ```
 
 ومنه يعرف الحارس حول الصفحتين، في `require-inviter.tsx`:
@@ -597,7 +601,7 @@ async function canInvite(
         }
 ```
 
-`invalidateQueries` تقول: هذا الجواب قديم، اسأل من جديد. فتصل `canInvite` بقيمة `false`، ويختفي الرابط، وتُفتح صفحة «لا يمكنك دعوة أشخاص إلى هذه الشركة».
+`invalidateQueries` تقول: هذا الجواب قديم، اسأل من جديد. فتصل `canInvite` بقيمة `false`، ويختفي التبويبان، وتُفتح صفحة «لا يمكنك دعوة أشخاص إلى هذه الشركة».
 
 **انتبه:** `canInvite` تقرر ما يظهر فقط. من يغيّرها في متصفحه يرى الصفحة، ولا يستطيع أن يرسل شيئًا.
 
@@ -811,7 +815,7 @@ curl -s -w ' %{http_code}\n' -b /tmp/loopline-Omar.txt -H "X-Company-Id: $NASAQ"
 
 الجواب `FORBIDDEN` و403.
 
-ثم افتح نافذة خاصة على `http://localhost:5173`، وادخل بالإيميل `learn-invite-Omar@example.com` وكلمة المرور `camel under the moon`، ثم الرمز من Mailpit. احفظ الملف الشخصي. في القائمة الجانبية لا توجد «الدعوات».
+ثم افتح نافذة خاصة على `http://localhost:5173`، وادخل بالإيميل `learn-invite-Omar@example.com` وكلمة المرور `camel under the moon`، ثم الرمز من Mailpit. احفظ الملف الشخصي. ثم افتح «الأعضاء» من القائمة الجانبية: لا يوجد تبويب «الدعوات».
 
 الآن أعطه الصلاحية:
 
@@ -826,7 +830,7 @@ where u.name = 'Omar' and m.ended_at is null;
 SQL
 ```
 
-حدّث الصفحة، وادعُ `learn-invite-Lina@example.com` من «الدعوات». ثم اترك القائمة مفتوحة، وخذ الصلاحية:
+حدّث الصفحة، وادعُ `learn-invite-Lina@example.com` من «الأعضاء» ثم «دعوة شخص». ثم اترك قائمة الدعوات مفتوحة، وخذ الصلاحية:
 
 ```sh
 docker compose exec -T db sh -c 'psql -U "$POSTGRES_USER" -d loopline_learn' <<'SQL'
@@ -839,8 +843,8 @@ SQL
 
 **ماذا ترى؟**
 
-- بعد المنح: ظهرت «الدعوات»، وفي صفحة الدعوة لا يوجد حقل للدور، لأن عمر يدعو بدور موظف فقط.
-- بعد السحب والضغط: «لا يمكنك دعوة أشخاص إلى هذه الشركة»، واختفت «الدعوات» من القائمة الجانبية.
+- بعد المنح: ظهر في صفحة «الأعضاء» تبويب «الدعوات» وزر «دعوة شخص»، وفي صفحة الدعوة لا يوجد حقل للدور، لأن عمر يدعو بدور موظف فقط.
+- بعد السحب والضغط: «لا يمكنك دعوة أشخاص إلى هذه الشركة»، واختفى التبويبان.
 - دعوة لينا ما زالت `pending`. السحب يوقف عمر، ولا يلغي ما أرسله.
 
 **كيف تتراجع عن التجارب الأربع؟** أوقف `npm run dev` من الـ terminal الأول، ثم:

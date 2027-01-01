@@ -36,7 +36,7 @@
   },
   "menu": {
     "home": "Home",
-    "invitations": "Invitations",
+    "members": "Members",
     "profile": "Profile",
     "open": "Open menu",
     "close": "Close menu"
@@ -111,6 +111,37 @@
       "title": "This invitation is for another email",
       "text": "The invitation was sent to <invited/>, and you are signed in as <current/>. Sign out, then sign in with the email that was invited.",
       "home": "My home page"
+    }
+  },
+  "members": {
+    "title": "Members",
+    "everyone": "Everyone who works at <company/>.",
+    "former": "Former members",
+    "you": "(you)",
+    "canInvite": "Can invite people",
+    "notCoding": "Does not code",
+    "noProfile": "Profile not completed",
+    "columns": {
+      "name": "Name",
+      "role": "Role",
+      "specialties": "Specialties",
+      "lastRole": "Last role",
+      "endedOn": "Membership ended on",
+      "actions": "Actions"
+    },
+    "endedOn": "Membership ended on {{day}}",
+    "saving": "Saving…",
+    "actions": {
+      "open": "Actions for {{name}}",
+      "allow": "Allow inviting people",
+      "stop": "Stop allowing invitations"
+    },
+    "result": {
+      "allowed": "<name/> can now invite people to the company as employees.",
+      "stopped": "<name/> can no longer invite people. Invitations already sent stay valid.",
+      "alreadyAllowed": "<name/> can already invite people.",
+      "changed": "This member has changed. The list is now up to date.",
+      "notCeo": "Only a CEO can do this. The list is now up to date."
     }
   },
   "cannotInvite": {

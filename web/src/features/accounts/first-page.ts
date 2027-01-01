@@ -3,7 +3,7 @@ import type { ReturnTo } from './form-state.ts';
 
 export type User = UserResponse['user'];
 
-type CompanyPage = '' | '/profile' | '/members/invitations' | '/members/invite';
+type CompanyPage = '' | '/profile' | '/members' | '/members/invitations' | '/members/invite';
 
 /** Every page inside a company has the company in its address, so a link can name it (D150). */
 export function companyPath(companyId: string, page: CompanyPage = ''): string {

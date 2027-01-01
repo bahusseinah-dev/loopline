@@ -9,7 +9,9 @@ export type ActivityAction =
   | 'invitation_cancelled'
   | 'invitation_accepted'
   | 'invitation_declined'
-  | 'team_member_added';
+  | 'team_member_added'
+  | 'permission_granted'
+  | 'permission_revoked';
 
 /** Every email with an invitation wrote one of these. Both count towards the limits (D167). */
 export const INVITING: ActivityAction[] = ['invitation_sent', 'invitation_resent'];

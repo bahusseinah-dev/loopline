@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 
-/** For something that worked. Whoever shows it moves the focus here, so it is read aloud. */
+/** For something that worked. Whoever shows it moves the focus here or puts it in a
+ * role="status", so it is read aloud. */
 export function SuccessBox({ children }: { children: ReactNode }) {
   return (
     <div className="border-success-border bg-success text-success-foreground flex gap-2 rounded-md border px-3.75 py-3 text-[15px]/5.5">

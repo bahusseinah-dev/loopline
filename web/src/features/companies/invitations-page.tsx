@@ -1,20 +1,19 @@
 import type { CompanyResponse, SentInvitation } from '@loopline/shared';
 import { useEffect, useId, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
-import { Link } from 'react-router';
 import { ConfirmDialog } from '@/components/confirm-dialog.tsx';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { LoadStatus } from '@/components/load-status.tsx';
 import { SuccessBox } from '@/components/success-box.tsx';
-import { Button } from '@/components/ui/button.tsx';
-import { companyPath, type User } from '@/features/accounts/first-page.ts';
+import type { User } from '@/features/accounts/first-page.ts';
 import { useCurrentUser } from '@/features/accounts/use-current-user.ts';
 import { errorText } from '@/lib/error-text.ts';
+import { hasCode } from './company-change.ts';
 import { InvitationTable, type RowActions } from './invitation-table.tsx';
+import { MembersFrame } from './members-frame.tsx';
 import { UserChangedNotice } from './require-inviter.tsx';
 import { useCompany, useCompanyId } from './use-company.ts';
 import {
-  hasCode,
   useChangeInvitation,
   useKeptSendResult,
   useSentInvitations,
@@ -108,7 +107,13 @@ function Invitations({ user, company }: { user: User; company: CompanyResponse }
   }
 
   if (!data) {
-    return <LoadStatus error={isFetching ? null : error} onRetry={() => void refetch()} />;
+    return (
+      <MembersFrame company={company}>
+        <div className="mt-5.5">
+          <LoadStatus error={isFetching ? null : error} onRetry={() => void refetch()} />
+        </div>
+      </MembersFrame>
+    );
   }
 
   const isBusy = resend.isPending || cancel.isPending;
@@ -127,17 +132,10 @@ function Invitations({ user, company }: { user: User; company: CompanyResponse }
   };
 
   return (
-    <div className="mx-auto max-w-218 pt-4">
+    <MembersFrame company={company} notice={!result && !isBusy && <UserChangedNotice />}>
       <title>{`${t('invitations.title')} · ${t('appName', { ns: 'common' })}`}</title>
-      {!result && !isBusy && <UserChangedNotice />}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h1 className="text-[28px] leading-9 font-semibold">{t('invitations.title')}</h1>
-        <Button size="lg" asChild>
-          <Link to={companyPath(company.id, '/members/invite')}>{t('invite.title')}</Link>
-        </Button>
-      </div>
       {!isCeo && (
-        <p className="text-muted-foreground mt-1.5 leading-6.5">{t('invitations.onlyYours')}</p>
+        <p className="text-muted-foreground mt-4 leading-6.5">{t('invitations.onlyYours')}</p>
       )}
 
       {result && <ResultMessage result={result} />}
@@ -196,7 +194,7 @@ function Invitations({ user, company }: { user: User; company: CompanyResponse }
         pending={cancel.isPending}
         onConfirm={sendCancel}
       />
-    </div>
+    </MembersFrame>
   );
 }
 

@@ -86,7 +86,7 @@ describe('the welcome page', () => {
       heading: 'Welcome to نسق',
       text: 'You are a CEO of this company.',
       profile: 'your profile',
-      links: ['Home', 'Invitations', 'Profile'],
+      links: ['Home', 'Members', 'Profile'],
     },
     {
       browser: 'ar',
@@ -94,7 +94,7 @@ describe('the welcome page', () => {
       heading: 'أهلًا بك في نسق',
       text: 'أنت مدير تنفيذي في هذه الشركة.',
       profile: 'ملفك الشخصي',
-      links: ['الرئيسية', 'الدعوات', 'الملف الشخصي'],
+      links: ['الرئيسية', 'الأعضاء', 'الملف الشخصي'],
     },
     {
       browser: 'en',
@@ -102,7 +102,7 @@ describe('the welcome page', () => {
       heading: 'Welcome to نسق',
       text: 'You are a member of this company.',
       profile: 'your profile',
-      links: ['Home', 'Profile'],
+      links: ['Home', 'Members', 'Profile'],
     },
     {
       browser: 'ar',
@@ -110,7 +110,7 @@ describe('the welcome page', () => {
       heading: 'أهلًا بك في نسق',
       text: 'أنت عضو في هذه الشركة.',
       profile: 'ملفك الشخصي',
-      links: ['الرئيسية', 'الملف الشخصي'],
+      links: ['الرئيسية', 'الأعضاء', 'الملف الشخصي'],
     },
   ])('for a $role ($browser)', async ({ browser, role, heading, text, profile, links }) => {
     const id = server.addCompany('نسق', [[server.sara, role]]);
@@ -219,7 +219,7 @@ describe('the menu of a phone', () => {
       within(menu).getByRole('button', { name: 'Close menu' }),
       within(menu).getByRole('link', { name: 'Loopline' }),
       within(menu).getByRole('link', { name: 'Home' }),
-      within(menu).getByRole('link', { name: 'Invitations' }),
+      within(menu).getByRole('link', { name: 'Members' }),
       within(menu).getByRole('link', { name: 'Profile' }),
     ];
     for (const one of [...inside, inside[0]]) {
