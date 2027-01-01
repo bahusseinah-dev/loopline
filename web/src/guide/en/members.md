@@ -17,6 +17,21 @@ You see who works in your company, and how to reach them. Every member sees the 
 
 Whoever joined first comes first.
 
+## Let an employee invite people
+
+Only a CEO can do this.
+
+1. Press "…" beside the employee.
+2. Choose "Allow inviting people".
+
+The employee can now invite others with the role "Employee", and sees the invitations that they sent. It works at once. If their page was open already, they refresh it.
+
+To take it back, choose "Stop allowing invitations" in the same place. From then on the employee cannot invite anybody. Invitations already sent stay valid, and a CEO can cancel them in "Invitations".
+
+- A CEO has no "…", because a CEO can always invite.
+- "This member has changed": the person became a CEO, left, or another CEO was faster. The list is up to date now, so look at it again.
+- "Only a CEO can do this": you are an employee now.
+
 ## Former members
 
 People who left the company have a part of their own below the list, with their last role and the day when their membership ended. Whoever left last comes first. Somebody who came back is only in the list above.

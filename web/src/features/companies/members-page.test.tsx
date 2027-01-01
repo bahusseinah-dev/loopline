@@ -1,7 +1,15 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { companyPath } from '@/features/accounts/first-page.ts';
-import { createTestServer, failure, held, offline, openTab } from './company-test-app.tsx';
+import {
+  createTestServer,
+  failure,
+  held,
+  membershipId,
+  offline,
+  openTab,
+  type Answer,
+} from './company-test-app.tsx';
 
 const LIST = 'GET /api/members';
 const GENERIC = 'Something went wrong. Try again.';
@@ -50,12 +58,12 @@ describe('the list', () => {
     openTab(members());
     await title('Members');
     expect(await rowsOf()).toEqual([
-      ['Name', 'Role', 'Specialties'],
-      ['SSara (you)sara@example.com', 'CEO', 'BackendDatabase'],
-      ['OOmaromar@example.com', 'Employee', 'Full-stackMobile'],
-      ['YYousefyousef@example.com', 'EmployeeCan invite people', 'Backend'],
-      ['RReemreem@example.com', 'CEO', 'Does not code'],
-      ['LLinalina@example.com', 'Employee', 'Profile not completed'],
+      ['Name', 'Role', 'Specialties', 'Actions'],
+      ['SSara (you)sara@example.com', 'CEO', 'BackendDatabase', ''],
+      ['OOmaromar@example.com', 'Employee', 'Full-stackMobile', ''],
+      ['YYousefyousef@example.com', 'EmployeeCan invite people', 'Backend', ''],
+      ['RReemreem@example.com', 'CEO', 'Does not code', ''],
+      ['LLinalina@example.com', 'Employee', 'Profile not completed', ''],
     ]);
     expect(await rowsOf('Former members')).toEqual([
       ['Name', 'Last role', 'Membership ended on'],
@@ -79,12 +87,12 @@ describe('the list', () => {
     openTab(members(), { browser: 'ar' });
     await title('الأعضاء');
     expect(await rowsOf('الأعضاء')).toEqual([
-      ['الاسم', 'الدور', 'التخصصات'],
-      ['SSara (أنت)sara@example.com', 'مدير تنفيذي', 'BackendDatabase'],
-      ['OOmaromar@example.com', 'موظف', 'Full-stackMobile'],
-      ['YYousefyousef@example.com', 'موظفيدعو أشخاصًا', 'Backend'],
-      ['RReemreem@example.com', 'مدير تنفيذي', 'لا يبرمج'],
-      ['LLinalina@example.com', 'موظف', 'لم يكمل الملف الشخصي'],
+      ['الاسم', 'الدور', 'التخصصات', 'الإجراءات'],
+      ['SSara (أنت)sara@example.com', 'مدير تنفيذي', 'BackendDatabase', ''],
+      ['OOmaromar@example.com', 'موظف', 'Full-stackMobile', ''],
+      ['YYousefyousef@example.com', 'موظفيدعو أشخاصًا', 'Backend', ''],
+      ['RReemreem@example.com', 'مدير تنفيذي', 'لا يبرمج', ''],
+      ['LLinalina@example.com', 'موظف', 'لم يكمل الملف الشخصي', ''],
     ]);
     expect(await rowsOf('أعضاء سابقون')).toEqual([
       ['الاسم', 'آخر دور', 'انتهت العضوية في'],
@@ -162,5 +170,199 @@ describe('the tabs and "Invite a person"', () => {
     await table();
     await user.click(main().getByRole('link', { name: 'Invite a person' }));
     await pathIs(companyPath(nasaq, '/members/invite'));
+  });
+});
+
+describe('the permission to invite', () => {
+  const ALLOW = () => `POST /api/members/${membershipId(server.omar.id)}/allow-inviting`;
+  const STOP = () => `POST /api/members/${membershipId(server.omar.id)}/stop-inviting`;
+  const dots = async (name = 'Actions for Omar') => (await table()).findByRole('button', { name });
+  const choose = async (user: ReturnType<typeof openTab>['user'], text: string) => {
+    await user.click(await dots());
+    await user.click(await screen.findByRole('menuitem', { name: text }));
+  };
+  const badges = async () => (await table()).queryAllByText('Can invite people').length;
+
+  it('a CEO gives it and takes it away, and the focus stays on the button', async () => {
+    const { user } = openTab(members());
+    await choose(user, 'Allow inviting people');
+    const given = 'Omar can now invite people to the company as employees.';
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe(given);
+    });
+    expect(server.requests(ALLOW())).toEqual([
+      { request: ALLOW(), userId: server.sara.id, companyId: nasaq, body: undefined },
+    ]);
+    expect(await badges()).toBe(1);
+    expect(document.activeElement).toBe(await dots());
+    // The button can be far below the message.
+    expect(server.scrolled).toHaveBeenCalledTimes(1);
+
+    await choose(user, 'Stop allowing invitations');
+    const taken = 'Omar can no longer invite people. Invitations already sent stay valid.';
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe(taken);
+    });
+    expect(server.requests(STOP())).toHaveLength(1);
+    expect(await badges()).toBe(0);
+    expect(document.activeElement).toBe(await dots());
+  });
+
+  it('in Arabic', async () => {
+    const { user } = openTab(members(), { browser: 'ar' });
+    const press = async (text: string) => {
+      await user.click((await table('الأعضاء')).getByRole('button', { name: 'إجراءات Omar' }));
+      await user.click(await screen.findByRole('menuitem', { name: text }));
+    };
+    await press('السماح بدعوة أشخاص');
+    await screen.findByText(
+      (_, one) =>
+        one?.tagName === 'P' &&
+        one.textContent === 'أصبح بإمكان Omar دعوة أشخاص إلى الشركة بدور موظف.',
+    );
+    await press('إيقاف السماح بالدعوة');
+    await screen.findByText(
+      (_, one) =>
+        one?.tagName === 'P' &&
+        one.textContent === 'لم يعد بإمكان Omar دعوة أشخاص. الدعوات المرسلة تبقى صالحة.',
+    );
+  });
+
+  it('with the keyboard only, and Escape changes nothing', async () => {
+    const { user } = openTab(members());
+    const button = await dots();
+    button.focus();
+    await user.keyboard('{Enter}');
+    const item = await screen.findByRole('menuitem', { name: 'Allow inviting people' });
+    await waitFor(() => {
+      expect(document.activeElement).toBe(item);
+    });
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button);
+    });
+    expect(server.requests(ALLOW())).toEqual([]);
+    await user.keyboard('{Enter}');
+    await screen.findByRole('menuitem');
+    await user.keyboard('{Enter}');
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toMatch(/^Omar can now/);
+    });
+  });
+
+  it('only a CEO has the buttons, and only for employees', async () => {
+    addPeople();
+    openTab(members());
+    const names = (await table())
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('aria-label'));
+    expect(names).toEqual(['Actions for Omar', 'Actions for Yousef', 'Actions for Lina']);
+  });
+
+  it.each([false, true])('an employee has no button (may invite: %s)', async (allowed) => {
+    server.signedIn = server.omar;
+    server.allowInviting(server.omar, nasaq, allowed);
+    openTab(members());
+    expect((await rowsOf())[0]).toEqual(['Name', 'Role', 'Specialties']);
+    expect(main().queryByRole('button')).toBeNull();
+  });
+
+  it('while it is saved: says so, and nobody can send it twice', async () => {
+    const answer = held(failure(500, 'INTERNAL'));
+    server.next.set(ALLOW(), answer.answer);
+    const { user } = openTab(members());
+    await choose(user, 'Allow inviting people');
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toBe('Saving…');
+    });
+    await user.click(await dots());
+    const item = await screen.findByRole('menuitem');
+    expect(item.getAttribute('aria-disabled')).toBe('true');
+    await user.click(item);
+    expect(server.requests(ALLOW())).toHaveLength(1);
+    answer.release();
+    expect((await screen.findByRole('alert')).textContent).toBe(GENERIC);
+    expect(screen.getByRole('status').textContent).toBe('');
+    expect(await badges()).toBe(0);
+  });
+
+  it.each<[string, () => void, string, number]>([
+    [
+      'another CEO was faster',
+      () => {
+        server.allowInviting(server.omar, nasaq);
+      },
+      'Omar can already invite people.',
+      1,
+    ],
+    [
+      'the employee is a CEO now',
+      () => {
+        server.joinCompany(server.omar, nasaq, 'ceo');
+      },
+      'This member has changed. The list is now up to date.',
+      0,
+    ],
+    [
+      'the employee left',
+      () => {
+        server.endMembership(server.omar, nasaq);
+        server.addFormer(nasaq, 'Omar', { id: membershipId(server.omar.id) });
+      },
+      'This member has changed. The list is now up to date.',
+      0,
+    ],
+  ])('%s: loads the list again and says so', async (_name, change, text, shown) => {
+    const { user } = openTab(members());
+    await dots();
+    change();
+    await choose(user, 'Allow inviting people');
+    const alert = await screen.findByRole('alert');
+    expect(alert.textContent).toBe(text);
+    expect(await badges()).toBe(shown);
+    const button = (await table()).queryByRole('button', { name: 'Actions for Omar' });
+    // Without the button the focus would be nowhere, so it is on the message.
+    if (button) expect(document.activeElement).toBe(button);
+    else expect(document.activeElement).toBe(alert.parentElement);
+  });
+
+  it('the CEO is an employee now: says so, and the buttons are gone', async () => {
+    const { user } = openTab(members());
+    await dots();
+    server.joinCompany(server.sara, nasaq, 'employee');
+    await choose(user, 'Allow inviting people');
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'Only a CEO can do this. The list is now up to date.',
+    );
+    expect(main().queryByRole('button')).toBeNull();
+    expect(main().queryByRole('link', { name: 'Invitations' })).toBeNull();
+  });
+
+  it.each<[string, Answer]>([
+    ['no connection', offline],
+    ['an error of the server', failure(500, 'INTERNAL')],
+  ])('%s: the message, and trying again works', async (_name, answer) => {
+    server.next.set(ALLOW(), answer);
+    const { user } = openTab(members());
+    await choose(user, 'Allow inviting people');
+    expect((await screen.findByRole('alert')).textContent).toBe(GENERIC);
+    await choose(user, 'Allow inviting people');
+    await waitFor(() => {
+      expect(screen.getByRole('status').textContent).toMatch(/^Omar can now/);
+    });
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('somebody else signed in in another tab: nothing is changed in their name', async () => {
+    const reem = server.addMember(nasaq, 'Reem', 'ceo');
+    const { user } = openTab(members());
+    await dots();
+    server.signedIn = reem;
+    await choose(user, 'Allow inviting people');
+    expect((await screen.findByRole('alert')).textContent).toContain(
+      'You are now signed in as Reem.',
+    );
+    expect(server.requests(ALLOW())[0]?.userId).toBe(server.sara.id);
+    expect(await badges()).toBe(0);
   });
 });

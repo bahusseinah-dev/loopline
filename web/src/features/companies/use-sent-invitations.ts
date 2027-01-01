@@ -4,12 +4,11 @@ import {
   sentInvitationsResponseSchema,
   type CompanyResponse,
   type CreateInvitationRequest,
-  type ErrorCode,
 } from '@loopline/shared';
-import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
-import { loadChangedUser } from '@/features/accounts/use-current-user.ts';
-import { ApiError, apiRequest } from '@/lib/api.ts';
+import { apiRequest } from '@/lib/api.ts';
+import { hasCode, useChange, useIsChanging } from './company-change.ts';
 import { companyInfoKey, companyKey } from './company-data.ts';
 
 /** The invitations that this person sees: a CEO all of them, somebody else their own. */
@@ -35,48 +34,6 @@ export function useSentInvitations({ id: companyId, role }: CompanyResponse) {
     retry: false,
     networkMode: 'always',
   });
-}
-
-export function hasCode(error: unknown, ...codes: ErrorCode[]): boolean {
-  return error instanceof ApiError && codes.includes(error.code);
-}
-
-const CHANGE_KEY = ['change-invitations'];
-
-/** What the three requests that change something have in common. */
-function useChange<Input extends { userId: string }, Answer>(
-  companyId: string,
-  send: (input: Input) => Promise<Answer>,
-) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    // One key for all, so that nobody can send again while cancelling.
-    mutationKey: CHANGE_KEY,
-    mutationFn: send,
-    // React Query waits for both of these, so the page shows the new list and the message together.
-    onSuccess: () => loadAgain(queryClient, companyId),
-    onError: async (error) => {
-      if (hasCode(error, 'USER_CHANGED')) await loadChangedUser(queryClient);
-      // The saved invitation, the new state of one, or a permission that is gone.
-      if (hasCode(error, 'EMAIL_FAILED', 'STALE_STATE', 'NOT_FOUND', 'FORBIDDEN')) {
-        await loadAgain(queryClient, companyId);
-      }
-    },
-    gcTime: 0,
-    // Fail at once without a connection. The default would wait and send it some time later.
-    networkMode: 'always',
-  });
-}
-
-/** The list, and what this person may do. A failure is no problem: the old answers stay. */
-async function loadAgain(queryClient: QueryClient, companyId: string): Promise<void> {
-  await queryClient.invalidateQueries({ queryKey: companyKey(companyId) });
-}
-
-/** Asks React Query itself: two clicks can come before the page is drawn again. */
-function useIsChanging(): () => boolean {
-  const queryClient = useQueryClient();
-  return () => queryClient.isMutating({ mutationKey: CHANGE_KEY }) > 0;
 }
 
 export function useSendInvitation(companyId: string) {

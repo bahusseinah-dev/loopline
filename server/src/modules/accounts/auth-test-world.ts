@@ -168,7 +168,7 @@ export async function inAuthWorld(
         companyArea: createCompanyArea({
           companies,
           invitations,
-          members: createMemberService({ db }),
+          members: createMemberService({ db, now }),
           sessions,
           testRouters: options.companyRouters ?? {},
         }),

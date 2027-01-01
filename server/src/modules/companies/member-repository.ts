@@ -1,6 +1,6 @@
 import type { Specialty } from '@loopline/shared';
 import { and, asc, eq, isNull, sql } from 'drizzle-orm';
-import type { Db } from '../../db/client.ts';
+import type { Db, Tx } from '../../db/client.ts';
 import {
   memberships,
   permissionGrants,
@@ -62,4 +62,45 @@ export async function findMemberships(
     )
     .where(eq(memberships.tenantId, tenantId))
     .orderBy(asc(memberships.startedAt), asc(memberships.id));
+}
+
+/** Whether this membership is of the company, also when it ended. */
+export async function isMembership(
+  db: Pick<Db, 'select'>,
+  { tenantId, membershipId }: { tenantId: TenantId; membershipId: string },
+): Promise<boolean> {
+  const rows = await db
+    .select({ id: memberships.id })
+    .from(memberships)
+    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId)));
+  return rows.length > 0;
+}
+
+export async function insertInviteGrant(
+  tx: Tx,
+  grant: { tenantId: TenantId; membershipId: string; grantedBy: string; grantedAt: Date },
+): Promise<void> {
+  await tx.insert(permissionGrants).values({ ...grant, permission: 'invite_members' });
+}
+
+/** The row stays, and says who took the permission away and when (D41). */
+export async function revokeInviteGrant(
+  tx: Tx,
+  {
+    tenantId,
+    membershipId,
+    ...values
+  }: { tenantId: TenantId; membershipId: string; revokedBy: string; revokedAt: Date },
+): Promise<void> {
+  await tx
+    .update(permissionGrants)
+    .set(values)
+    .where(
+      and(
+        eq(permissionGrants.tenantId, tenantId),
+        eq(permissionGrants.membershipId, membershipId),
+        eq(permissionGrants.permission, 'invite_members'),
+        isNull(permissionGrants.revokedAt),
+      ),
+    );
 }

@@ -17,9 +17,10 @@ import { companyPath, type User } from '@/features/accounts/first-page.ts';
 import { useCurrentUser } from '@/features/accounts/use-current-user.ts';
 import { fieldRuleOf } from '@/lib/api.ts';
 import { errorText } from '@/lib/error-text.ts';
+import { hasCode } from './company-change.ts';
 import { UserChangedNotice } from './require-inviter.tsx';
 import { useCompany, useCompanyId } from './use-company.ts';
-import { hasCode, useKeepSendResult, useSendInvitation } from './use-sent-invitations.ts';
+import { useKeepSendResult, useSendInvitation } from './use-sent-invitations.ts';
 
 // The team comes with the task that makes teams.
 const formSchema = createInvitationRequestSchema.pick({ email: true, role: true, message: true });

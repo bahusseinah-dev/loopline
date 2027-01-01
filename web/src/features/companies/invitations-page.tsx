@@ -8,12 +8,12 @@ import { SuccessBox } from '@/components/success-box.tsx';
 import type { User } from '@/features/accounts/first-page.ts';
 import { useCurrentUser } from '@/features/accounts/use-current-user.ts';
 import { errorText } from '@/lib/error-text.ts';
+import { hasCode } from './company-change.ts';
 import { InvitationTable, type RowActions } from './invitation-table.tsx';
 import { MembersFrame } from './members-frame.tsx';
 import { UserChangedNotice } from './require-inviter.tsx';
 import { useCompany, useCompanyId } from './use-company.ts';
 import {
-  hasCode,
   useChangeInvitation,
   useKeptSendResult,
   useSentInvitations,

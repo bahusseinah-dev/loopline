@@ -126,9 +126,23 @@
       "role": "Role",
       "specialties": "Specialties",
       "lastRole": "Last role",
-      "endedOn": "Membership ended on"
+      "endedOn": "Membership ended on",
+      "actions": "Actions"
     },
-    "endedOn": "Membership ended on {{day}}"
+    "endedOn": "Membership ended on {{day}}",
+    "saving": "Saving…",
+    "actions": {
+      "open": "Actions for {{name}}",
+      "allow": "Allow inviting people",
+      "stop": "Stop allowing invitations"
+    },
+    "result": {
+      "allowed": "<name/> can now invite people to the company as employees.",
+      "stopped": "<name/> can no longer invite people. Invitations already sent stay valid.",
+      "alreadyAllowed": "<name/> can already invite people.",
+      "changed": "This member has changed. The list is now up to date.",
+      "notCeo": "Only a CEO can do this. The list is now up to date."
+    }
   },
   "cannotInvite": {
     "title": "You cannot invite people to this company",

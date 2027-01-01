@@ -1,5 +1,5 @@
-import { expect, test } from './fixtures.ts';
-import { ARABIC, ENGLISH, heading, openCompany, press, signUp } from './invitation-world.ts';
+import { expect, newEmailAddress, test } from './fixtures.ts';
+import { ARABIC, ENGLISH, field, heading, openCompany, press, signUp } from './invitation-world.ts';
 import { readInvitationLink } from './mailpit.ts';
 
 // Every state and text is proven by the page tests, and who sees what by the server tests. Here:
@@ -81,3 +81,58 @@ for (const text of LANGUAGES) {
     });
   });
 }
+
+test.describe('the permission to invite', () => {
+  test.use({ locale: 'en-US' });
+
+  test('given and taken away, and the link that was sent still works', async ({
+    page: omar,
+    browser,
+  }) => {
+    const { page: sara, invite, companyId } = await openCompany(browser);
+    const email = await signUp(omar, 'Omar');
+    await invite({ email });
+    await omar.goto((await readInvitationLink(email, 2)).link);
+    await heading(omar, ENGLISH.join);
+    await press(omar, ENGLISH.accept);
+    await expect(omar).toHaveURL('/profile');
+    for (const person of [sara, omar]) {
+      if (person === sara) await person.goto('/profile');
+      await person.getByRole('checkbox', { name: 'Backend' }).check();
+      await press(person, ENGLISH.continue);
+      await heading(person, ENGLISH.welcome);
+      await person.goto(`/companies/${companyId}/members`);
+      await heading(person, 'Members');
+    }
+    const inviting = omar.getByRole('link', { name: 'Invite a person' });
+    await expect(omar.getByRole('table', { name: 'Members' })).toBeVisible();
+    await expect(inviting).toHaveCount(0);
+
+    const choose = async (text: string) => {
+      await press(sara, 'Actions for Omar');
+      await sara.getByRole('menuitem', { name: text }).click();
+    };
+    await choose('Allow inviting people');
+    await expect(sara.getByText('Omar can now invite people')).toBeVisible();
+    await expect(sara.getByRole('button', { name: 'Actions for Omar' })).toBeFocused();
+    await expect(sara.getByRole('table', { name: 'Members' })).toContainText('Can invite people');
+
+    await omar.reload();
+    await inviting.click();
+    const lina = newEmailAddress();
+    await field(omar, 'Email').fill(lina);
+    await press(omar, 'Send invitation');
+    await expect(omar.locator(':focus')).toContainText(`Invitation sent to ${lina}.`);
+
+    // Omar's page stays open.
+    await choose('Stop allowing invitations');
+    await expect(sara.getByText('Omar can no longer invite people.')).toBeVisible();
+    await press(omar, `Resend the invitation to ${lina}`);
+    await heading(omar, 'You cannot invite people to this company');
+
+    const visitor = await (await browser.newContext({ locale: 'en-US' })).newPage();
+    await visitor.goto((await readInvitationLink(lina)).link);
+    await expect(visitor).toHaveURL('/sign-up');
+    await expect(visitor.getByText(ENGLISH.box)).toBeVisible();
+  });
+});

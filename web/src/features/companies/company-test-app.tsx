@@ -204,6 +204,8 @@ export function createTestServer() {
       server.joinCompany(user, companyId, role);
       return user;
     },
+    /** Called when a page scrolls something into view. */
+    scrolled: vi.fn<() => void>(),
     companyNames: () => companies.map(({ name }) => name),
     requests: (request: string) => server.sent.filter((one) => one.request === request),
   };
@@ -362,6 +364,21 @@ export function createTestServer() {
       });
       return ok({ active, former: company.former });
     }
+    const [, changedId, allowing] =
+      /^POST \/api\/members\/([^/]+)\/(allow|stop)-inviting$/.exec(request.request) ?? [];
+    if (changedId !== undefined) {
+      const found = [...company.members].find(([userId]) => membershipId(userId) === changedId);
+      const isFormer = company.former.some((one) => one.id === changedId);
+      if (!found && !isFormer) return failure(404, 'NOT_FOUND')();
+      if (role !== 'ceo') return failure(403, 'FORBIDDEN')();
+      if (found?.[1] !== 'employee') return failure(409, 'STALE_STATE')();
+      const isAllowed = company.inviters.has(found[0]);
+      if (allowing === 'allow' && isAllowed) return failure(409, 'ALREADY_GRANTED')();
+      if (allowing === 'stop' && !isAllowed) return failure(409, 'STALE_STATE')();
+      if (allowing === 'allow') company.inviters.add(found[0]);
+      else company.inviters.delete(found[0]);
+      return ok({});
+    }
     const own = server.invitations.filter(
       (one) => one.companyId === company.id && (role === 'ceo' || one.inviterId === user.id),
     );
@@ -442,6 +459,8 @@ export function createTestServer() {
       disconnect() {}
     },
   );
+  // jsdom has no layout, so it does not have this either.
+  Element.prototype.scrollIntoView = server.scrolled;
   return server;
 }
 

@@ -7,7 +7,7 @@ import {
 import { Router } from 'express';
 import { parseBody } from '../../parse-body.ts';
 import { currentUser } from '../accounts/require-user.ts';
-import { invitationId } from './invitation-id.ts';
+import { rowId } from './row-id.ts';
 import type { InvitationService } from './invitation-service.ts';
 import { currentMembership } from './require-membership.ts';
 
@@ -34,7 +34,7 @@ export function createInvitationRouter({
   });
 
   router.post('/:id/cancel', async (req, res) => {
-    await invitations.cancelInvitation(currentMembership(req), invitationId(req.params.id));
+    await invitations.cancelInvitation(currentMembership(req), rowId(req.params.id));
     res.json({} satisfies CancelInvitationResponse);
   });
 
@@ -43,7 +43,7 @@ export function createInvitationRouter({
     res.json(
       (await invitations.resendInvitation(
         sender,
-        invitationId(req.params.id),
+        rowId(req.params.id),
       )) satisfies InvitationResponse,
     );
   });

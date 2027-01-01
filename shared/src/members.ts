@@ -70,3 +70,8 @@ export const membersResponseSchema = z.object({
 });
 
 export type MembersResponse = z.infer<typeof membersResponseSchema>;
+
+/** POST /api/members/:id/allow-inviting and /stop-inviting. Strict: no other answer is a success. */
+export const changeMemberResponseSchema = z.strictObject({});
+
+export type ChangeMemberResponse = z.infer<typeof changeMemberResponseSchema>;

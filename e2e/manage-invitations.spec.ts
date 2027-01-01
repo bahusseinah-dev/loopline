@@ -12,8 +12,8 @@ import {
 import { readCodeEmail, readInvitationLink } from './mailpit.ts';
 
 // Every row, state and error is proven by the page and server tests. Here: the pages with the
-// real server, the real emails and the links in them. Not here: an employee who may invite,
-// because no page can give the permission yet, and an email that fails.
+// real server, the real emails and the links in them. Not here: an employee who may invite, who is
+// in members.spec.ts, and an email that fails.
 
 const LANGUAGES = [
   {

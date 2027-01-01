@@ -368,7 +368,7 @@ These apply to every use case and are not repeated below.
 - **Errors:** `ALREADY_GRANTED`. `STALE_STATE`: already revoked, or the target is a `ceo` or no longer a member.
 - **Writes:** `permission_grants`
 - **Logs:** `permission_granted` or `permission_revoked`
-- **Refs:** S2.10, D40, D41, D162
+- **Refs:** S2.10, D40, D41, D162, D189, D190
 
 ---
 

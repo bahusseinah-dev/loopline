@@ -5,6 +5,7 @@ import { shownSpecialties } from '@/features/accounts/profile-choices.ts';
 import { firstLetter } from '@/lib/first-letter.ts';
 import { cn } from '@/lib/utils.ts';
 import { dayText } from './day-text.ts';
+import { hasActions, MemberMenu, type MemberActions } from './member-menu.tsx';
 
 // Tables on a wide screen and cards on a narrow one. Both are in the page and CSS hides one, also
 // from a screen reader (D185).
@@ -15,9 +16,12 @@ function Table(props: {
   /** The heading above it. */
   titleId: string;
   columns: string[];
+  /** One more column, for the buttons. */
+  hasActions?: boolean;
   children: ReactNode;
 }) {
-  const { titleId, columns, children } = props;
+  const { t } = useTranslation('companies');
+  const { titleId, columns, hasActions = false, children } = props;
   return (
     <div className="hidden rounded-lg border lg:block">
       <table aria-labelledby={titleId} className="w-full table-fixed text-[15px]/6">
@@ -32,12 +36,17 @@ function Table(props: {
                   'text-muted-foreground py-2.5 text-sm/5.5 font-medium',
                   index === 0 && 'w-[42%] rounded-ss-lg',
                   index === 1 && 'w-[24%]',
-                  index === columns.length - 1 && 'rounded-se-lg',
+                  index === columns.length - 1 && !hasActions && 'rounded-se-lg',
                 )}
               >
                 {column}
               </th>
             ))}
+            {hasActions && (
+              <th scope="col" className="w-20 rounded-se-lg">
+                <span className="sr-only">{t('members.columns.actions')}</span>
+              </th>
+            )}
           </tr>
         </thead>
         <tbody>{children}</tbody>
@@ -56,7 +65,13 @@ function Cards({ titleId, children }: { titleId: string; children: ReactNode }) 
 
 const CARD = 'p-3.5 not-first:border-t';
 
-export function MemberTable({ members, titleId }: { members: Member[]; titleId: string }) {
+export function MemberTable(props: {
+  members: Member[];
+  titleId: string;
+  /** Only for a CEO. */
+  actions?: MemberActions | undefined;
+}) {
+  const { members, titleId, actions } = props;
   const { t } = useTranslation('companies');
   const columns = [
     t('members.columns.name'),
@@ -65,7 +80,7 @@ export function MemberTable({ members, titleId }: { members: Member[]; titleId: 
   ];
   return (
     <>
-      <Table titleId={titleId} columns={columns}>
+      <Table titleId={titleId} columns={columns} hasActions={actions !== undefined}>
         {members.map((member) => (
           <tr key={member.id} className="border-t">
             <th scope="row" className={cn(CELL, 'font-normal')}>
@@ -84,13 +99,21 @@ export function MemberTable({ members, titleId }: { members: Member[]; titleId: 
                 <Specialties member={member} />
               </span>
             </td>
+            {actions && (
+              <td className="px-4.5">
+                {hasActions(member) && <MemberMenu member={member} actions={actions} />}
+              </td>
+            )}
           </tr>
         ))}
       </Table>
       <Cards titleId={titleId}>
         {members.map((member) => (
           <li key={member.id} className={CARD}>
-            <Person person={member} isYou={member.isYou} />
+            <div className="flex items-start justify-between gap-2">
+              <Person person={member} isYou={member.isYou} />
+              {actions && hasActions(member) && <MemberMenu member={member} actions={actions} />}
+            </div>
             <p className="mt-2.5 flex flex-wrap gap-2">
               <RoleChip role={member.role} />
               <Specialties member={member} />

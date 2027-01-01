@@ -11,7 +11,7 @@ import { parseBody } from '../../parse-body.ts';
 import { createFindUser, createRequireUser, currentUser } from '../accounts/require-user.ts';
 import type { SessionService } from '../accounts/session-service.ts';
 import { userResponse } from '../accounts/user-response.ts';
-import { invitationId } from './invitation-id.ts';
+import { rowId } from './row-id.ts';
 import { INVITATION_LIMITS, type InvitationLimits } from './invitation-limits.ts';
 import type { ReceivedInvitationService } from './received-invitation-service.ts';
 
@@ -47,13 +47,13 @@ export function createReceivedInvitationRouter(options: {
   router.post('/:id/accept', requireUser, async (req, res) => {
     const { user, company } = await receivedInvitations.acceptInvitation(
       currentUser(req).id,
-      invitationId(req.params.id),
+      rowId(req.params.id),
     );
     res.json({ ...userResponse(user), company } satisfies AcceptInvitationResponse);
   });
 
   router.post('/:id/decline', requireUser, async (req, res) => {
-    await receivedInvitations.declineInvitation(currentUser(req).id, invitationId(req.params.id));
+    await receivedInvitations.declineInvitation(currentUser(req).id, rowId(req.params.id));
     res.json({} satisfies DeclineInvitationResponse);
   });
 
