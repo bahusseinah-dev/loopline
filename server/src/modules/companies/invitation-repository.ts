@@ -1,4 +1,4 @@
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
 import {
   companies,
@@ -66,7 +66,7 @@ function activeInviteGrant(
 }
 
 export async function hasInviteGrant(
-  db: Db,
+  db: Pick<Db, 'select'>,
   { tenantId, membershipId }: { tenantId: TenantId; membershipId: string },
 ): Promise<boolean> {
   return (await activeInviteGrant(db, { tenantId, membershipId })).length > 0;
@@ -207,30 +207,140 @@ export async function replaceInvitation(
 
 export type InvitationStatus = (typeof invitations.$inferSelect)['status'];
 
+export type InvitationRow = {
+  email: string;
+  role: Membership['role'];
+  teamId: string | null;
+  message: string | null;
+  status: InvitationStatus;
+  /** A membership. */
+  invitedBy: string;
+  expiresAt: Date;
+};
+
+function selectInvitation(tx: Tx, { tenantId, id }: { tenantId: TenantId; id: string }) {
+  return tx
+    .select({
+      email: invitations.email,
+      role: invitations.role,
+      teamId: invitations.teamId,
+      message: invitations.message,
+      status: invitations.status,
+      invitedBy: invitations.invitedBy,
+      expiresAt: invitations.expiresAt,
+    })
+    .from(invitations)
+    .where(and(eq(invitations.tenantId, tenantId), eq(invitations.id, id)));
+}
+
+/** To learn what else has to be locked before the invitation itself. */
+export async function findInvitation(
+  tx: Tx,
+  { tenantId, id }: { tenantId: TenantId; id: string },
+): Promise<InvitationRow | undefined> {
+  const [invitation] = await selectInvitation(tx, { tenantId, id });
+  return invitation;
+}
+
 /** The newest state of one invitation. Until `tx` ends, nobody else can answer or change it. */
 export async function lockInvitation(
   tx: Tx,
   { tenantId, id }: { tenantId: TenantId; id: string },
-): Promise<
-  | {
-      email: string;
-      role: Membership['role'];
-      status: InvitationStatus;
-      expiresAt: Date;
-    }
-  | undefined
-> {
-  const [invitation] = await tx
-    .select({
-      email: invitations.email,
-      role: invitations.role,
-      status: invitations.status,
-      expiresAt: invitations.expiresAt,
-    })
-    .from(invitations)
-    .where(and(eq(invitations.tenantId, tenantId), eq(invitations.id, id)))
-    .for('update');
+): Promise<InvitationRow | undefined> {
+  const [invitation] = await selectInvitation(tx, { tenantId, id }).for('update');
   return invitation;
+}
+
+/** A new token ends the old link, because only the hash of the newest one is stored. */
+export async function renewLink(
+  tx: Tx,
+  {
+    tenantId,
+    id,
+    ...values
+  }: { tenantId: TenantId; id: string } & Pick<
+    InvitationValues,
+    'tokenHash' | 'invitedBy' | 'expiresAt'
+  >,
+): Promise<SavedInvitation> {
+  const [row] = await tx
+    .update(invitations)
+    .set(values)
+    .where(and(eq(invitations.tenantId, tenantId), eq(invitations.id, id)))
+    .returning(savedColumns);
+  if (row === undefined) throw new Error('the invitation was not returned');
+  return row;
+}
+
+export type Inviter = { name: string; email: string; locale: 'ar' | 'en' };
+
+/** The person behind a membership. Undefined when they are not in the company any more. */
+export async function findActiveInviter(
+  tx: Tx,
+  { tenantId, membershipId }: { tenantId: TenantId; membershipId: string },
+): Promise<Inviter | undefined> {
+  const [inviter] = await tx
+    .select({ name: users.name, email: users.email, locale: users.locale })
+    .from(memberships)
+    .innerJoin(users, eq(users.id, memberships.userId))
+    .where(
+      and(
+        eq(memberships.tenantId, tenantId),
+        eq(memberships.id, membershipId),
+        isNull(memberships.endedAt),
+      ),
+    );
+  return inviter;
+}
+
+export type ListedInvitation = {
+  id: string;
+  email: string;
+  role: Membership['role'];
+  teamName: string | null;
+  inviterName: string;
+  status: InvitationStatus;
+  expiresAt: Date;
+  respondedAt: Date | null;
+};
+
+/**
+ * The invitations of the company, or only those that one member sent. Those without an answer come
+ * first. In each part the newest first, and a resent one is new again.
+ */
+export async function findSentInvitations(
+  db: Db,
+  { tenantId, invitedBy }: { tenantId: TenantId; invitedBy: string | undefined },
+): Promise<ListedInvitation[]> {
+  return (
+    db
+      .select({
+        id: invitations.id,
+        email: invitations.email,
+        role: invitations.role,
+        teamName: teams.name,
+        inviterName: users.name,
+        status: invitations.status,
+        expiresAt: invitations.expiresAt,
+        respondedAt: invitations.respondedAt,
+      })
+      .from(invitations)
+      // Also an inviter who left since.
+      .innerJoin(memberships, eq(memberships.id, invitations.invitedBy))
+      .innerJoin(users, eq(users.id, memberships.userId))
+      .leftJoin(teams, eq(teams.id, invitations.teamId))
+      .where(
+        and(
+          eq(invitations.tenantId, tenantId),
+          invitedBy === undefined ? undefined : eq(invitations.invitedBy, invitedBy),
+        ),
+      )
+      .orderBy(
+        desc(eq(invitations.status, 'pending')),
+        desc(sql`coalesce(${invitations.respondedAt}, ${invitations.expiresAt})`),
+        desc(invitations.id),
+      )
+  );
 }
 
 export async function endInvitation(

@@ -2,6 +2,7 @@ import type {
   CompanyResponse,
   InvitationResponse,
   ReceivedInvitation,
+  SentInvitation,
   UserResponse,
 } from '@loopline/shared';
 
@@ -21,6 +22,7 @@ export const COMPANY = {
   id: '0197a3c9-e210-7d8b-8a4f-6b1c2d3e4f50',
   name: 'Nasaq Software',
   role: 'ceo',
+  canInvite: true,
 } satisfies CompanyResponse;
 
 export const INVITATION = {
@@ -30,6 +32,18 @@ export const INVITATION = {
   teamId: null,
   expiresAt: '2027-01-07T09:30:00.000Z',
 } satisfies InvitationResponse;
+
+/** The same invitation, in the list of the company. */
+export const SENT_INVITATION = {
+  id: INVITATION.id,
+  email: INVITATION.email,
+  role: 'employee',
+  teamName: null,
+  inviterName: NEW_USER.name,
+  status: 'pending',
+  expiresAt: INVITATION.expiresAt,
+  endedAt: null,
+} satisfies SentInvitation;
 
 /** The same invitation, as Omar sees it. */
 export const RECEIVED_INVITATION = {

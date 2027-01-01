@@ -444,7 +444,7 @@ describe('the limits in 24 hours (D167)', () => {
         await invite(sara, { email: email(1) });
         advance(7 * DAY_MS);
         expect((await invite(sara, { email: email(1) })).status).toBe(201);
-        // As "Resend" will write it.
+        // As "Resend" writes it.
         await database.db.insert(activityLog).values({
           tenantId: nasaq,
           actorId: await membershipOf(sara),

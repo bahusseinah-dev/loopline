@@ -51,19 +51,19 @@ export const companyDocs: RouteDoc[] = [
     tag: 'Companies',
     summary: 'Read the current company',
     description:
-      'Returns the company in the header `X-Company-Id`, and the role of the signed-in person in it. Call it when the app opens a company.\n\nThe server checks on every request that the person is still in the company, so the app does not have to.',
+      'Returns the company in the header `X-Company-Id`, and what the signed-in person is and may do in it. Call it when the app opens a company, and again after a `FORBIDDEN`: the permission can be taken away at any time.\n\nThe server checks on every request that the person is still in the company, so the app does not have to.',
     access: 'company',
     cookies: 'needs `loopline_session`.',
     answers: [
       {
         status: 200,
         title: 'the company',
-        text: 'Show the name, and use `role` to decide what to offer. The server checks the permission again in any case.',
+        text: 'Show the name, and use `role` and `canInvite` to decide what to offer. Without `canInvite`, every request under `/api/invitations` answers `FORBIDDEN`. The server checks the permission again in any case.',
         schema: companyResponseSchema,
         examples: { company: COMPANY },
       },
     ],
     errors: [...SIGNED_IN_ERRORS, NOT_IN_COMPANY, SERVER_FAILED],
-    next: 'Nothing yet. Teams, projects and tasks will be added here when they are built.',
+    next: '`GET /api/invitations` when `canInvite` is `true`. Teams, projects and tasks will be added here when they are built.',
   },
 ];

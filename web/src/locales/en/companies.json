@@ -15,9 +15,6 @@
       "title_one": "You have an invitation",
       "title_other": "You have invitations",
       "from": "From <inviter/>",
-      "expires_zero": "Expires in less than a day",
-      "expires_one": "Expires in {{count}} day",
-      "expires_other": "Expires in {{count}} days",
       "view": "View",
       "orNew": "Or start something new"
     }
@@ -34,10 +31,12 @@
     "title": "Welcome to <company/>",
     "ceo": "You are a CEO of this company.",
     "employee": "You are a member of this company.",
+    "inviteHint": "Add your colleagues to the company by email.",
     "next": "Teams and projects will appear here when they become available. For now, you can review <profile>your profile</profile>."
   },
   "menu": {
     "home": "Home",
+    "invitations": "Invitations",
     "profile": "Profile",
     "open": "Open menu",
     "close": "Close menu"
@@ -64,9 +63,15 @@
     },
     "team": "Team",
     "valid": "Valid",
-    "validFor_zero": "Less than a day",
+    "validFor_zero": "Today only",
     "validFor_one": "{{count}} more day",
     "validFor_other": "{{count}} more days",
+    "expires_zero": "Expires today",
+    "expires_one": "Expires tomorrow",
+    "expires_other": "Expires in {{count}} days",
+    "expired_zero": "Expired today",
+    "expired_one": "Expired yesterday",
+    "expired_other": "Expired {{count}} days ago",
     "accept": "Accept",
     "accepting": "Accepting…",
     "decline": "Decline",
@@ -106,6 +111,77 @@
       "title": "This invitation is for another email",
       "text": "The invitation was sent to <invited/>, and you are signed in as <current/>. Sign out, then sign in with the email that was invited.",
       "home": "My home page"
+    }
+  },
+  "cannotInvite": {
+    "title": "You cannot invite people to this company",
+    "text": "A CEO can give you the permission."
+  },
+  "invite": {
+    "title": "Invite a person",
+    "intro": "We email them a link that works for 7 days.",
+    "asEmployee": "They will join as an employee.",
+    "email": "Email",
+    "role": "Role in the company",
+    "roleHints": {
+      "employee": "Works in teams and projects.",
+      "ceo": "Manages members, teams and projects, the same as you."
+    },
+    "message": "Message",
+    "optional": "(optional)",
+    "messageHint": "Shown in the email exactly as you write it.",
+    "messageTooLong": "Use 1,000 characters or fewer.",
+    "messageInvalid": "The message has a hidden character that cannot be sent. Type it again instead of pasting it.",
+    "alreadyMember": "This person is already a member of the company.",
+    "pending": "An invitation to this email is already waiting for an answer. You can resend it from the list of invitations.",
+    "pendingEmployee": "An invitation to this email is already waiting for an answer. If you did not send it, ask a CEO.",
+    "submit": "Send invitation",
+    "cancel": "Cancel"
+  },
+  "invitations": {
+    "title": "Invitations",
+    "onlyYours": "You see the invitations that you sent.",
+    "waiting": "Waiting for an answer",
+    "past": "Past invitations",
+    "columns": {
+      "email": "Email",
+      "roleAndTeam": "Role and team",
+      "invitedBy": "Invited by",
+      "status": "Status",
+      "actions": "Actions"
+    },
+    "statuses": {
+      "pending": "Pending",
+      "expired": "Expired",
+      "accepted": "Accepted",
+      "declined": "Declined",
+      "cancelled": "Cancelled"
+    },
+    "resend": "Resend",
+    "resendTo": "Resend the invitation to {{email}}",
+    "sending": "Sending…",
+    "cancel": "Cancel",
+    "cancelTo": "Cancel the invitation to {{email}}",
+    "empty": {
+      "title": "No invitations yet",
+      "text": "Invite your colleagues by email. The status of each invitation appears here."
+    },
+    "result": {
+      "sent": "Invitation sent to <email/>.",
+      "sendFailed": "The invitation is saved, but we could not send the email to <email/>. Choose \"Resend\" in a moment.",
+      "resent": "A new link was sent to <email/>. It works for 7 days, and the old link no longer works.",
+      "resendFailed": "We could not send the email to <email/>, and the old link no longer works. Choose \"Resend\" in a moment.",
+      "cancelled": "Invitation to <email/> cancelled.",
+      "changed": "This invitation has changed. The list is up to date now.",
+      "notAllowed": "You can no longer send this invitation. A CEO can."
+    },
+    "confirm": {
+      "title": "Cancel the invitation?",
+      "pending": "The link sent to <email/> will stop working. You can send a new invitation later.",
+      "expired": "The link sent to <email/> has already expired. The invitation moves to past invitations.",
+      "back": "Go back",
+      "cancel": "Cancel invitation",
+      "cancelling": "Cancelling…"
     }
   }
 }

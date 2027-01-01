@@ -305,7 +305,12 @@ describe('accepting', () => {
       const res = await accept(noor, id);
       expect(res.status).toBe(200);
       const answer = acceptInvitationResponseSchema.parse(res.body);
-      expect(answer.company).toEqual({ id: nasaq, name: 'Nasaq', role: 'employee' });
+      expect(answer.company).toEqual({
+        id: nasaq,
+        name: 'Nasaq',
+        role: 'employee',
+        canInvite: false,
+      });
       expect(answer.user).toMatchObject({
         id: noor.id,
         companyId: nasaq,
@@ -360,7 +365,9 @@ describe('accepting', () => {
     await inWorld(async ({ invited, signedUp, nasaq }) => {
       const { id } = await invited({ role: 'ceo' });
       const noor = await signedUp('Noor');
-      expect((await accept(noor, id)).body).toMatchObject({ company: { role: 'ceo' } });
+      expect((await accept(noor, id)).body).toMatchObject({
+        company: { role: 'ceo', canInvite: true },
+      });
       expect(await membershipsOf(noor, nasaq)).toMatchObject([{ role: 'ceo' }]);
       expect(await database.db.select().from(teamMembers)).toEqual([]);
       expect(await activityOf('team_member_added')).toEqual([]);
@@ -544,7 +551,7 @@ describe('isolation', () => {
       const res = await accept(lina, id);
       expect(res.body).toMatchObject({
         user: { companyId: nasaq },
-        company: { id: nasaq, name: 'Nasaq', role: 'employee' },
+        company: { id: nasaq, name: 'Nasaq', role: 'employee', canInvite: false },
       });
       expect(await membershipsOf(lina, nasaq)).toMatchObject([{ role: 'employee' }]);
       expect(await membershipsOf(lina, other)).toEqual(before);

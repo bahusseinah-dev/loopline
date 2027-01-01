@@ -63,6 +63,68 @@ export const invitationResponseSchema = z.object({
 
 export type InvitationResponse = z.infer<typeof invitationResponseSchema>;
 
+/** `expired` is not saved: the server works it out from the date. */
+export const INVITATION_STATUSES = [
+  'pending',
+  'expired',
+  'accepted',
+  'declined',
+  'cancelled',
+] as const;
+
+/** One row of the list for the people who invite. */
+export const sentInvitationSchema = z.object({
+  id: z.uuid().meta({
+    description: "The invitation's id. Cancelling and sending again need it.",
+    example: '0197a3d5-7a8b-7c9d-8e0f-1a2b3c4d5e6f',
+  }),
+  email: z.string().meta({ description: 'The invited email.', example: 'omar@example.com' }),
+  role: roleSchema.meta({
+    description: 'What the person becomes in the company: `ceo` or `employee`.',
+    example: 'employee',
+  }),
+  teamName: z.string().nullable().meta({
+    description:
+      'The team in the invitation, or `null`. Also when the team was archived since: the person then joins without it.',
+    example: 'Platform team',
+  }),
+  inviterName: z
+    .string()
+    .meta({ description: 'The person who sent the invitation.', example: 'Sara Ali' }),
+  status: z.enum(INVITATION_STATUSES).meta({
+    description:
+      '`pending`: waiting for an answer. `expired`: nobody answered in time. `accepted`, `declined` or `cancelled`: it is over. Only the first two can be cancelled or sent again.',
+    example: 'pending',
+  }),
+  expiresAt: z.iso.datetime().meta({
+    description: 'Until when the link in the email works, in UTC.',
+    example: '2027-01-07T09:30:00.000Z',
+  }),
+  endedAt: z.iso.datetime().nullable().meta({
+    description:
+      'When it was accepted, declined or cancelled, in UTC. `null` for `pending` and `expired`.',
+    example: null,
+  }),
+});
+
+export type SentInvitation = z.infer<typeof sentInvitationSchema>;
+
+/** GET /api/invitations */
+export const sentInvitationsResponseSchema = z.object({
+  invitations: z.array(sentInvitationSchema).meta({
+    description:
+      'First those that wait for an answer or expired, then those that are over. In each part the newest first. Empty for none.',
+    example: [],
+  }),
+});
+
+export type SentInvitationsResponse = z.infer<typeof sentInvitationsResponseSchema>;
+
+/** Strict, so no other answer is taken for a cancel that worked. */
+export const cancelInvitationResponseSchema = z.strictObject({});
+
+export type CancelInvitationResponse = z.infer<typeof cancelInvitationResponseSchema>;
+
 /**
  * POST /api/received-invitations/open. No rule for the shape of the token: a link that was cut in
  * half is a link that does not work, not a wrong field.

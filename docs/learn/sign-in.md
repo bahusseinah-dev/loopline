@@ -131,6 +131,7 @@ export const signInResponseSchema = z.discriminatedUnion('status', [
 ]);
 ```
 
+- حذفنا من هذا المقطع `.meta()`، وهو وصف الحقل في توثيق الـ API.
 - `discriminatedUnion` تعني: واحد من عدة أشكال، والحقل `status` يقول أيها.
 - مع `signed_in` تأتي بيانات المستخدم. ومع `code_required` تأتي الثواني الباقية.
 - بعد أن نفحص `status`، يعرف TypeScript أي الحقول موجودة.
@@ -445,6 +446,7 @@ export function deviceCookieValue(token: string, known: readonly string[]): stri
           // Not a company with the id "new": React Router prefers the address without a parameter.
           { path: '/companies/new', Component: CreateCompanyPage },
           { path: '/profile', Component: FirstProfilePage },
+          { path: '/invitations/:invitationId', Component: InvitationPage },
         ],
       },
 ```

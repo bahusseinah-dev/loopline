@@ -31,11 +31,11 @@
 | العنوان | عمله | هل يحتاج شركة؟ |
 |---|---|---|
 | `POST /api/companies` | ينشئ شركة | لا، المستخدم فقط |
-| `GET /api/company` | يعيد اسم الشركة الحالية، ودور المستخدم فيها | نعم |
+| `GET /api/company` | يعيد اسم الشركة الحالية، ودور المستخدم فيها، وهل يستطيع أن يدعو | نعم |
 
 الفرق في حرف واحد، وله معنى: `companies` عمل يقوم به شخص من خارج أي شركة، و`company` هي الشركة التي يعمل فيها الآن.
 
-> **الوضع الآن:** في الشركة صفحتان، الترحيب والملف الشخصي. ويستطيع المدعو أن ينضم من رابط الدعوة، لكن صفحة إرسال الدعوات لم تُبنَ بعد. والكود يحمي من الآن كل جدول وكل عنوان سيأتي بعدها.
+> **الوضع الآن:** في الشركة صفحة الترحيب والملف الشخصي، وصفحتا الدعوات لمن يستطيع أن يدعو. الدعوات لها ملف خاص: [`invitations.md`](invitations.md). والكود يحمي من الآن كل جدول وكل عنوان سيأتي بعدها.
 
 ---
 
@@ -216,6 +216,7 @@ export function createRequireMembership(companies: CompanyService): RequestHandl
 ```ts
   const routers: Record<`/${string}`, Router> = {
     '/company': createCompanyRouter({ companies }),
+    '/invitations': createInvitationRouter({ invitations }),
     ...testRouters,
   };
 
@@ -273,7 +274,7 @@ export async function findCompany(
 
 **وما الذي لا تلتقطه أول أربع طبقات؟** دالة لا تطلب `tenantId` أصلًا. لا يوجد متغير منسي، ولا نوع خاطئ. لا يكشفها إلا المراجعة و`expectIsolated`. لذلك كل عنوان جديد يحتاج هذا الاختبار، وشرحه في القسم 6.
 
-**والاستعلامات التي يجب أن تعبر الشركات؟** مثل «في أي شركات أنا؟». هي قليلة، ونجمعها في ملف واحد، `across-companies.ts`، حتى تسهل مراجعتها. وكل واحدة منها تبحث في عضويات شخص واحد فقط.
+**والاستعلامات التي يجب أن تعبر الشركات؟** مثل «في أي شركات أنا؟». هي قليلة، ونجمعها في ملف واحد، `across-companies.ts`، حتى تسهل مراجعتها. وكل واحدة منها عن شخص واحد: عضوياته هو، أو الدعوات التي وصلته، كما في [`invitations.md`](invitations.md).
 
 ### 4.6 إنشاء الشركة في transaction واحدة
 
@@ -293,11 +294,10 @@ export async function findCompany(
 وهذه آخرها:
 
 ```ts
-        const role = 'ceo';
         const tenantId = await insertCompany(tx, { name, createdAt: now });
         // The same time as the company: that is how findCreatedCompanies knows who created it.
-        await insertMembership(tx, { tenantId, userId, role, startedAt: now });
-        return open(tenantId, role);
+        await insertMembership(tx, { tenantId, userId, role: 'ceo', startedAt: now });
+        return open(tenantId);
 ```
 
 1. نقفل صف المستخدم.
@@ -422,7 +422,7 @@ export function companyKey(companyId: string, ...rest: string[]): string[] {
 
 ### 4.10 أول صفحة: `firstPageFor`
 
-بعد الدخول، وعند فتح `/`، دالة واحدة تختار الصفحة. القاعدة الأولى التي تنطبق تفوز:
+بعد الدخول، وعند فتح `/`، دالة واحدة تختار الصفحة. ومن جاء من رابط دعوة يعود إلى دعوته أولًا، قبل هذه القواعد. القاعدة الأولى التي تنطبق تفوز:
 
 | الترتيب | الشرط | الصفحة |
 |---|---|---|

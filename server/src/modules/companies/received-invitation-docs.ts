@@ -147,7 +147,9 @@ export const receivedInvitationDocs: RouteDoc[] = [
         title: 'the person is in the company',
         text: 'The company, and the person with it as `companyId`. Keep `company.id`: every request about the company needs it in `X-Company-Id`.',
         schema: acceptInvitationResponseSchema,
-        examples: { joined: { user: OMAR, company: { ...COMPANY, role: 'employee' } } },
+        examples: {
+          joined: { user: OMAR, company: { ...COMPANY, role: 'employee', canInvite: false } },
+        },
       },
     ],
     errors: [NO_BODY, TOO_LARGE, ...SIGNED_IN_ERRORS, OTHER_SITE, NOT_MINE, ...DEAD, SERVER_FAILED],

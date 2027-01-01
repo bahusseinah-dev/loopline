@@ -197,7 +197,9 @@ export function createReceivedInvitationService(options: {
         }
         const user = await saveLastCompany(tx, { tenantId, userId });
         if (user === undefined) throw new Error('the user of the session was not found');
-        return { user, company: { id: tenantId, name: companyName, role } };
+        // The permission to invite belongs to a membership, and this one is new.
+        const canInvite = role === 'ceo';
+        return { user, company: { id: tenantId, name: companyName, role, canInvite } };
       }),
 
     declineInvitation: async (userId, id) => {

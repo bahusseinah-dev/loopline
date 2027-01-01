@@ -1,14 +1,15 @@
+import type { CompanyResponse } from '@loopline/shared';
 import { Dialog } from 'radix-ui';
 import { useEffect, useState, type ElementType } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Link, NavLink } from 'react-router';
+import { Link, matchPath, useLocation } from 'react-router';
 import { Logo } from '@/components/logo.tsx';
 import { companyPath } from '@/features/accounts/first-page.ts';
 
 type Props = {
   companyId: string;
   /** Undefined while it is loading. */
-  name: string | undefined;
+  company: CompanyResponse | undefined;
 };
 
 // From here on there is room for the sidebar beside the page: `md` in Tailwind.
@@ -20,16 +21,22 @@ const FOCUS_CLASSES = 'rounded-md focus-visible:outline-white';
 /** The logo, the name and the links. The same on a wide screen and in the menu of a phone. */
 function CompanyNav({
   companyId,
-  name,
+  company,
   Name = 'p',
   onChoose,
 }: Props & { Name?: ElementType; onChoose?: () => void }) {
   const { t } = useTranslation('companies');
   // Each new area adds its line together with the story that builds it (D135).
+  const invitations = companyPath(companyId, '/members/invitations');
   const links = [
     { to: companyPath(companyId), text: t('menu.home') },
+    ...(company?.canInvite ? [{ to: invitations, text: t('menu.invitations') }] : []),
     { to: companyPath(companyId, '/profile'), text: t('menu.profile') },
   ];
+  const { pathname } = useLocation();
+  const isOpen = (path: string) => matchPath(path, pathname) !== null;
+  // The form belongs to the list, and has no link of its own.
+  const isInviting = isOpen(companyPath(companyId, '/members/invite'));
 
   return (
     <>
@@ -42,20 +49,20 @@ function CompanyNav({
         <Logo className="text-sidebar-logo" />
       </Link>
       <Name className="text-sidebar-foreground/85 mt-6.5 min-h-5 px-7.5 text-sm/5 wrap-anywhere">
-        <bdi>{name}</bdi>
+        <bdi>{company?.name}</bdi>
       </Name>
       <nav className="mt-5 flex flex-col gap-1.5 px-4 pb-4">
         {links.map(({ to, text }) => (
-          <NavLink
+          <Link
             key={to}
             to={to}
             // Only this address itself: the others start with the one of the first link.
-            end
+            aria-current={isOpen(to) || (isInviting && to === invitations) ? 'page' : undefined}
             onClick={onChoose}
             className={`${FOCUS_CLASSES} aria-[current=page]:bg-primary flex h-11 items-center px-3.5 text-[15px] hover:bg-white/10 aria-[current=page]:font-semibold aria-[current=page]:text-white`}
           >
             {text}
-          </NavLink>
+          </Link>
         ))}
       </nav>
     </>

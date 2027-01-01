@@ -6,22 +6,14 @@ import {
   type ReceivedInvitationsResponse,
 } from '@loopline/shared';
 import { Router } from 'express';
-import { z } from 'zod';
-import { AppError } from '../../errors.ts';
 import { createIpLimit } from '../../middleware/ip-limit.ts';
 import { parseBody } from '../../parse-body.ts';
 import { createFindUser, createRequireUser, currentUser } from '../accounts/require-user.ts';
 import type { SessionService } from '../accounts/session-service.ts';
 import { userResponse } from '../accounts/user-response.ts';
+import { invitationId } from './invitation-id.ts';
 import { INVITATION_LIMITS, type InvitationLimits } from './invitation-limits.ts';
 import type { ReceivedInvitationService } from './received-invitation-service.ts';
-
-function invitationId(value: unknown): string {
-  // PostgreSQL would fail on text that is not an id.
-  const id = z.uuid().safeParse(value);
-  if (!id.success) throw new AppError('NOT_FOUND');
-  return id.data;
-}
 
 /**
  * Everything under /api/received-invitations: what an invited person does before they are in the

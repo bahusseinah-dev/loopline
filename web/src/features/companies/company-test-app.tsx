@@ -1,6 +1,7 @@
 import {
   confirmPasswordResetRequestSchema,
   createCompanyRequestSchema,
+  createInvitationRequestSchema,
   openInvitationRequestSchema,
   passwordResetRequestSchema,
   saveProfileRequestSchema,
@@ -9,6 +10,7 @@ import {
   type CompanyResponse,
   type ErrorResponse,
   type ReceivedInvitation,
+  type SentInvitation,
   type UserResponse,
 } from '@loopline/shared';
 import { render, waitFor } from '@testing-library/react';
@@ -58,13 +60,28 @@ type TestInvitation = ReceivedInvitation & {
   token: string;
   email: string;
   companyId: string;
+  /** Who sent it. */
+  inviterId: string;
   status: 'pending' | 'accepted' | 'declined' | 'cancelled';
+  endedAt: string | null;
 };
 
 /** What the invited person sees. Never `companyId` or the token. */
 function received(one: TestInvitation): ReceivedInvitation {
   const { id, companyName, inviterName, message, role, teamName, expiresAt } = one;
   return { id, companyName, inviterName, message, role, teamName, expiresAt };
+}
+
+/** What the people who invite see. */
+function sent(one: TestInvitation): SentInvitation {
+  const { id, email, role, teamName, inviterName, status, expiresAt, endedAt } = one;
+  const isExpired = status === 'pending' && Date.parse(expiresAt) <= Date.now();
+  const shown = isExpired ? 'expired' : status;
+  return { id, email, role, teamName, inviterName, status: shown, expiresAt, endedAt };
+}
+
+function created({ id, email, role, expiresAt }: TestInvitation) {
+  return { id, email, role, teamId: null, expiresAt };
 }
 
 /**
@@ -82,8 +99,13 @@ export function createTestServer() {
   });
   const sara = person(1, 'Sara');
   const omar = person(2, 'Omar');
-  const companies: { id: string; name: string; members: Map<string, CompanyResponse['role']> }[] =
-    [];
+  const companies: {
+    id: string;
+    name: string;
+    members: Map<string, CompanyResponse['role']>;
+    /** The employees who may invite. */
+    inviters: Set<string>;
+  }[] = [];
 
   const server = {
     sara,
@@ -99,7 +121,12 @@ export function createTestServer() {
     /** Answers of a test for addresses that do not exist yet. They come after both checks. */
     extra: new Map<string, (sent: Sent) => unknown>(),
     addCompany: (name: string, members: [User, CompanyResponse['role']][]) => {
-      const company = { id: id(100 + companies.length), name, members: new Map() };
+      const company = {
+        id: id(100 + companies.length),
+        name,
+        members: new Map(),
+        inviters: new Set<string>(),
+      };
       companies.push(company);
       for (const [user, role] of members) {
         company.members.set(user.id, role);
@@ -114,13 +141,19 @@ export function createTestServer() {
       user.companyId = companyId;
       user.profileCompleted = true;
     },
+    /** Gives the permission to invite, or takes it away. */
+    allowInviting: (user: User, companyId: string, allowed = true) => {
+      const inviters = companies.find((one) => one.id === companyId)?.inviters;
+      if (allowed) inviters?.add(user.id);
+      else inviters?.delete(user.id);
+    },
     /** Their newest other company opens from now on. */
     endMembership: (user: User, companyId: string) => {
       companies.find((one) => one.id === companyId)?.members.delete(user.id);
       user.companyId = companies.findLast((one) => one.members.has(user.id))?.id ?? null;
     },
     invitations: [] as TestInvitation[],
-    /** From somebody in this company, valid for 6 days and some hours. */
+    /** From somebody in this company, valid until this hour 6 days later. */
     invite: (email: string, companyId: string, details: Partial<TestInvitation> = {}) => {
       const n = server.invitations.length;
       const invitation: TestInvitation = {
@@ -134,7 +167,9 @@ export function createTestServer() {
         role: 'employee',
         teamName: null,
         status: 'pending',
-        expiresAt: new Date(Date.now() + 6.5 * DAY_MS).toISOString(),
+        inviterId: sara.id,
+        endedAt: null,
+        expiresAt: new Date(Date.now() + 6 * DAY_MS).toISOString(),
         ...details,
       };
       server.invitations.push(invitation);
@@ -161,15 +196,15 @@ export function createTestServer() {
     return undefined;
   }
 
-  function answer(sent: Sent): Promise<Response> {
+  function answer(request: Sent): Promise<Response> {
     const ok = (body: unknown, status = 200) => Promise.resolve(Response.json(body, { status }));
     const user = server.signedIn;
-    if (sent.request === 'POST /api/auth/sign-out') {
+    if (request.request === 'POST /api/auth/sign-out') {
       server.signedIn = undefined;
       return ok({});
     }
-    if (sent.request === 'POST /api/auth/sign-in') {
-      const { email } = signInRequestSchema.parse(sent.body);
+    if (request.request === 'POST /api/auth/sign-in') {
+      const { email } = signInRequestSchema.parse(request.body);
       const person = server.people.find((one) => one.email === email);
       if (!person) return failure(401, 'INVALID_CREDENTIALS')();
       if (server.knownDevice) {
@@ -180,42 +215,42 @@ export function createTestServer() {
       return ok({ status: 'code_required', resendInSeconds: 60 });
     }
     const waiting = server.waitingForCode;
-    if (waiting && sent.request === 'GET /api/auth/sign-in') {
+    if (waiting && request.request === 'GET /api/auth/sign-in') {
       return ok({ email: waiting.email, resendInSeconds: 60, emailFailed: false });
     }
-    if (waiting && sent.request === 'POST /api/auth/sign-in/verify') {
+    if (waiting && request.request === 'POST /api/auth/sign-in/verify') {
       server.signedIn = waiting;
       server.waitingForCode = undefined;
       return ok({ user: waiting });
     }
-    if (sent.request === 'POST /api/auth/sign-up') {
-      const { name, email } = signUpRequestSchema.parse(sent.body);
+    if (request.request === 'POST /api/auth/sign-up') {
+      const { name, email } = signUpRequestSchema.parse(request.body);
       newPerson = { ...person(3, name), email };
       return ok({ resendInSeconds: 60 });
     }
-    if (newPerson && sent.request === 'GET /api/auth/sign-up') {
+    if (newPerson && request.request === 'GET /api/auth/sign-up') {
       return ok({ email: newPerson.email, resendInSeconds: 60, emailFailed: false });
     }
-    if (newPerson && sent.request === 'POST /api/auth/sign-up/verify') {
+    if (newPerson && request.request === 'POST /api/auth/sign-up/verify') {
       server.people.push(newPerson);
       server.signedIn = newPerson;
       return ok({ user: newPerson });
     }
-    if (sent.request === 'POST /api/auth/password-reset') {
-      const { email } = passwordResetRequestSchema.parse(sent.body);
+    if (request.request === 'POST /api/auth/password-reset') {
+      const { email } = passwordResetRequestSchema.parse(request.body);
       resetting = server.people.find((one) => one.email === email);
       return ok({ resendInSeconds: 60 });
     }
-    if (resetting && sent.request === 'GET /api/auth/password-reset') {
+    if (resetting && request.request === 'GET /api/auth/password-reset') {
       return ok({ email: resetting.email, resendInSeconds: 60, emailFailed: false });
     }
-    if (resetting && sent.request === 'POST /api/auth/password-reset/verify') {
-      confirmPasswordResetRequestSchema.parse(sent.body);
+    if (resetting && request.request === 'POST /api/auth/password-reset/verify') {
+      confirmPasswordResetRequestSchema.parse(request.body);
       server.signedIn = resetting;
       return ok({ user: resetting });
     }
-    if (sent.request === 'POST /api/received-invitations/open') {
-      const { token } = openInvitationRequestSchema.parse(sent.body);
+    if (request.request === 'POST /api/received-invitations/open') {
+      const { token } = openInvitationRequestSchema.parse(request.body);
       const found = server.invitations.find((one) => one.token === token);
       if (!found) return failure(404, 'NOT_FOUND')();
       const isInvited = user?.email === found.email;
@@ -232,9 +267,10 @@ export function createTestServer() {
       return ok({ status: 'ready', invitation: received(found) });
     }
     if (!user) return failure(401, 'UNAUTHENTICATED')();
-    if (sent.userId !== null && sent.userId !== user.id) return failure(409, 'USER_CHANGED')();
+    if (request.userId !== null && request.userId !== user.id)
+      return failure(409, 'USER_CHANGED')();
     const [, invitationId, action] =
-      /^POST \/api\/received-invitations\/([^/]+)\/(accept|decline)$/.exec(sent.request) ?? [];
+      /^POST \/api\/received-invitations\/([^/]+)\/(accept|decline)$/.exec(request.request) ?? [];
     if (invitationId !== undefined) {
       const found = server.invitations.find(
         (one) => one.id === invitationId && one.email === user.email,
@@ -250,9 +286,9 @@ export function createTestServer() {
       const { companyId, companyName: name, role } = found;
       companies.find((one) => one.id === companyId)?.members.set(user.id, role);
       user.companyId = companyId;
-      return ok({ user, company: { id: companyId, name, role } });
+      return ok({ user, company: { id: companyId, name, role, canInvite: role === 'ceo' } });
     }
-    switch (sent.request) {
+    switch (request.request) {
       case 'GET /api/received-invitations': {
         const waiting = server.invitations.filter(
           (one) => one.email === user.email && !refusalOf(one, user),
@@ -264,26 +300,79 @@ export function createTestServer() {
       case 'GET /api/profile':
         return ok({ user, specialties: [] });
       case 'PUT /api/profile': {
-        const { name, specialties } = saveProfileRequestSchema.parse(sent.body);
+        const { name, specialties } = saveProfileRequestSchema.parse(request.body);
         Object.assign(user, { name, profileCompleted: true });
         return ok({ user, specialties });
       }
       case 'POST /api/companies': {
-        const { name } = createCompanyRequestSchema.parse(sent.body);
+        const { name } = createCompanyRequestSchema.parse(request.body);
         const { profileCompleted } = user;
         const companyId = server.addCompany(name, [[user, 'ceo']]);
         user.profileCompleted = profileCompleted;
-        return ok({ user, company: { id: companyId, name, role: 'ceo' } }, 201);
+        return ok({ user, company: { id: companyId, name, role: 'ceo', canInvite: true } }, 201);
       }
     }
-    const company = companies.find((one) => one.id === sent.companyId);
+    const company = companies.find((one) => one.id === request.companyId);
     const role = company?.members.get(user.id);
     if (!company || !role) return failure(403, 'NOT_A_MEMBER')();
-    if (sent.request === 'GET /api/company')
-      return ok({ id: company.id, name: company.name, role });
-    const extra = server.extra.get(sent.request);
-    if (!extra) throw new Error(`unexpected request: ${sent.request}`);
-    return ok(extra(sent));
+    const canInvite = role === 'ceo' || company.inviters.has(user.id);
+    if (request.request === 'GET /api/company')
+      return ok({ id: company.id, name: company.name, role, canInvite });
+    const own = server.invitations.filter(
+      (one) => one.companyId === company.id && (role === 'ceo' || one.inviterId === user.id),
+    );
+    if (request.request === 'GET /api/invitations') {
+      if (!canInvite) return failure(403, 'FORBIDDEN')();
+      const all = [...own].reverse();
+      const isOver = (one: TestInvitation) => one.status !== 'pending';
+      const inOrder = [...all.filter((one) => !isOver(one)), ...all.filter(isOver)];
+      return ok({ invitations: inOrder.map(sent) });
+    }
+    if (request.request === 'POST /api/invitations') {
+      const {
+        email,
+        role: invitedRole,
+        message,
+      } = createInvitationRequestSchema.parse(request.body);
+      if (!canInvite || (invitedRole === 'ceo' && role !== 'ceo')) {
+        return failure(403, 'FORBIDDEN')();
+      }
+      const member = server.people.find((one) => one.email === email);
+      if (member && company.members.has(member.id)) return failure(409, 'ALREADY_MEMBER')();
+      const ofCompany = server.invitations.filter((one) => one.companyId === company.id);
+      if (ofCompany.some((one) => one.email === email && sent(one).status === 'pending')) {
+        return failure(409, 'INVITATION_PENDING')();
+      }
+      const saved = server.invite(email, company.id, {
+        role: invitedRole,
+        message: message === undefined || message === '' ? null : message,
+        inviterId: user.id,
+        inviterName: user.name,
+        expiresAt: new Date(Date.now() + 7 * DAY_MS).toISOString(),
+      });
+      return ok(created(saved), 201);
+    }
+    const [, sentId, change] =
+      /^POST \/api\/invitations\/([^/]+)\/(cancel|resend)$/.exec(request.request) ?? [];
+    if (sentId !== undefined) {
+      const found = server.invitations.find(
+        (one) => one.id === sentId && one.companyId === company.id,
+      );
+      if (!found) return failure(404, 'NOT_FOUND')();
+      const isOwn = own.includes(found);
+      const isAllowed = change === 'cancel' || role === 'ceo' || found.role === 'employee';
+      if (!canInvite || !isOwn || !isAllowed) return failure(403, 'FORBIDDEN')();
+      if (found.status !== 'pending') return failure(409, 'STALE_STATE')();
+      if (change === 'cancel') {
+        Object.assign(found, { status: 'cancelled', endedAt: new Date().toISOString() });
+        return ok({});
+      }
+      found.expiresAt = new Date(Date.now() + 7 * DAY_MS).toISOString();
+      return ok(created(found));
+    }
+    const extra = server.extra.get(request.request);
+    if (!extra) throw new Error(`unexpected request: ${request.request}`);
+    return ok(extra(request));
   }
 
   vi.stubGlobal('fetch', (path: string, init: RequestInit = {}) => {

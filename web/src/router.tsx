@@ -14,7 +14,10 @@ import { CompanyLayout } from '@/features/companies/company-layout.tsx';
 import { CreateCompanyPage } from '@/features/companies/create-company-page.tsx';
 import { InvitationLinkPage } from '@/features/companies/invitation-link-page.tsx';
 import { InvitationPage } from '@/features/companies/invitation-page.tsx';
+import { InvitationsPage } from '@/features/companies/invitations-page.tsx';
+import { InvitePage } from '@/features/companies/invite-page.tsx';
 import { RequireCompany } from '@/features/companies/require-company.tsx';
+import { RequireInviter } from '@/features/companies/require-inviter.tsx';
 import { StartPage } from '@/features/companies/start-page.tsx';
 import { WelcomePage } from '@/features/companies/welcome-page.tsx';
 import { NotFoundPage } from '@/features/not-found/not-found-page.tsx';
@@ -49,6 +52,14 @@ export const routes: RouteObject[] = [
   companyRoutes([
     { index: true, Component: WelcomePage },
     { path: 'profile', Component: ProfilePage },
+    {
+      // No path: only for those who may invite.
+      Component: RequireInviter,
+      children: [
+        { path: 'members/invitations', Component: InvitationsPage },
+        { path: 'members/invite', Component: InvitePage },
+      ],
+    },
   ]),
   {
     // No path: this only wraps every page below in the layout.
