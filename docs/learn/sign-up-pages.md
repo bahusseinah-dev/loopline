@@ -356,13 +356,14 @@ export function useSignUp() {
           // Enter in a field also arrives here, as a click on this button.
           if (pending) event.preventDefault();
         }}
-        className="aria-disabled:bg-link w-full aria-disabled:cursor-progress"
+        className={cn('aria-disabled:bg-link w-full aria-disabled:cursor-progress', className)}
       >
         {pending ? pendingText : children}
       </Button>
 ```
 
 - `pending` تأتي من `signUp.isPending`. ما دامت صحيحة، يتغير نص الزر ولونه.
+- `cn` تجمع كلاسات الزر مع كلاسات إضافية تعطيها الصفحة إذا أرادت.
 - `preventDefault` تمنع ما يفعله المتصفح عادة، وهو هنا إرسال النموذج.
 - الخصائص التي تبدأ بـ `aria-` معلومات لـ **قارئ الشاشة**، وهو برنامج يقرأ الصفحة لمن لا يراها.
 

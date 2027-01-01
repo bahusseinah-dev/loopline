@@ -131,12 +131,13 @@ sequenceDiagram
 ```ts
 /** PUT /api/profile. An empty list means "I don't code" (D134), so the list is required. */
 export const saveProfileRequestSchema = z.object({
-  name: nameSchema,
+  name: personNameSchema,
   specialties: z.array(specialtySchema),
 });
 ```
 
-- `nameSchema` هي قاعدة الاسم نفسها في التسجيل.
+- حذفنا من هذا المقطع `.meta()`، وهو وصف الحقل في توثيق الـ API.
+- `personNameSchema` هي قاعدة الاسم نفسها في التسجيل.
 - `z.array(specialtySchema)` قائمة، وكل عنصر فيها واحد من الأربعة.
 - قائمة فارغة `[]` مقبولة. وطلب بلا `specialties` مرفوض بالخطأ `VALIDATION`. نرى السبب في القسم 4.5.
 

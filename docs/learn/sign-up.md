@@ -175,10 +175,10 @@ export const requireSameOrigin: RequestHandler = (req, _res, next) => {
 
 ```ts
 export const signUpRequestSchema = z.object({
-  name: nameSchema,
+  name: personNameSchema,
   email: emailSchema,
-  password: passwordSchema,
-  locale: localeSchema,
+  password: newPasswordSchema,
+  locale: emailLocaleSchema,
 });
 ```
 
@@ -186,7 +186,7 @@ export const signUpRequestSchema = z.object({
 
 ### 4.3 هل كلمة المرور مقبولة؟
 
-قاعدة الطول في `shared/src/passwords.ts`:
+قاعدة الطول في `shared/src/passwords.ts`. و`newPasswordSchema` هي القاعدة نفسها، مع وصف لتوثيق الـ API:
 
 ```ts
 export const passwordSchema = z
