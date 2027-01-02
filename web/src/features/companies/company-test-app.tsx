@@ -156,7 +156,16 @@ export function createTestServer() {
     },
     /** Their newest other company opens from now on. */
     endMembership: (user: User, companyId: string) => {
-      companies.find((one) => one.id === companyId)?.members.delete(user.id);
+      const company = companies.find((one) => one.id === companyId);
+      const { id: userId, name, email } = user;
+      company?.former.unshift({
+        id: membershipId(userId),
+        name,
+        email,
+        role: company.members.get(userId) ?? 'employee',
+        endedAt: '2027-01-02T12:00:00.000Z',
+      });
+      company?.members.delete(userId);
       user.companyId = companies.findLast((one) => one.members.has(user.id))?.id ?? null;
     },
     invitations: [] as TestInvitation[],
@@ -392,6 +401,18 @@ export function createTestServer() {
       if (wanted === 'employee' && ceos.length === 1) return failure(409, 'LAST_CEO')();
       company.members.set(found[0], wanted);
       company.inviters.delete(found[0]);
+      return ok({});
+    }
+    const [, endedId] = /^POST \/api\/members\/([^/]+)\/end$/.exec(request.request) ?? [];
+    if (endedId !== undefined) {
+      const found = [...company.members].find(([userId]) => membershipId(userId) === endedId);
+      const isFormer = company.former.some((one) => one.id === endedId);
+      if (!found && !isFormer) return failure(404, 'NOT_FOUND')();
+      if (role !== 'ceo') return failure(403, 'FORBIDDEN')();
+      if (!found) return failure(409, 'STALE_STATE')();
+      const person = server.people.find((one) => one.id === found[0]);
+      if (!person) throw new Error('a member has no account');
+      server.endMembership(person, company.id);
       return ok({});
     }
     const own = server.invitations.filter(

@@ -1,7 +1,8 @@
 import type { Member } from '@loopline/shared';
 import { DropdownMenu } from 'radix-ui';
-import { useRef } from 'react';
+import { Fragment, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
+import { cn } from '@/lib/utils.ts';
 import type { MemberChange } from './use-members.ts';
 
 /** What a CEO can do with one member. Each action comes with the story that builds it. */
@@ -13,9 +14,10 @@ export type MemberActions = {
 };
 
 /** In the order of the drawing. A CEO can always invite, so they have no permission (D162). */
-function changesOf({ role, hasInvitePermission }: Member) {
-  if (role === 'ceo') return ['demote'] as const;
-  return [hasInvitePermission ? 'stop-inviting' : 'allow-inviting', 'promote'] as const;
+function changesOf({ role, hasInvitePermission, isYou }: Member): MemberChange[] {
+  if (isYou) return ['demote'];
+  if (role === 'ceo') return ['demote', 'end'];
+  return [hasInvitePermission ? 'stop-inviting' : 'allow-inviting', 'promote', 'end'];
 }
 
 /** The "…" of one member. Radix gives the focus back to it when the menu closes. */
@@ -45,18 +47,23 @@ export function MemberMenu({ member, actions }: { member: Member; actions: Membe
           className="bg-background z-20 min-w-60 rounded-lg border p-2 shadow-lg"
         >
           {changesOf(member).map((change) => (
-            <DropdownMenu.Item
-              key={change}
-              // Not `disabled`: that would lose the keyboard focus.
-              aria-disabled={busy}
-              onSelect={(event) => {
-                if (busy) event.preventDefault();
-                else onChoose(member, change, opener.current);
-              }}
-              className="data-highlighted:bg-accent flex h-11 cursor-pointer items-center rounded-md px-3 text-[15px] outline-none aria-disabled:cursor-progress aria-disabled:opacity-60"
-            >
-              {t(`members.actions.${change}`)}
-            </DropdownMenu.Item>
+            <Fragment key={change}>
+              {change === 'end' && <DropdownMenu.Separator className="mx-1 my-1 border-t" />}
+              <DropdownMenu.Item
+                // Not `disabled`: that would lose the keyboard focus.
+                aria-disabled={busy}
+                onSelect={(event) => {
+                  if (busy) event.preventDefault();
+                  else onChoose(member, change, opener.current);
+                }}
+                className={cn(
+                  'data-highlighted:bg-accent flex h-11 cursor-pointer items-center rounded-md px-3 text-[15px] outline-none aria-disabled:cursor-progress aria-disabled:opacity-60',
+                  change === 'end' && 'text-destructive',
+                )}
+              >
+                {t(`members.actions.${change}`)}
+              </DropdownMenu.Item>
+            </Fragment>
           ))}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>

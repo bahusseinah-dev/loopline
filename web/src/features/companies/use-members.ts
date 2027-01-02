@@ -16,7 +16,7 @@ export function useMembers(companyId: string) {
 }
 
 /** As in the address of the request. */
-export type MemberChange = 'allow-inviting' | 'stop-inviting' | 'promote' | 'demote';
+export type MemberChange = 'allow-inviting' | 'stop-inviting' | 'promote' | 'demote' | 'end';
 
 type Change = { userId: string; membershipId: string; change: MemberChange };
 

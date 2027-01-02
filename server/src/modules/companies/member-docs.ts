@@ -193,4 +193,39 @@ export const memberDocs: RouteDoc[] = [
     ],
     next: '`GET /api/members` shows the new role.',
   },
+  {
+    method: 'post',
+    path: '/api/members/:id/end',
+    params,
+    tag: 'Members',
+    summary: 'End the membership of a person',
+    description:
+      'The person cannot open the company any more, from their next request on. They keep their account and their other companies, and are in `former` of `GET /api/members` from now on. To come back they need a new invitation, and get a new membership without their old permission and teams.\n\nIt also takes away their permission to invite, takes them out of their teams, and cancels the invitations for the role `ceo` that they sent and that nobody answered. Their invitations for the role `employee` stay valid, and a `ceo` can cancel them. Ask the person who presses the button first.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the person is not in the company any more',
+        text: 'The answer is an empty object.',
+        schema: changeMemberResponseSchema,
+        examples: { ended: {} },
+      },
+    ],
+    errors: [
+      ...CHANGE_ERRORS,
+      {
+        code: 'LAST_CEO',
+        why: 'It is your own membership, and you are the only `ceo`. A company needs one.',
+        todo: 'Say that somebody else has to become a `ceo` first.',
+      },
+      {
+        code: 'STALE_STATE',
+        why: 'The person is not in the company any more. Maybe another `ceo` was faster.',
+        todo: 'Load `GET /api/members` again.',
+      },
+      SERVER_FAILED,
+    ],
+    next: '`GET /api/members` shows the person in `former`.',
+  },
 ];

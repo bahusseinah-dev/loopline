@@ -40,7 +40,7 @@ Only a CEO can do this. A company can have more than one CEO.
 2. Choose "Make CEO".
 3. Read the question, and press "Make CEO".
 
-The person can now do everything that you can, and can also change your role. If you had allowed them to invite people, this ends, because a CEO can always invite.
+The person can now do everything that you can, and can also change your role or end your membership. If you had allowed them to invite people, this ends, because a CEO can always invite.
 
 ## Change a CEO to employee
 
@@ -55,6 +55,24 @@ The person can now do everything that you can, and can also change your role. If
 **To hand over the company**, make somebody else a CEO first. Then change yourself to employee. Only another CEO can make you a CEO again.
 
 "You are the only CEO": a company always needs one. Make somebody else a CEO first.
+
+## End a membership
+
+Only a CEO can do this, for example when somebody does not work with you any more.
+
+1. Press "…" beside the person.
+2. Choose "End membership".
+3. Read the question, and press "End membership".
+
+What happens:
+
+- The person cannot open the company any more. If a page was open, it closes the next time they press something or come back to it.
+- They leave all their teams in the company, and lose the permission to invite.
+- Their Loopline account and their other companies do not change.
+- Pending invitations that they sent for the role "CEO" are cancelled.
+- Invitations that they sent for the role "Employee" stay valid. Look at them in "Invitations", and cancel those that you do not want.
+
+To come back, the person needs a new invitation. Their old permission and teams do not return.
 
 ## Former members
 

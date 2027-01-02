@@ -10,6 +10,10 @@ export type ActivityAction =
   | 'invitation_accepted'
   | 'invitation_declined'
   | 'team_member_added'
+  | 'team_member_removed'
+  | 'scrum_master_changed'
+  | 'membership_ended'
+  | 'membership_left'
   | 'member_promoted'
   | 'member_demoted'
   | 'permission_granted'
@@ -32,7 +36,7 @@ export async function insertActivity(
      */
     actorId: string | null;
     action: ActivityAction;
-    targetType: 'invitation' | 'membership';
+    targetType: 'invitation' | 'membership' | 'team';
     targetId: string;
     /** When it is about a team, so that its Scrum Master can see it (D92). */
     teamId: string | null;

@@ -18,11 +18,21 @@ import { useChangeMember, useMembers, type MemberChange } from './use-members.ts
 
 /** What the last change did. */
 type Result =
-  | { kind: 'allowed' | 'stopped' | 'alreadyAllowed' | 'promoted' | 'demoted'; name: string }
+  | {
+      kind: 'allowed' | 'stopped' | 'alreadyAllowed' | 'promoted' | 'demoted' | 'ended';
+      name: string;
+    }
   | { kind: 'changed' | 'notCeo' | 'demotedYourself' }
   | { kind: 'error'; error: Error };
 
-const DONE: Result['kind'][] = ['allowed', 'stopped', 'promoted', 'demoted', 'demotedYourself'];
+const DONE: Result['kind'][] = [
+  'allowed',
+  'stopped',
+  'promoted',
+  'demoted',
+  'demotedYourself',
+  'ended',
+];
 const isDone = ({ kind }: Result) => DONE.includes(kind);
 
 function doneText({ name, isYou }: Member, change: MemberChange): Result {
@@ -35,6 +45,8 @@ function doneText({ name, isYou }: Member, change: MemberChange): Result {
       return { kind: 'promoted', name };
     case 'demote':
       return isYou ? { kind: 'demotedYourself' } : { kind: 'demoted', name };
+    case 'end':
+      return { kind: 'ended', name };
   }
 }
 

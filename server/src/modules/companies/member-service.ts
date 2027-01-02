@@ -16,7 +16,10 @@ import {
   findMemberships,
   insertInviteGrant,
   isMembership,
+  leaveTeams,
+  revokeAllGrants,
   revokeInviteGrant,
+  saveMembershipEnd,
   saveRole,
   type MembershipRow,
 } from './member-repository.ts';
@@ -38,6 +41,11 @@ export type MemberService = {
    * FORBIDDEN, STALE_STATE or LAST_CEO.
    */
   changeRole: (requested: Membership, targetId: string, role: Membership['role']) => Promise<void>;
+  /**
+   * Ends the membership of somebody, by a CEO (UC15). About themselves it is leaving (D193). Throws
+   * NOT_FOUND, FORBIDDEN, STALE_STATE or LAST_CEO.
+   */
+  endMembership: (requested: Membership, targetId: string) => Promise<void>;
 };
 
 const isActive = ({ endedAt }: MembershipRow) => endedAt === null;
@@ -116,6 +124,56 @@ async function cancelCeoInvitations(
     });
   }
 }
+
+/**
+ * Ends a membership with everything that belongs to it (UC12, UC15). The account and the other
+ * companies of the person are not touched. Tasks, requests and projects come with their tables.
+ * Call it with the company and the membership locked.
+ */
+async function finishMembership(
+  tx: Tx,
+  target: Membership,
+  { actorId, now }: Pick<MemberChange, 'actorId' | 'now'>,
+): Promise<void> {
+  await requireAnotherCeo(tx, target);
+  const { tenantId, id: membershipId } = target;
+  const log = (activity: Pick<Parameters<typeof insertActivity>[1], LoggedField>) =>
+    insertActivity(tx, { tenantId, actorId, createdAt: now, ...activity });
+  const ofPerson = { targetType: 'membership', targetId: membershipId } as const;
+
+  await saveMembershipEnd(tx, { tenantId, membershipId, endedAt: now });
+  await log({
+    ...ofPerson,
+    // Nobody ends their own membership: they leave, whatever the request was (D193).
+    action: actorId === membershipId ? 'membership_left' : 'membership_ended',
+    teamId: null,
+    details: { role: target.role },
+  });
+
+  const revokedBy = actorId;
+  const grants = await revokeAllGrants(tx, { tenantId, membershipId, revokedBy, revokedAt: now });
+  for (const { permission, teamId } of grants) {
+    await log({ ...ofPerson, action: 'permission_revoked', teamId, details: { permission } });
+  }
+
+  // One row per team, because a Scrum Master sees only the rows of their team (D194).
+  for (const { teamId, role } of await leaveTeams(tx, { tenantId, membershipId, leftAt: now })) {
+    await log({ ...ofPerson, action: 'team_member_removed', teamId, details: { role } });
+    if (role !== 'scrum_master') continue;
+    await log({
+      action: 'scrum_master_changed',
+      targetType: 'team',
+      targetId: teamId,
+      teamId,
+      // Nobody has the post now, so a CEO does the work (G5).
+      details: { from: membershipId, to: null },
+    });
+  }
+
+  await cancelCeoInvitations(tx, { tenantId, membershipId, actorId, now });
+}
+
+type LoggedField = 'action' | 'targetType' | 'targetId' | 'teamId' | 'details';
 
 export function createMemberService(options: {
   db: Db;
@@ -221,6 +279,13 @@ export function createMemberService(options: {
           // Otherwise it would come back by itself with a later demotion (D162).
           await takePermission(tx, { tenantId, membershipId, actorId, now });
         }
+      });
+    },
+
+    endMembership: async (requested, targetId) => {
+      await changeMember(requested, targetId, async (tx, { target, actorId, now }) => {
+        if (target === undefined) throw new AppError('STALE_STATE');
+        await finishMembership(tx, target, { actorId, now });
       });
     },
   };

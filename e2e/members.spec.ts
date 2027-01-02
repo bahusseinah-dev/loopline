@@ -226,3 +226,86 @@ for (const text of ROLES) {
     });
   });
 }
+
+const ENDINGS = [
+  {
+    ...ARABIC,
+    actions: 'إجراءات Omar',
+    end: 'إنهاء العضوية',
+    ended: 'انتهت عضوية Omar.',
+    staysValid: 'تبقى الدعوات التي أرسلها هذا الشخص بدور موظف صالحة',
+    allow: 'السماح بدعوة أشخاص',
+    former: 'أعضاء سابقون',
+    members: 'الأعضاء',
+    notAMember: 'لست عضوًا في هذه الشركة',
+    goHome: 'الانتقال إلى صفحتي الرئيسية',
+  },
+  {
+    ...ENGLISH,
+    actions: 'Actions for Omar',
+    end: 'End membership',
+    ended: "Omar's membership has ended.",
+    staysValid: 'Employee invitations they sent stay valid.',
+    allow: 'Allow inviting people',
+    former: 'Former members',
+    members: 'Members',
+    notAMember: 'You are not a member of this company',
+    goHome: 'Go to my home page',
+  },
+];
+
+for (const text of ENDINGS) {
+  test.describe(`ending a membership, ${text.locale}`, () => {
+    test.use({ locale: text.locale });
+
+    test('Omar loses the access with his page open, and comes back with a new invitation', async ({
+      page: omar,
+      browser,
+    }) => {
+      const { page: sara, invite, companyId } = await openCompany(browser, text);
+      const email = await signUp(omar, 'Omar', text);
+      await invite({ email });
+      await omar.goto((await readInvitationLink(email, 2)).link);
+      await press(omar, text.accept);
+      await expect(omar).toHaveURL('/profile');
+      for (const person of [omar, sara]) {
+        if (person === sara) await sara.goto('/profile');
+        await person.getByRole('checkbox', { name: 'Backend' }).check();
+        await press(person, text.continue);
+        await heading(person, text.welcome);
+      }
+      await sara.setViewportSize({ width: 390, height: 844 });
+      await sara.goto(`/companies/${companyId}/members`);
+      const choose = async (item: string) => {
+        await press(sara, text.actions);
+        await sara.getByRole('menuitem', { name: item }).click();
+      };
+      await choose(text.allow);
+      await expect(sara.getByRole('status')).toContainText('Omar');
+
+      await choose(text.end);
+      const question = sara.getByRole('alertdialog');
+      await expect(question).toContainText(text.staysValid);
+      expect(
+        await sara.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
+      ).toBe(true);
+      await question.getByRole('button', { name: text.end }).click();
+      await expect(sara.locator(':focus')).toContainText(text.ended);
+      await expect(sara.getByRole('list', { name: text.former })).toContainText(email);
+
+      // Omar's page was open all the time. His next click asks the server.
+      await omar.getByRole('navigation').getByRole('link', { name: text.members }).click();
+      await heading(omar, text.notAMember);
+      await press(omar, text.goHome);
+      await expect(omar).toHaveURL('/start');
+
+      await invite({ email });
+      await omar.goto((await readInvitationLink(email, 3)).link);
+      await press(omar, text.accept);
+      await heading(omar, text.welcome);
+      await sara.reload();
+      await expect(sara.getByRole('list', { name: text.members })).toContainText(email);
+      await expect(sara.getByText(text.former)).toHaveCount(0);
+    });
+  });
+}

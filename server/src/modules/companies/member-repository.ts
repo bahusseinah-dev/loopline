@@ -4,6 +4,7 @@ import type { Db, Tx } from '../../db/client.ts';
 import {
   memberships,
   permissionGrants,
+  teamMembers,
   users,
   userSpecialties,
   type TenantId,
@@ -103,6 +104,57 @@ export async function saveRole(
     .update(memberships)
     .set({ role })
     .where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId)));
+}
+
+/** The row stays, and the person keeps their account (S2.6). */
+export async function saveMembershipEnd(
+  tx: Tx,
+  { tenantId, membershipId, endedAt }: { tenantId: TenantId; membershipId: string; endedAt: Date },
+): Promise<void> {
+  await tx
+    .update(memberships)
+    .set({ endedAt })
+    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId)));
+}
+
+/** Out of every team they are in now. Returns what they were in each one. */
+export async function leaveTeams(
+  tx: Tx,
+  { tenantId, membershipId, leftAt }: { tenantId: TenantId; membershipId: string; leftAt: Date },
+): Promise<{ teamId: string; role: 'scrum_master' | 'developer' }[]> {
+  return tx
+    .update(teamMembers)
+    .set({ leftAt })
+    .where(
+      and(
+        eq(teamMembers.tenantId, tenantId),
+        eq(teamMembers.membershipId, membershipId),
+        isNull(teamMembers.leftAt),
+      ),
+    )
+    .returning({ teamId: teamMembers.teamId, role: teamMembers.role });
+}
+
+/** Every permission that is active, also those in one team. Returns what was taken away. */
+export async function revokeAllGrants(
+  tx: Tx,
+  {
+    tenantId,
+    membershipId,
+    ...values
+  }: { tenantId: TenantId; membershipId: string; revokedBy: string; revokedAt: Date },
+): Promise<Pick<typeof permissionGrants.$inferSelect, 'permission' | 'teamId'>[]> {
+  return tx
+    .update(permissionGrants)
+    .set(values)
+    .where(
+      and(
+        eq(permissionGrants.tenantId, tenantId),
+        eq(permissionGrants.membershipId, membershipId),
+        isNull(permissionGrants.revokedAt),
+      ),
+    )
+    .returning({ permission: permissionGrants.permission, teamId: permissionGrants.teamId });
 }
 
 export async function insertInviteGrant(

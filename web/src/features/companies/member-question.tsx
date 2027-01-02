@@ -3,12 +3,13 @@ import { Trans, useTranslation } from 'react-i18next';
 import { ConfirmDialog } from '@/components/confirm-dialog.tsx';
 import { ErrorBox } from '@/components/error-box.tsx';
 import { errorText } from '@/lib/error-text.ts';
+import { ConsequenceList } from './consequence-list.tsx';
 
 /** What a CEO is asked about before it happens. The permission to invite has no question (D190). */
-export type Question = { member: Member; change: 'promote' | 'demote' };
+export type Question = { member: Member; change: 'promote' | 'demote' | 'end' };
 
 export const hasQuestion = (change: string): change is Question['change'] =>
-  change === 'promote' || change === 'demote';
+  change === 'promote' || change === 'demote' || change === 'end';
 
 /** Texts of their own for yourself: nobody is "this person" to themselves. */
 const kindOf = ({ member, change }: Question) =>
@@ -43,24 +44,42 @@ export function MemberQuestion(props: {
           />
         )
       }
-      text={
-        kind && (
-          <>
-            <p>{t(`members.question.${kind}.text`)}</p>
-            {kind !== 'promote' && (
-              <p className="mt-3">
-                {t(`members.question.ceoInvitations.${question.member.isYou ? 'yours' : 'theirs'}`)}
-              </p>
-            )}
-          </>
-        )
-      }
+      text={question && <Consequences question={question} />}
       error={error && <ErrorBox>{errorText(tCommon, error)}</ErrorBox>}
       back={t('members.question.back')}
       confirm={kind && t(pending ? 'members.saving' : `members.question.${kind}.confirm`)}
       confirmVariant={kind === 'promote' ? 'default' : 'destructive'}
       pending={pending}
       onConfirm={props.onConfirm}
+    />
+  );
+}
+
+function Consequences({ question }: { question: Question }) {
+  const { t } = useTranslation('companies');
+  const { role, isYou, hasInvitePermission } = question.member;
+  const kind = kindOf(question);
+  const isCeo = role === 'ceo';
+  const ceoInvitations = t(`members.question.ceoInvitations.${isYou ? 'yours' : 'theirs'}`);
+
+  if (kind !== 'end') {
+    return (
+      <>
+        <p>{t(`members.question.${kind}.text`)}</p>
+        {isCeo && <p className="mt-3">{ceoInvitations}</p>}
+      </>
+    );
+  }
+  return (
+    <ConsequenceList
+      items={[
+        t('members.question.end.access'),
+        t('members.question.end.account'),
+        isCeo && ceoInvitations,
+        // Whoever could invite may have sent one to another address of their own (D192).
+        (isCeo || hasInvitePermission) && t('members.question.end.invitations'),
+      ]}
+      after={t('members.question.end.back')}
     />
   );
 }

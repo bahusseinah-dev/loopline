@@ -136,7 +136,8 @@
       "allow-inviting": "Allow inviting people",
       "stop-inviting": "Stop allowing invitations",
       "promote": "Make CEO",
-      "demote": "Change to employee"
+      "demote": "Change to employee",
+      "end": "End membership"
     },
     "result": {
       "allowed": "<name/> can now invite people to the company as employees.",
@@ -146,7 +147,8 @@
       "notCeo": "Only a CEO can do this. The list is now up to date.",
       "promoted": "<name/> is now a CEO.",
       "demoted": "<name/> is now an employee.",
-      "demotedYourself": "You are now an employee."
+      "demotedYourself": "You are now an employee.",
+      "ended": "<name/>'s membership has ended."
     },
     "question": {
       "back": "Cancel",
@@ -164,6 +166,14 @@
         "title": "Change yourself to employee?",
         "text": "You lose your CEO rights right away. Only another CEO can give them back.",
         "confirm": "Change myself"
+      },
+      "end": {
+        "title": "End the membership of <name/>?",
+        "access": "They lose access to the company right away.",
+        "account": "Their Loopline account stays theirs, and their name stays in the list of former members.",
+        "invitations": "Employee invitations they sent stay valid. You can cancel them from Invitations.",
+        "back": "To come back, they will need a new invitation.",
+        "confirm": "End membership"
       },
       "ceoInvitations": {
         "theirs": "Pending invitations they sent for the CEO role are cancelled.",

@@ -32,5 +32,10 @@ export function createMemberRouter({ members }: { members: MemberService }): Rou
     res.json({} satisfies ChangeMemberResponse);
   });
 
+  router.post('/:id/end', async (req, res) => {
+    await members.endMembership(currentMembership(req), rowId(req.params.id));
+    res.json({} satisfies ChangeMemberResponse);
+  });
+
   return router;
 }
