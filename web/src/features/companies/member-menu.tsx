@@ -5,20 +5,25 @@ import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils.ts';
 import type { MemberChange } from './use-members.ts';
 
+/** Leaving is no change of a member: it has a request of its own (UC12). */
+export type MemberChoice = MemberChange | 'leave';
+
 /** What a CEO can do with one member. Each action comes with the story that builds it. */
 export type MemberActions = {
   /** While a change is on its way. */
   busy: boolean;
   /** `opener` is the "…" of the member, where the focus belongs afterwards. */
-  onChoose: (member: Member, change: MemberChange, opener: HTMLElement | null) => void;
+  onChoose: (member: Member, change: MemberChoice, opener: HTMLElement | null) => void;
 };
 
 /** In the order of the drawing. A CEO can always invite, so they have no permission (D162). */
-function changesOf({ role, hasInvitePermission, isYou }: Member): MemberChange[] {
-  if (isYou) return ['demote'];
+function choicesOf({ role, hasInvitePermission, isYou }: Member): MemberChoice[] {
+  if (isYou) return ['demote', 'leave'];
   if (role === 'ceo') return ['demote', 'end'];
   return [hasInvitePermission ? 'stop-inviting' : 'allow-inviting', 'promote', 'end'];
 }
+
+const isEnd = (choice: MemberChoice) => choice === 'end' || choice === 'leave';
 
 /** The "…" of one member. Radix gives the focus back to it when the menu closes. */
 export function MemberMenu({ member, actions }: { member: Member; actions: MemberActions }) {
@@ -46,9 +51,9 @@ export function MemberMenu({ member, actions }: { member: Member; actions: Membe
           collisionPadding={8}
           className="bg-background z-20 min-w-60 rounded-lg border p-2 shadow-lg"
         >
-          {changesOf(member).map((change) => (
+          {choicesOf(member).map((change) => (
             <Fragment key={change}>
-              {change === 'end' && <DropdownMenu.Separator className="mx-1 my-1 border-t" />}
+              {isEnd(change) && <DropdownMenu.Separator className="mx-1 my-1 border-t" />}
               <DropdownMenu.Item
                 // Not `disabled`: that would lose the keyboard focus.
                 aria-disabled={busy}
@@ -58,7 +63,7 @@ export function MemberMenu({ member, actions }: { member: Member; actions: Membe
                 }}
                 className={cn(
                   'data-highlighted:bg-accent flex h-11 cursor-pointer items-center rounded-md px-3 text-[15px] outline-none aria-disabled:cursor-progress aria-disabled:opacity-60',
-                  change === 'end' && 'text-destructive',
+                  isEnd(change) && 'text-destructive',
                 )}
               >
                 {t(`members.actions.${change}`)}

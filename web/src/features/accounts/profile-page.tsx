@@ -1,7 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { saveProfileRequestSchema, type ProfileResponse } from '@loopline/shared';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { useTranslation } from 'react-i18next';
 import { Navigate, useNavigate } from 'react-router';
@@ -40,13 +40,14 @@ export function FirstProfilePage() {
   return <ProfilePage />;
 }
 
-export function ProfilePage() {
+/** `children`: more sections, after the password. */
+export function ProfilePage({ children }: { children?: ReactNode }) {
   const { data: user } = useCurrentUser();
   // RequireUser is around this page, so there always is one.
-  return user ? <ProfileOf user={user} /> : null;
+  return user ? <ProfileOf user={user}>{children}</ProfileOf> : null;
 }
 
-function ProfileOf({ user }: { user: User }) {
+function ProfileOf({ user, children }: { user: User; children: ReactNode }) {
   const { t } = useTranslation(['accounts', 'common']);
   const { t: tCommon } = useTranslation();
   const { data: profile, error, isFetching, isFetchedAfterMount, refetch } = useProfile(user.id);
@@ -63,6 +64,7 @@ function ProfileOf({ user }: { user: User }) {
           <ProfileForm user={user} profile={profile} />
           {/* Not in the first step of a new user, who has just chosen a password. */}
           {profile.user.profileCompleted && <PasswordSection user={profile.user} />}
+          {children}
         </>
       ) : error && !isFetching ? (
         <div className="mt-5.5 flex flex-col items-start gap-4">

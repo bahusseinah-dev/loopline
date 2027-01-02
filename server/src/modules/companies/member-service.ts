@@ -46,6 +46,8 @@ export type MemberService = {
    * NOT_FOUND, FORBIDDEN, STALE_STATE or LAST_CEO.
    */
   endMembership: (requested: Membership, targetId: string) => Promise<void>;
+  /** Ends the own membership (UC12). Throws LAST_CEO. */
+  leaveCompany: (requested: Membership) => Promise<void>;
 };
 
 const isActive = ({ endedAt }: MembershipRow) => endedAt === null;
@@ -286,6 +288,17 @@ export function createMemberService(options: {
       await changeMember(requested, targetId, async (tx, { target, actorId, now }) => {
         if (target === undefined) throw new AppError('STALE_STATE');
         await finishMembership(tx, target, { actorId, now });
+      });
+    },
+
+    leaveCompany: async ({ id: membershipId, tenantId }) => {
+      await db.transaction(async (tx) => {
+        // The company first, as above, also for an employee: they can become a CEO meanwhile.
+        await lockCompany(tx, { tenantId });
+        const own = await lockMembership(tx, { tenantId, membershipId });
+        // A second request, or a CEO was faster.
+        if (own === undefined) throw new AppError('NOT_A_MEMBER');
+        await finishMembership(tx, own, { actorId: membershipId, now: clock() });
       });
     },
   };

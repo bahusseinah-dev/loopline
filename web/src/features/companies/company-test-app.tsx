@@ -415,6 +415,12 @@ export function createTestServer() {
       server.endMembership(person, company.id);
       return ok({});
     }
+    if (request.request === 'POST /api/company/leave') {
+      const ceos = [...company.members.values()].filter((one) => one === 'ceo');
+      if (role === 'ceo' && ceos.length === 1) return failure(409, 'LAST_CEO')();
+      server.endMembership(user, company.id);
+      return ok({});
+    }
     const own = server.invitations.filter(
       (one) => one.companyId === company.id && (role === 'ceo' || one.inviterId === user.id),
     );

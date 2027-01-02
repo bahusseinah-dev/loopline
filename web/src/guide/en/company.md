@@ -26,10 +26,11 @@ The menu beside the page shows the name of the company and its pages: "Home", "M
 - Teams and projects will appear here when they become available.
 - You can save the address of a page, or open it in another tab. It always opens the same company.
 - When you sign in again, your company opens by itself.
+- To leave the company, open "Profile" and go to the end of the page.
 
 ## "You are not a member of this company"
 
-Your membership may have ended, or the link is not correct. We show the same message in both cases, so that nobody can find out which companies use Loopline.
+A CEO may have ended your membership, or the link is not correct. We show the same message in both cases, so that nobody can find out which companies use Loopline.
 
 Press "Go to my home page". Your other company opens, or the page "How do you want to start?".
 

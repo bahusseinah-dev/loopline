@@ -309,3 +309,83 @@ for (const text of ENDINGS) {
     });
   });
 }
+
+const LEAVINGS = [
+  {
+    ...ARABIC,
+    leave: 'مغادرة الشركة',
+    lastCeo: 'أنت المدير التنفيذي الوحيد',
+    goToMembers: 'الانتقال إلى الأعضاء',
+    actions: (name: string) => `إجراءات ${name}`,
+    promote: 'ترقية إلى مدير تنفيذي',
+    confirmPromote: 'ترقية',
+    left: /^غادرت .+\.$/,
+    start: 'كيف تريد أن تبدأ؟',
+    notAMember: 'لست عضوًا في هذه الشركة',
+  },
+  {
+    ...ENGLISH,
+    leave: 'Leave the company',
+    lastCeo: 'You are the only CEO',
+    goToMembers: 'Go to members',
+    actions: (name: string) => `Actions for ${name}`,
+    promote: 'Make CEO',
+    confirmPromote: 'Make CEO',
+    left: /^You left .+\.$/,
+    start: 'How do you want to start?',
+    notAMember: 'You are not a member of this company',
+  },
+];
+
+for (const text of LEAVINGS) {
+  test.describe(`leaving, ${text.locale}`, () => {
+    test.use({ locale: text.locale });
+
+    test('the only CEO promotes Omar first, and then leaves, on a phone', async ({
+      page: omar,
+      browser,
+    }) => {
+      const { page: sara, invite, companyId } = await openCompany(browser, text);
+      const email = await signUp(omar, 'Omar', text);
+      await invite({ email });
+      await omar.goto((await readInvitationLink(email, 2)).link);
+      await press(omar, text.accept);
+      await expect(omar).toHaveURL('/profile');
+      await sara.goto('/profile');
+      await sara.getByRole('checkbox', { name: 'Backend' }).check();
+      await press(sara, text.continue);
+      await heading(sara, text.welcome);
+
+      await sara.setViewportSize({ width: 390, height: 844 });
+      await sara.goto(`/companies/${companyId}/profile`);
+      const question = sara.getByRole('alertdialog');
+      const confirm = (name: string) => question.getByRole('button', { name }).click();
+      await press(sara, text.leave);
+      await confirm(text.leave);
+      await expect(question).toContainText(text.lastCeo);
+      await confirm(text.goToMembers);
+      await expect(sara).toHaveURL(`/companies/${companyId}/members`);
+
+      await press(sara, text.actions('Omar'));
+      await sara.getByRole('menuitem', { name: text.promote }).click();
+      await confirm(text.confirmPromote);
+      await expect(question).toHaveCount(0);
+
+      await press(sara, text.actions('Sara'));
+      await sara.getByRole('menuitem', { name: text.leave }).click();
+      expect(
+        await sara.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
+      ).toBe(true);
+      await confirm(text.leave);
+      await expect(sara).toHaveURL('/start');
+      await heading(sara, text.start);
+      await expect(sara.locator(':focus')).toHaveText(text.left);
+      await sara.reload();
+      await heading(sara, text.start);
+      await expect(sara.getByText(text.left)).toHaveCount(0);
+
+      await sara.goto(`/companies/${companyId}/members`);
+      await heading(sara, text.notAMember);
+    });
+  });
+}

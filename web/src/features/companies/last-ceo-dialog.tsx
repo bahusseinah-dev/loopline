@@ -8,6 +8,8 @@ export function LastCeoDialog(props: {
   onClose: () => void;
   /** Where the focus goes when it closes. */
   onClosed: () => void;
+  /** Not on the list of members itself, where the person is already (D195). */
+  onGoToMembers?: (() => void) | undefined;
 }): ReactNode {
   const { t } = useTranslation('companies');
   return (
@@ -20,6 +22,9 @@ export function LastCeoDialog(props: {
       title={t('lastCeo.title')}
       text={t('lastCeo.text')}
       back={t('lastCeo.close')}
+      confirm={props.onGoToMembers && t('lastCeo.goToMembers')}
+      confirmVariant="default"
+      onConfirm={() => props.onGoToMembers?.()}
     />
   );
 }

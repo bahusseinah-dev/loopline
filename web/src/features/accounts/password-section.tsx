@@ -15,7 +15,7 @@ import { useNewPasswordText } from './use-new-password-text.ts';
 
 const QUIET_BUTTON = 'hover:bg-accent h-11.5 w-full border text-[15px] font-medium';
 
-/** The last part of the profile page. The fields exist only while somebody is changing it. */
+/** A part of the profile page. The fields exist only while somebody is changing it. */
 export function PasswordSection({ user }: { user: User }) {
   const { t } = useTranslation('accounts');
   const headingId = useId();

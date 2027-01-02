@@ -3,6 +3,7 @@ import { Link } from 'react-router';
 import { companyPath } from '@/features/accounts/first-page.ts';
 import { cn } from '@/lib/utils.ts';
 import { CHOICE_CLASSES, ChoiceText } from './choice-text.tsx';
+import { LeftCompanyMessage } from './left-company-message.tsx';
 import { useCompany, useCompanyId } from './use-company.ts';
 
 /** The first page of a company, until teams and projects exist (D135). */
@@ -16,6 +17,7 @@ export function WelcomePage() {
   return (
     <div className="mx-auto max-w-128 pt-4">
       <title>{`${company.name} · ${t('appName', { ns: 'common' })}`}</title>
+      <LeftCompanyMessage />
       <h1 className="text-[28px] leading-9 font-semibold wrap-anywhere">
         <Trans
           t={t}

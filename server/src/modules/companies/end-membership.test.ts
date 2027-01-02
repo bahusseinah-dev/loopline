@@ -23,7 +23,7 @@ import {
 } from './company-test-world.ts';
 import { inInviteWorld, INVITATIONS, type InviteWorld } from './invitation-test-world.ts';
 
-// Ending the membership of somebody (UC15).
+// Ending the membership of somebody (UC15), and leaving (UC12).
 
 let database: Database;
 
@@ -39,11 +39,13 @@ const codeOf = (res: Response) => errorCodeOf(res) ?? res.status;
 const codesOf = (results: PromiseSettledResult<Response>[]) =>
   results.map((one) => (one.status === 'fulfilled' ? codeOf(one.value) : String(one.reason)));
 const pathOf = (id: string) => `/api/members/${id}/end`;
+const LEAVE = '/api/company/leave';
 
 type EndWorld = InviteWorld & {
   /** A second CEO of Nasaq. */
   reem: Person;
   end: (who: Person, target: Person) => Promise<Response>;
+  leave: (who: Person) => Promise<Response>;
 };
 
 const inWorld = (run: (world: EndWorld) => Promise<void>) =>
@@ -56,6 +58,7 @@ const inWorld = (run: (world: EndWorld) => Promise<void>) =>
       reem,
       end: async (who, target) =>
         who.send('post', pathOf(await membershipOf(target)), { company: nasaq }),
+      leave: (who) => who.send('post', LEAVE, { company: nasaq }),
     });
   });
 
@@ -294,6 +297,107 @@ describe('POST /api/members/:id/end', () => {
   });
 });
 
+describe('POST /api/company/leave', () => {
+  it('is isolated', async () => {
+    await inWorld(async (world) => {
+      const { other, reem, omar, addMembership } = world;
+      // So that Lina is not the only CEO of her company, and can leave it.
+      await addMembership({ tenantId: other, userId: reem.id, role: 'ceo' });
+      await expectIsolated(database, world, {
+        method: 'post',
+        path: LEAVE,
+        ofRow: false,
+        allowed: omar,
+      });
+    });
+  });
+
+  it('an employee: the same ends as above, with the person as the actor', async () => {
+    await inWorld(async (world) => {
+      const { omar, nasaq, other, leave } = world;
+      const { first, second, membershipId } = await withEverything(world, omar);
+      await database.db.update(users).set({ lastCompanyId: nasaq }).where(eq(users.id, omar.id));
+      const account = await userRow(omar);
+      const res = await leave(omar);
+      expect([res.status, res.body]).toEqual([200, {}]);
+
+      const after = await state();
+      const ofNasaq = <Row extends { tenantId: string }>(rows: Row[]) =>
+        rows.filter(({ tenantId }) => tenantId === nasaq);
+      expect(after.memberships.find(({ id }) => id === membershipId)?.endedAt).not.toBeNull();
+      expect(ofNasaq(after.grants).map(({ revokedBy }) => revokedBy)).toEqual([
+        membershipId,
+        membershipId,
+      ]);
+      const own = after.teams.filter((one) => one.membershipId === membershipId);
+      expect(own.map(({ teamId, leftAt }) => [teamId, leftAt !== null])).toEqual([
+        [first, true],
+        [second, true],
+      ]);
+      expect(after.activity.map(({ action }) => action).toSorted()).toEqual([
+        'membership_left',
+        'permission_revoked',
+        'permission_revoked',
+        'scrum_master_changed',
+        'team_member_removed',
+        'team_member_removed',
+      ]);
+      expect(new Set(after.activity.map(({ actorId }) => actorId))).toEqual(
+        new Set([membershipId]),
+      );
+
+      // Still signed in, in the same account, and the other company opens.
+      expect(await userRow(omar)).toEqual(account);
+      const me = await omar.send('get', '/api/auth/me');
+      expect(me.body).toMatchObject({ user: { companyId: other } });
+      expect(codeOf(await leave(omar))).toBe('NOT_A_MEMBER');
+    });
+  });
+
+  it('without another company: none to open', async () => {
+    await inWorld(async ({ omar, leave }) => {
+      expect((await leave(omar)).status).toBe(200);
+      const me = await omar.send('get', '/api/auth/me');
+      expect(me.body).toMatchObject({ user: { companyId: null } });
+    });
+  });
+
+  it('a CEO: cancels what they sent for the role ceo (D173)', async () => {
+    await inWorld(async ({ reem, invite, leave }) => {
+      await invite(reem, { email: 'reem2@example.com', role: 'ceo' });
+      await invite(reem, { email: 'reem3@example.com' });
+      expect((await leave(reem)).status).toBe(200);
+      const after = await state();
+      expect(after.invitations.map(({ role, status }) => [role, status]).toSorted()).toEqual([
+        ['ceo', 'cancelled'],
+        ['employee', 'pending'],
+      ]);
+      expect(await actionsOf()).toContain('invitation_cancelled');
+    });
+  });
+
+  it('the only CEO cannot, before somebody else is one (D37)', async () => {
+    await inWorld(async ({ sara, omar, reem, nasaq, leave, membershipOf }) => {
+      expect((await leave(reem)).status).toBe(200);
+      const before = await state();
+      expect(codeOf(await leave(sara))).toBe('LAST_CEO');
+      expect(await state()).toEqual(before);
+      const promote = `/api/members/${await membershipOf(omar)}/promote`;
+      expect((await sara.send('post', promote, { company: nasaq })).status).toBe(200);
+      expect((await leave(sara)).status).toBe(200);
+    });
+  });
+
+  it('without its log row nothing is saved', async () => {
+    await inWorld(async ({ omar, leave }) => {
+      const before = await state();
+      const res = await withoutLog(database, 'membership_left', () => leave(omar));
+      expect(codeOf(res)).toBe('INTERNAL');
+      expect(await state()).toEqual(before);
+    });
+  });
+});
+
 describe('requests at the same time', () => {
   const meet = (calls: (() => Promise<Response>)[]) =>
     meetAtLock(database.pool, {
@@ -315,6 +419,34 @@ describe('requests at the same time', () => {
       expect(codes.map(String).toSorted()).toEqual(['200', 'NOT_A_MEMBER']);
       expect(await ceos(nasaq)).toHaveLength(1);
       expect(await actionsOf()).toEqual(['membership_ended']);
+    });
+  });
+
+  it('both CEOs leave: one stays', async () => {
+    await inWorld(async ({ sara, reem, nasaq, leave }) => {
+      const codes = await meet([sara, reem].map((ceo) => () => leave(ceo)));
+      expect(codes.map(String).toSorted()).toEqual(['200', 'LAST_CEO']);
+      expect(await ceos(nasaq)).toHaveLength(1);
+    });
+  });
+
+  it('one CEO leaves, the other one demotes themselves: one stays', async () => {
+    await inWorld(async ({ sara, reem, nasaq, leave, membershipOf }) => {
+      const own = await membershipOf(reem);
+      const codes = await meet([
+        () => leave(sara),
+        () => reem.send('post', `/api/members/${own}/demote`, { company: nasaq }),
+      ]);
+      expect(codes.map(String).toSorted()).toEqual(['200', 'LAST_CEO']);
+      expect(await ceos(nasaq)).toHaveLength(1);
+    });
+  });
+
+  it('leaving twice, or while a CEO removes them: once, and one log row', async () => {
+    await inWorld(async ({ sara, omar, leave, end }) => {
+      const codes = await meet([() => leave(omar), () => leave(omar), () => end(sara, omar)]);
+      expect(codes.filter((code) => code === 200)).toHaveLength(1);
+      expect(await actionsOf()).toHaveLength(1);
     });
   });
 

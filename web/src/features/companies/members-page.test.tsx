@@ -393,7 +393,7 @@ describe('promoting and demoting', () => {
     addPeople();
     const { user } = openTab(members());
     for (const [name, items] of [
-      ['Sara', ['Change to employee']],
+      ['Sara', ['Change to employee', 'Leave the company']],
       ['Omar', ['Allow inviting people', 'Make CEO', 'End membership']],
       ['Yousef', ['Stop allowing invitations', 'Make CEO', 'End membership']],
       ['Reem', ['Change to employee', 'End membership']],

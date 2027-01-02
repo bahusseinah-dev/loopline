@@ -24,6 +24,8 @@ const CHANGE_KEY = ['change-company'];
 export function useChange<Input extends { userId: string }, Answer>(
   companyId: string,
   send: (input: Input) => Promise<Answer>,
+  /** Instead of loading the company again. */
+  afterwards?: (input: Input) => Promise<void>,
 ) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -31,7 +33,8 @@ export function useChange<Input extends { userId: string }, Answer>(
     mutationKey: CHANGE_KEY,
     mutationFn: send,
     // React Query waits for both of these, so the page shows the new list and the message together.
-    onSuccess: () => loadAgain(queryClient, companyId),
+    onSuccess: (_answer, input) =>
+      afterwards ? afterwards(input) : loadAgain(queryClient, companyId),
     onError: async (error) => {
       if (hasCode(error, 'USER_CHANGED')) await loadChangedUser(queryClient);
       // The saved invitation, the new state of a row, or a permission that is gone.

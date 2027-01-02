@@ -74,6 +74,17 @@ What happens:
 
 To come back, the person needs a new invitation. Their old permission and teams do not return.
 
+## Leave the company
+
+Everybody can leave. Open "Profile" and go to "Leave the company" at the end of the page. A CEO also finds it in "…" beside their own name.
+
+1. Press "Leave the company".
+2. Read the question, and press "Leave the company".
+
+The same happens as when a CEO ends your membership. Your other company opens, or the page "How do you want to start?".
+
+"You are the only CEO": make somebody else a CEO first.
+
 ## Former members
 
 People who left the company have a part of their own below the list, with their last role and the day when their membership ended. Whoever left last comes first. Somebody who came back is only in the list above.

@@ -9,6 +9,8 @@ import { useCurrentUser } from '@/features/accounts/use-current-user.ts';
 import { errorText } from '@/lib/error-text.ts';
 import { hasCode } from './company-change.ts';
 import { LastCeoDialog } from './last-ceo-dialog.tsx';
+import { LeaveCompany } from './leave-company.tsx';
+import type { MemberChoice } from './member-menu.tsx';
 import { hasQuestion, MemberQuestion, type Question } from './member-question.tsx';
 import { FormerMemberTable, MemberTable } from './member-table.tsx';
 import { MembersFrame } from './members-frame.tsx';
@@ -67,16 +69,21 @@ function Members({ user, company }: { user: User; company: CompanyResponse }) {
   const [result, setResult] = useState<Result>();
   const [question, setQuestion] = useState<Question>();
   const [isLastCeo, setIsLastCeo] = useState(false);
+  const [isLeaving, setIsLeaving] = useState(false);
   /** The "…" that the last change came from. */
   const opener = useRef<HTMLElement>(null);
   const message = useRef<HTMLDivElement>(null);
   const titleId = useId();
   const formerId = useId();
 
-  function choose(member: Member, change: MemberChange, button: HTMLElement | null) {
+  function choose(member: Member, change: MemberChoice, button: HTMLElement | null) {
     if (isChanging()) return;
     opener.current = button;
     setResult(undefined);
+    if (change === 'leave') {
+      setIsLeaving(true);
+      return;
+    }
     if (!hasQuestion(change)) {
       send(member, change);
       return;
@@ -180,6 +187,12 @@ function Members({ user, company }: { user: User; company: CompanyResponse }) {
         onClose={() => {
           setIsLastCeo(false);
         }}
+        onClosed={giveFocusBack}
+      />
+      <LeaveCompany
+        company={company}
+        open={isLeaving}
+        onOpenChange={setIsLeaving}
         onClosed={giveFocusBack}
       />
     </MembersFrame>

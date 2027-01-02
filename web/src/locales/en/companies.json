@@ -137,7 +137,8 @@
       "stop-inviting": "Stop allowing invitations",
       "promote": "Make CEO",
       "demote": "Change to employee",
-      "end": "End membership"
+      "end": "End membership",
+      "leave": "Leave the company"
     },
     "result": {
       "allowed": "<name/> can now invite people to the company as employees.",
@@ -255,6 +256,18 @@
   "lastCeo": {
     "title": "You are the only CEO",
     "text": "A company needs at least one CEO. Make someone else a CEO first, then leave the company or change yourself to employee.",
-    "close": "Close"
+    "close": "Close",
+    "goToMembers": "Go to members"
+  },
+  "leave": {
+    "title": "Leave the company",
+    "text": "You lose access to <company/> right away. Your Loopline account stays yours.",
+    "question": {
+      "title": "Leave <company/>?",
+      "access": "You lose access to the company and its teams right away.",
+      "account": "Your Loopline account stays yours, and your name stays in the list of former members.",
+      "back": "To come back, you will need a new invitation."
+    },
+    "done": "You left <company/>."
   }
 }
