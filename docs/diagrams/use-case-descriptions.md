@@ -144,7 +144,7 @@ These apply to every use case and are not repeated below.
 | `team_created` | UC18 |
 | `team_archived` | UC20 |
 | `scrum_master_changed` | UC12, UC15, UC19, UC21 |
-| `team_member_added`, `team_member_removed` | UC09, UC21 |
+| `team_member_added`, `team_member_removed` | UC09, UC12, UC15, UC21 |
 | `project_created` | UC24 |
 | `project_lead_changed` | UC12, UC15, UC25 |
 | `project_team_changed` | UC26 |
@@ -305,9 +305,9 @@ These apply to every use case and are not repeated below.
 ### UC12 — Leave the company · مغادرة الشركة
 - **Actor:** company member, for themself
 - **Pre:** not the last active `ceo` (D37)
-- **Flow:** confirm → the same writes, logs and notifications as UC15, with action `membership_left` instead of `membership_ended`. So the pending `ceo` invitations that a leaving `ceo` sent are cancelled too (D173).
+- **Flow:** confirm → the same writes, logs and notifications as UC15, with action `membership_left` instead of `membership_ended`. So the pending `ceo` invitations that a leaving `ceo` sent are cancelled too (D173). Their other company opens, or the choice page (UC08), and says once that they left (D196).
 - **Errors:** `LAST_CEO`: promote someone else first.
-- **Refs:** S2.7, D37, D173
+- **Refs:** S2.7, D37, D173, D191, D193, D196
 
 ### UC13 — Invite a person · دعوة شخص إلى الشركة
 - **Actor:** `ceo`, or a member holding `invite_members`. External: email service
@@ -345,21 +345,22 @@ These apply to every use case and are not repeated below.
   5. Their active team memberships → set `left_at`. If they were a Scrum Master the post is now vacant (G5).
   6. Projects they lead → `lead_id` null (G5).
   7. Pending invitations with role `ceo` that they sent, expired ones too → `cancelled` (D173). Those with role `employee` stay valid.
-- **Errors:** `LAST_CEO`. `STALE_STATE`: already ended.
+- **Alt:** a `ceo` who ends their own membership leaves (UC12), and the action is `membership_left` (D193).
+- **Errors:** `NOT_FOUND`: not in this company. `LAST_CEO`: the only `ceo` ends their own membership. `STALE_STATE`: already ended.
 - **Writes:** `memberships`, `tasks`, `task_requests`, `permission_grants`, `team_members`, `projects`, `invitations`
-- **Logs:** `membership_ended`; plus `permission_revoked`, `scrum_master_changed`, `project_lead_changed` when they apply, and `invitation_cancelled` for each cancelled invitation; `change_log` field `assignee` per task and `request` per request
+- **Logs:** `membership_ended`; plus `team_member_removed` for each team (D194), `permission_revoked`, `scrum_master_changed`, `project_lead_changed` when they apply, and `invitation_cancelled` for each cancelled invitation; `change_log` field `assignee` per task and `request` per request
 - **Notifies:** `tasks_orphaned` → Scrum Master of each affected team, one notification listing the tasks
 - **Rule:** done tasks and comments keep their name, shown with a "former member" tag. Coming back later creates a new membership.
-- **Refs:** S2.6, D42, D54, D173
+- **Refs:** S2.6, D42, D54, D173, D191–D195
 
 ### UC16 — Promote or demote a CEO · ترقية مدير تنفيذي أو تنزيله
 - **Actor:** `ceo`
 - **Flow:** set the target's `memberships.role` to `ceo` or `employee`. On a promotion, also revoke their active `invite_members` grant (D162). On a demotion, also cancel the pending invitations with role `ceo` that they sent, expired ones too (D173).
 - **Alt:** transferring ownership = promote another person, then demote yourself.
-- **Errors:** `LAST_CEO`: demoting the only active `ceo`.
+- **Errors:** `NOT_FOUND`: not in this company. `LAST_CEO`: demoting the only active `ceo`. `STALE_STATE`: the target has this role already, or is no longer a member.
 - **Writes:** `memberships.role`, `permission_grants`, `invitations`
 - **Logs:** `member_promoted` or `member_demoted`; `permission_revoked` when a grant was revoked; `invitation_cancelled` for each cancelled invitation
-- **Refs:** S2.9, D37, D162, D173
+- **Refs:** S2.9, D37, D162, D173, D191, D195
 
 ### UC17 — Grant or revoke the invite permission · منح صلاحية الدعوة أو سحبها
 - **Actor:** `ceo`
