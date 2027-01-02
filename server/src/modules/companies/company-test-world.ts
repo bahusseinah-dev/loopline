@@ -131,6 +131,27 @@ export function errorCodeOf(res: Response): unknown {
   return (res.body as { error?: { code?: unknown } }).error?.code;
 }
 
+/** Waits for the lock that every change of a member or an invitation takes first. */
+export const HOLD_COMPANIES = 'select 1 from companies for no key update';
+export const COMPANY_LOCK = '%from "companies"%for no key update%';
+
+/** Runs `send` while the activity log refuses every row with this action. */
+export async function withoutLog<T>(
+  { db }: Database,
+  action: string,
+  send: () => Promise<T>,
+): Promise<T> {
+  await db.execute(
+    sql`alter table activity_log add constraint no_rows
+      check (action <> ${sql.raw(`'${action}'`)}) not valid`,
+  );
+  try {
+    return await send();
+  } finally {
+    await db.execute(sql`alter table activity_log drop constraint no_rows`);
+  }
+}
+
 /**
  * Proves that nobody from outside Nasaq can use a route on it. Every route of a company needs this
  * test. `ofRow` is true when the path or body names a row of Nasaq by its id.

@@ -19,7 +19,7 @@ const params = z.object({
   }),
 });
 
-/** What both changes of the permission can answer before they look at the permission itself. */
+/** What every change of a member can answer before it looks at the member. */
 const CHANGE_ERRORS: ErrorDoc[] = [
   NO_BODY,
   TOO_LARGE,
@@ -127,5 +127,70 @@ export const memberDocs: RouteDoc[] = [
       SERVER_FAILED,
     ],
     next: '`GET /api/invitations` shows a `ceo` what this person sent.',
+  },
+  {
+    method: 'post',
+    path: '/api/members/:id/promote',
+    params,
+    tag: 'Members',
+    summary: 'Make an employee a CEO',
+    description:
+      'From their next request on, this person can do everything that a `ceo` can, also change or remove you. A company can have more than one `ceo`.\n\nIt ends the permission to invite, because a `ceo` can always invite. A later `demote` does not bring that permission back.\n\nTo hand the company over: promote somebody, and then demote yourself. Ask the person first.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the employee is a CEO now',
+        text: 'The answer is an empty object.',
+        schema: changeMemberResponseSchema,
+        examples: { promoted: {} },
+      },
+    ],
+    errors: [
+      ...CHANGE_ERRORS,
+      {
+        code: 'STALE_STATE',
+        why: 'The person is a `ceo` already, or is not in the company any more.',
+        todo: 'Load `GET /api/members` again.',
+      },
+      SERVER_FAILED,
+    ],
+    next: '`GET /api/members` shows the new role.',
+  },
+  {
+    method: 'post',
+    path: '/api/members/:id/demote',
+    params,
+    tag: 'Members',
+    summary: 'Make a CEO an employee',
+    description:
+      'The person stays in the company and in their teams. From their next request on, they are an `employee`, without the permission to invite. A `ceo` can also do this to themselves.\n\nIt cancels the invitations for the role `ceo` that this person sent and that nobody answered. Their invitations for the role `employee` stay valid. Ask the person first.',
+    access: 'company',
+    cookies: 'needs `loopline_session`.',
+    answers: [
+      {
+        status: 200,
+        title: 'the CEO is an employee now',
+        text: 'The answer is an empty object. After demoting yourself, load `GET /api/company` again.',
+        schema: changeMemberResponseSchema,
+        examples: { demoted: {} },
+      },
+    ],
+    errors: [
+      ...CHANGE_ERRORS,
+      {
+        code: 'LAST_CEO',
+        why: 'You are the only `ceo`, and a company needs one.',
+        todo: 'Say that somebody else has to become a `ceo` first.',
+      },
+      {
+        code: 'STALE_STATE',
+        why: 'The person is an `employee` already, or is not in the company any more.',
+        todo: 'Load `GET /api/members` again.',
+      },
+      SERVER_FAILED,
+    ],
+    next: '`GET /api/members` shows the new role.',
   },
 ];

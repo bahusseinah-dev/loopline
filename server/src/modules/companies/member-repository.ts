@@ -76,6 +76,35 @@ export async function isMembership(
   return rows.length > 0;
 }
 
+/**
+ * How many CEOs the company has now. It stays true only while the company is locked: everybody who
+ * changes a role or a membership, or accepts an invitation, takes that lock first (D191).
+ */
+export async function countCeos(tx: Tx, { tenantId }: { tenantId: TenantId }): Promise<number> {
+  return tx.$count(
+    memberships,
+    and(
+      eq(memberships.tenantId, tenantId),
+      eq(memberships.role, 'ceo'),
+      isNull(memberships.endedAt),
+    ),
+  );
+}
+
+export async function saveRole(
+  tx: Tx,
+  {
+    tenantId,
+    membershipId,
+    role,
+  }: { tenantId: TenantId; membershipId: string; role: Membership['role'] },
+): Promise<void> {
+  await tx
+    .update(memberships)
+    .set({ role })
+    .where(and(eq(memberships.tenantId, tenantId), eq(memberships.id, membershipId)));
+}
+
 export async function insertInviteGrant(
   tx: Tx,
   grant: { tenantId: TenantId; membershipId: string; grantedBy: string; grantedAt: Date },

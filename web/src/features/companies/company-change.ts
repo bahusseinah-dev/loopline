@@ -13,6 +13,7 @@ const OLD_LIST: ErrorCode[] = [
   'EMAIL_FAILED',
   'STALE_STATE',
   'ALREADY_GRANTED',
+  'LAST_CEO',
   'NOT_FOUND',
   'FORBIDDEN',
 ];

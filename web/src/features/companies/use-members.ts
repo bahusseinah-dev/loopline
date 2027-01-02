@@ -15,16 +15,19 @@ export function useMembers(companyId: string) {
   });
 }
 
-type Change = { userId: string; membershipId: string; allow: boolean };
+/** As in the address of the request. */
+export type MemberChange = 'allow-inviting' | 'stop-inviting' | 'promote' | 'demote';
 
-/** Gives an employee the permission to invite, or takes it away. */
-export function useChangeInvitePermission(companyId: string) {
-  const change = useChange(companyId, ({ userId, membershipId, allow }: Change) =>
-    apiRequest(
-      changeMemberResponseSchema,
-      `/api/members/${membershipId}/${allow ? 'allow' : 'stop'}-inviting`,
-      { method: 'POST', userId, companyId },
-    ),
+type Change = { userId: string; membershipId: string; change: MemberChange };
+
+/** What a CEO does with one member. */
+export function useChangeMember(companyId: string) {
+  const mutation = useChange(companyId, ({ userId, membershipId, change }: Change) =>
+    apiRequest(changeMemberResponseSchema, `/api/members/${membershipId}/${change}`, {
+      method: 'POST',
+      userId,
+      companyId,
+    }),
   );
-  return { ...change, isChanging: useIsChanging() };
+  return { ...mutation, isChanging: useIsChanging() };
 }

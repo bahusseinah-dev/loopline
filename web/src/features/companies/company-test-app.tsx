@@ -379,6 +379,21 @@ export function createTestServer() {
       else company.inviters.delete(found[0]);
       return ok({});
     }
+    const [, roleId, direction] =
+      /^POST \/api\/members\/([^/]+)\/(promote|demote)$/.exec(request.request) ?? [];
+    if (roleId !== undefined) {
+      const found = [...company.members].find(([userId]) => membershipId(userId) === roleId);
+      const isFormer = company.former.some((one) => one.id === roleId);
+      if (!found && !isFormer) return failure(404, 'NOT_FOUND')();
+      if (role !== 'ceo') return failure(403, 'FORBIDDEN')();
+      const wanted = direction === 'promote' ? 'ceo' : 'employee';
+      if (!found || found[1] === wanted) return failure(409, 'STALE_STATE')();
+      const ceos = [...company.members.values()].filter((one) => one === 'ceo');
+      if (wanted === 'employee' && ceos.length === 1) return failure(409, 'LAST_CEO')();
+      company.members.set(found[0], wanted);
+      company.inviters.delete(found[0]);
+      return ok({});
+    }
     const own = server.invitations.filter(
       (one) => one.companyId === company.id && (role === 'ceo' || one.inviterId === user.id),
     );

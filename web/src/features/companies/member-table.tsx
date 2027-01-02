@@ -5,7 +5,7 @@ import { shownSpecialties } from '@/features/accounts/profile-choices.ts';
 import { firstLetter } from '@/lib/first-letter.ts';
 import { cn } from '@/lib/utils.ts';
 import { dayText } from './day-text.ts';
-import { hasActions, MemberMenu, type MemberActions } from './member-menu.tsx';
+import { MemberMenu, type MemberActions } from './member-menu.tsx';
 
 // Tables on a wide screen and cards on a narrow one. Both are in the page and CSS hides one, also
 // from a screen reader (D185).
@@ -101,7 +101,7 @@ export function MemberTable(props: {
             </td>
             {actions && (
               <td className="px-4.5">
-                {hasActions(member) && <MemberMenu member={member} actions={actions} />}
+                <MemberMenu member={member} actions={actions} />
               </td>
             )}
           </tr>
@@ -112,7 +112,7 @@ export function MemberTable(props: {
           <li key={member.id} className={CARD}>
             <div className="flex items-start justify-between gap-2">
               <Person person={member} isYou={member.isYou} />
-              {actions && hasActions(member) && <MemberMenu member={member} actions={actions} />}
+              {actions && <MemberMenu member={member} actions={actions} />}
             </div>
             <p className="mt-2.5 flex flex-wrap gap-2">
               <RoleChip role={member.role} />

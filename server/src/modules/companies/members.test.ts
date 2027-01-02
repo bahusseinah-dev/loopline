@@ -12,7 +12,13 @@ import {
   userSpecialties,
 } from '../../db/schema.ts';
 import { meetAtLock, openTestDatabase } from '../../db/test-database.ts';
-import { errorCodeOf, expectIsolated, type Person } from './company-test-world.ts';
+import {
+  COMPANY_LOCK,
+  errorCodeOf,
+  expectIsolated,
+  HOLD_COMPANIES,
+  type Person,
+} from './company-test-world.ts';
 import { inInviteWorld, INVITATIONS, type InviteWorld } from './invitation-test-world.ts';
 
 const MEMBERS = '/api/members';
@@ -187,10 +193,6 @@ type Change = 'allow-inviting' | 'stop-inviting';
 const CHANGES: Change[] = ['allow-inviting', 'stop-inviting'];
 const pathOf = (change: Change, id: string) => `${MEMBERS}/${id}/${change}`;
 const codeOf = (res: Response) => errorCodeOf(res) ?? res.status;
-
-/** Waits for the lock that every change takes first. */
-const HOLD_COMPANIES = 'select 1 from companies for no key update';
-const COMPANY_LOCK = '%from "companies"%for no key update%';
 
 /** What a refused request must leave as it was. */
 const state = async () => ({

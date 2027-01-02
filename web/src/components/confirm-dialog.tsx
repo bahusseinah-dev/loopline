@@ -2,7 +2,10 @@ import { AlertDialog } from 'radix-ui';
 import type { ReactNode } from 'react';
 import { Button } from './ui/button.tsx';
 
-/** Asks before something that cannot be undone. It stays open until the answer is here. */
+/**
+ * Asks before something that is hard to undo. It stays open until the answer is here. Without
+ * `confirm` it only says something, and has one button.
+ */
 export function ConfirmDialog(props: {
   open: boolean;
   /** Not called while `pending`. */
@@ -11,15 +14,18 @@ export function ConfirmDialog(props: {
   trigger?: ReactNode;
   /** Without a `trigger`: where the focus goes when it closes. */
   onClosed?: () => void;
-  title: string;
+  title: ReactNode;
+  /** More than one paragraph, or a list, is fine. */
   text: ReactNode;
   error?: ReactNode;
   back: string;
-  confirm: string;
-  pending: boolean;
-  onConfirm: () => void;
+  confirm?: string | undefined;
+  /** Blue for something that takes nothing away. */
+  confirmVariant?: 'default' | 'destructive';
+  pending?: boolean;
+  onConfirm?: () => void;
 }) {
-  const { trigger, onClosed, pending } = props;
+  const { trigger, onClosed, pending = false, confirm, confirmVariant = 'destructive' } = props;
 
   return (
     <AlertDialog.Root
@@ -42,8 +48,9 @@ export function ConfirmDialog(props: {
         >
           <div className="bg-background m-auto w-full max-w-120 rounded-lg p-6">
             <AlertDialog.Title className="text-xl/7 font-semibold">{props.title}</AlertDialog.Title>
-            <AlertDialog.Description className="mt-4 leading-6.5 wrap-anywhere">
-              {props.text}
+            {/* Not its own <p>, which cannot hold a list. */}
+            <AlertDialog.Description asChild>
+              <div className="mt-4 leading-6.5 wrap-anywhere">{props.text}</div>
             </AlertDialog.Description>
             {props.error && <div className="mt-4">{props.error}</div>}
             <div className="mt-5.5 flex flex-wrap justify-end gap-2.5">
@@ -54,15 +61,17 @@ export function ConfirmDialog(props: {
                 </Button>
               </AlertDialog.Cancel>
               {/* Not AlertDialog.Action, which closes the window before the answer is here. */}
-              <Button
-                size="lg"
-                variant="destructive"
-                aria-disabled={pending}
-                onClick={props.onConfirm}
-                className="aria-disabled:cursor-progress"
-              >
-                <span aria-live="polite">{props.confirm}</span>
-              </Button>
+              {confirm !== undefined && (
+                <Button
+                  size="lg"
+                  variant={confirmVariant}
+                  aria-disabled={pending}
+                  onClick={props.onConfirm}
+                  className="aria-disabled:cursor-progress"
+                >
+                  <span aria-live="polite">{confirm}</span>
+                </Button>
+              )}
             </div>
           </div>
         </AlertDialog.Content>

@@ -1,4 +1,4 @@
-import { and, desc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNull, sql } from 'drizzle-orm';
 import type { Db, Tx } from '../../db/client.ts';
 import {
   companies,
@@ -150,6 +150,26 @@ export async function lockPendingInvitation(
     )
     .for('update');
   return invitation;
+}
+
+/** The pending invitations for the role `ceo` that one member sent, also the expired ones. */
+export async function lockPendingCeoInvitations(
+  tx: Tx,
+  { tenantId, invitedBy }: { tenantId: TenantId; invitedBy: string },
+): Promise<{ id: string; email: string; teamId: string | null }[]> {
+  return tx
+    .select({ id: invitations.id, email: invitations.email, teamId: invitations.teamId })
+    .from(invitations)
+    .where(
+      and(
+        eq(invitations.tenantId, tenantId),
+        eq(invitations.invitedBy, invitedBy),
+        eq(invitations.role, 'ceo'),
+        eq(invitations.status, 'pending'),
+      ),
+    )
+    .orderBy(asc(invitations.id))
+    .for('update');
 }
 
 export type InvitationValues = {

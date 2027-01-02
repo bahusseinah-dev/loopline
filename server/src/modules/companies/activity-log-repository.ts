@@ -10,6 +10,8 @@ export type ActivityAction =
   | 'invitation_accepted'
   | 'invitation_declined'
   | 'team_member_added'
+  | 'member_promoted'
+  | 'member_demoted'
   | 'permission_granted'
   | 'permission_revoked';
 

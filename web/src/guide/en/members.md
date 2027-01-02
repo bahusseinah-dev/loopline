@@ -28,9 +28,33 @@ The employee can now invite others with the role "Employee", and sees the invita
 
 To take it back, choose "Stop allowing invitations" in the same place. From then on the employee cannot invite anybody. Invitations already sent stay valid, and a CEO can cancel them in "Invitations".
 
-- A CEO has no "…", because a CEO can always invite.
+- A CEO does not have this choice in their "…", because a CEO can always invite.
 - "This member has changed": the person became a CEO, left, or another CEO was faster. The list is up to date now, so look at it again.
 - "Only a CEO can do this": you are an employee now.
+
+## Make an employee a CEO
+
+Only a CEO can do this. A company can have more than one CEO.
+
+1. Press "…" beside the employee.
+2. Choose "Make CEO".
+3. Read the question, and press "Make CEO".
+
+The person can now do everything that you can, and can also change your role. If you had allowed them to invite people, this ends, because a CEO can always invite.
+
+## Change a CEO to employee
+
+1. Press "…" beside the CEO. It can also be you.
+2. Choose "Change to employee".
+3. Read the question, and confirm.
+
+- The person stays in the company and in their teams. It works at once.
+- They cannot invite people any more. A CEO can allow it again with "Allow inviting people".
+- Pending invitations that they sent for the role "CEO" are cancelled. Their invitations for the role "Employee" stay valid.
+
+**To hand over the company**, make somebody else a CEO first. Then change yourself to employee. Only another CEO can make you a CEO again.
+
+"You are the only CEO": a company always needs one. Make somebody else a CEO first.
 
 ## Former members
 

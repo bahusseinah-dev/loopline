@@ -136,3 +136,93 @@ test.describe('the permission to invite', () => {
     await expect(visitor.getByText(ENGLISH.box)).toBeVisible();
   });
 });
+
+const ROLES = [
+  {
+    ...ARABIC,
+    members: 'الأعضاء',
+    actions: (name: string) => `إجراءات ${name}`,
+    promote: 'ترقية إلى مدير تنفيذي',
+    promoteHim: 'ترقية',
+    promoted: 'أصبح دور Omar الآن: مدير تنفيذي.',
+    demote: 'تنزيل إلى موظف',
+    demoteMe: 'تنزيل نفسي',
+    demotedMe: 'دورك الآن: موظف.',
+    onlyCeo: 'أنت المدير التنفيذي الوحيد',
+    close: 'إغلاق',
+    cancelledLink: 'أُلغيت هذه الدعوة',
+  },
+  {
+    ...ENGLISH,
+    members: 'Members',
+    actions: (name: string) => `Actions for ${name}`,
+    promote: 'Make CEO',
+    promoteHim: 'Make CEO',
+    promoted: 'Omar is now a CEO.',
+    demote: 'Change to employee',
+    demoteMe: 'Change myself',
+    demotedMe: 'You are now an employee.',
+    onlyCeo: 'You are the only CEO',
+    close: 'Close',
+    cancelledLink: 'This invitation was cancelled',
+  },
+];
+
+for (const text of ROLES) {
+  test.describe(`handing over a company, ${text.locale}`, () => {
+    test.use({ locale: text.locale });
+
+    test('promote Omar, then demote yourself, on a phone too', async ({ page: omar, browser }) => {
+      const { page: sara, invite, companyId } = await openCompany(browser, text);
+      const email = await signUp(omar, 'Omar', text);
+      await invite({ email });
+      await omar.goto((await readInvitationLink(email, 2)).link);
+      await press(omar, text.accept);
+      await expect(omar).toHaveURL('/profile');
+      await omar.getByRole('checkbox', { name: 'Backend' }).check();
+      await press(omar, text.continue);
+      await heading(omar, text.welcome);
+      const second = newEmailAddress();
+      await invite({ email: second, role: 'ceo' });
+      const { link } = await readInvitationLink(second);
+
+      await sara.goto('/profile');
+      await sara.getByRole('checkbox', { name: 'Backend' }).check();
+      await press(sara, text.continue);
+      await heading(sara, text.welcome);
+      await sara.setViewportSize({ width: 390, height: 844 });
+      await sara.goto(`/companies/${companyId}/members`);
+      const question = sara.getByRole('alertdialog');
+      const choose = async (name: string, item: string, answer: string) => {
+        await press(sara, text.actions(name));
+        await sara.getByRole('menuitem', { name: item }).click();
+        await expect(question.getByRole('button').first()).toBeFocused();
+        expect(
+          await sara.evaluate<boolean>('document.documentElement.scrollWidth <= innerWidth'),
+        ).toBe(true);
+        await question.getByRole('button', { name: answer, exact: true }).click();
+      };
+
+      await choose('Sara', text.demote, text.demoteMe);
+      await expect(question).toContainText(text.onlyCeo);
+      await expect(question.getByRole('button', { name: text.close })).toBeFocused();
+      await press(sara, text.close);
+      await expect(sara.getByRole('button', { name: text.actions('Sara') })).toBeFocused();
+
+      await choose('Omar', text.promote, text.promoteHim);
+      await expect(sara.getByText(text.promoted)).toBeVisible();
+      await expect(sara.getByRole('button', { name: text.actions('Omar') })).toBeFocused();
+
+      await choose('Sara', text.demote, text.demoteMe);
+      await expect(sara.locator(':focus')).toContainText(text.demotedMe);
+      await expect(sara.getByRole('button', { name: text.actions('Omar') })).toHaveCount(0);
+
+      // What Sara sent for the role of a CEO is over, and Omar can do everything now.
+      const visitor = await (await browser.newContext({ locale: text.locale })).newPage();
+      await visitor.goto(link);
+      await heading(visitor, text.cancelledLink);
+      await omar.goto(`/companies/${companyId}/members`);
+      await expect(omar.getByRole('button', { name: text.actions('Sara') })).toBeVisible();
+    });
+  });
+}
