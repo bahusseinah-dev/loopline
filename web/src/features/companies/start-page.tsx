@@ -12,6 +12,7 @@ import { errorText } from '@/lib/error-text.ts';
 import { cn } from '@/lib/utils.ts';
 import { daysLeft } from './calendar-days.ts';
 import { CHOICE_CLASSES, ChoiceText } from './choice-text.tsx';
+import { LeftCompanyMessage } from './left-company-message.tsx';
 import { useReceivedInvitations } from './use-received-invitations.ts';
 
 /** The choice of somebody without a company (UC08). */
@@ -37,6 +38,7 @@ function Choice({ user }: { user: User }) {
   return (
     <div className="mx-auto max-w-128 pt-4">
       <title>{`${title} · ${t('appName', { ns: 'common' })}`}</title>
+      <LeftCompanyMessage />
       <h1 className="text-[28px] leading-9 font-semibold">{title}</h1>
 
       {/* Creating a company still works, so the page stays. */}

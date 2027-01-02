@@ -240,12 +240,16 @@ describe('PostgreSQL accepts', () => {
     ['invitations', 'status', ['pending', 'accepted', 'declined', 'cancelled']],
     ['teams', 'task_limit', [1, null]],
   ])('%s.%s: every value of the ERD', async (table, column, values) => {
-    for (const value of values) {
-      await inRollback(async (tx, refs) => {
+    // One transaction for all values: each one waits for the lock that the test files share.
+    await inRollback(async (tx, refs) => {
+      for (const value of values) {
         const row = rowOf(table, refs, { [column]: value });
+        await tx.execute(sql`savepoint before_value`);
         expect((await tx.execute(insertRow(table, row))).rowCount).toBe(1);
-      });
-    }
+        // Without the row of this value, the next one breaks no unique index.
+        await tx.execute(sql`rollback to savepoint before_value`);
+      }
+    });
   });
 
   it('the name of an archived team, and the same name in another company', async () => {

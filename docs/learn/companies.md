@@ -32,10 +32,11 @@
 |---|---|---|
 | `POST /api/companies` | ينشئ شركة | لا، المستخدم فقط |
 | `GET /api/company` | يعيد اسم الشركة الحالية، ودور المستخدم فيها، وهل يستطيع أن يدعو | نعم |
+| `POST /api/company/leave` | يغادر المستخدم الشركة الحالية. شرحه في [`members.md`](members.md) | نعم |
 
 الفرق في حرف واحد، وله معنى: `companies` عمل يقوم به شخص من خارج أي شركة، و`company` هي الشركة التي يعمل فيها الآن.
 
-> **الوضع الآن:** في الشركة صفحة الترحيب والملف الشخصي، وصفحتا الدعوات لمن يستطيع أن يدعو. الدعوات لها ملف خاص: [`invitations.md`](invitations.md). والكود يحمي من الآن كل جدول وكل عنوان سيأتي بعدها.
+> **الوضع الآن:** في الشركة صفحة الترحيب والملف الشخصي وقائمة الأعضاء، وصفحتا الدعوات لمن يستطيع أن يدعو. الدعوات لها ملف خاص: [`invitations.md`](invitations.md)، والأعضاء أيضًا: [`members.md`](members.md). والكود يحمي من الآن كل جدول وكل عنوان سيأتي بعدها.
 
 ---
 
@@ -73,7 +74,7 @@ sequenceDiagram
 |---|---|
 | `require-membership.ts` | الفحص قبل كل عنوان يخص شركة |
 | `company-area.ts` | المكان الوحيد لعناوين الشركة، وحوله الفحصان |
-| `company-routes.ts` | العنوانان |
+| `company-routes.ts` | العناوين الثلاثة |
 | `company-service.ts` | خطوات الفحص، وخطوات إنشاء الشركة |
 | `company-repository.ts` | الاستعلامات داخل شركة واحدة |
 | `across-companies.ts` | الاستعلامات القليلة التي تعبر أكثر من شركة |
@@ -215,7 +216,7 @@ export function createRequireMembership(companies: CompanyService): RequestHandl
 
 ```ts
   const routers: Record<`/${string}`, Router> = {
-    '/company': createCompanyRouter({ companies }),
+    '/company': createCompanyRouter({ companies, members }),
     '/invitations': createInvitationRouter({ invitations }),
     '/members': createMemberRouter({ members }),
     ...testRouters,
@@ -765,7 +766,7 @@ npx vitest run --project server server/src/modules/companies/company.test.ts
 **ماذا ترى؟**
 
 - ESLint يقول: `'tenantId' is defined but never used`. هذه الطبقة الثالثة من القسم 4.5، وقد كشفت الخطأ قبل تشغيل أي شيء.
-- عشرة اختبارات تفشل، وأولها `is isolated`. وفيه: `another CEO: expected undefined to be 'NOT_A_MEMBER'`. أي أن لينا طلبت نسق، ولم يرفضها أحد.
+- أحد عشر اختبارًا تفشل، وأولها `is isolated`. وفيه: `another CEO: expected undefined to be 'NOT_A_MEMBER'`. أي أن لينا طلبت نسق، ولم يرفضها أحد.
 - TypeScript لا تقول شيئًا. الأنواع كلها صحيحة، والناقص هو الشرط. لذلك لا تكفي طبقة واحدة.
 
 **كيف تتراجع؟** هذا الأمر يعيد الملف كما كان في آخر commit، ويحذف أي تعديل فيه:

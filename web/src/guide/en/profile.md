@@ -41,6 +41,10 @@ Open "Profile" again, change what you want and press "Save". The new name appear
 
 Under the form you can also change your password.
 
+## Leave the company
+
+The last part of the page is "Leave the company". You lose access to the company right away, and your Loopline account stays yours. To come back, you need a new invitation. It is not on the page that opens before your first company.
+
 ## "Something went wrong"
 
 The connection was lost, or something went wrong on our side. What you wrote stays on the page. Check your internet connection and press the button again.

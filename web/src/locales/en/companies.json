@@ -133,15 +133,53 @@
     "saving": "Saving…",
     "actions": {
       "open": "Actions for {{name}}",
-      "allow": "Allow inviting people",
-      "stop": "Stop allowing invitations"
+      "allow-inviting": "Allow inviting people",
+      "stop-inviting": "Stop allowing invitations",
+      "promote": "Make CEO",
+      "demote": "Change to employee",
+      "end": "End membership",
+      "leave": "Leave the company"
     },
     "result": {
       "allowed": "<name/> can now invite people to the company as employees.",
       "stopped": "<name/> can no longer invite people. Invitations already sent stay valid.",
       "alreadyAllowed": "<name/> can already invite people.",
       "changed": "This member has changed. The list is now up to date.",
-      "notCeo": "Only a CEO can do this. The list is now up to date."
+      "notCeo": "Only a CEO can do this. The list is now up to date.",
+      "promoted": "<name/> is now a CEO.",
+      "demoted": "<name/> is now an employee.",
+      "demotedYourself": "You are now an employee.",
+      "ended": "<name/>'s membership has ended."
+    },
+    "question": {
+      "back": "Cancel",
+      "promote": {
+        "title": "Make <name/> a CEO?",
+        "text": "They will be able to do everything you can: invite people, end memberships, manage teams, and promote or demote others, including you.",
+        "confirm": "Make CEO"
+      },
+      "demote": {
+        "title": "Change <name/> to employee?",
+        "text": "They stay a member of the company, but can no longer manage members and teams.",
+        "confirm": "Change to employee"
+      },
+      "demoteYourself": {
+        "title": "Change yourself to employee?",
+        "text": "You lose your CEO rights right away. Only another CEO can give them back.",
+        "confirm": "Change myself"
+      },
+      "end": {
+        "title": "End the membership of <name/>?",
+        "access": "They lose access to the company right away.",
+        "account": "Their Loopline account stays theirs, and their name stays in the list of former members.",
+        "invitations": "Employee invitations they sent stay valid. You can cancel them from Invitations.",
+        "back": "To come back, they will need a new invitation.",
+        "confirm": "End membership"
+      },
+      "ceoInvitations": {
+        "theirs": "Pending invitations they sent for the CEO role are cancelled.",
+        "yours": "Pending invitations you sent for the CEO role are cancelled."
+      }
     }
   },
   "cannotInvite": {
@@ -214,5 +252,22 @@
       "cancel": "Cancel invitation",
       "cancelling": "Cancelling…"
     }
+  },
+  "lastCeo": {
+    "title": "You are the only CEO",
+    "text": "A company needs at least one CEO. Make someone else a CEO first, then leave the company or change yourself to employee.",
+    "close": "Close",
+    "goToMembers": "Go to members"
+  },
+  "leave": {
+    "title": "Leave the company",
+    "text": "You lose access to <company/> right away. Your Loopline account stays yours.",
+    "question": {
+      "title": "Leave <company/>?",
+      "access": "You lose access to the company and its teams right away.",
+      "account": "Your Loopline account stays yours, and your name stays in the list of former members.",
+      "back": "To come back, you will need a new invitation."
+    },
+    "done": "You left <company/>."
   }
 }

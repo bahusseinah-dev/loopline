@@ -4,13 +4,14 @@ import { AuthLayout } from '@/components/auth-layout.tsx';
 import { FirstPageRedirect } from '@/features/accounts/first-page-redirect.tsx';
 import { PasswordResetCodePage } from '@/features/accounts/password-reset-code-page.tsx';
 import { PasswordResetPage } from '@/features/accounts/password-reset-page.tsx';
-import { FirstProfilePage, ProfilePage } from '@/features/accounts/profile-page.tsx';
+import { FirstProfilePage } from '@/features/accounts/profile-page.tsx';
 import { RequireUser } from '@/features/accounts/require-user.tsx';
 import { SignInCodePage } from '@/features/accounts/sign-in-code-page.tsx';
 import { SignInPage } from '@/features/accounts/sign-in-page.tsx';
 import { SignUpCodePage } from '@/features/accounts/sign-up-code-page.tsx';
 import { SignUpPage } from '@/features/accounts/sign-up-page.tsx';
 import { CompanyLayout } from '@/features/companies/company-layout.tsx';
+import { CompanyProfilePage } from '@/features/companies/company-profile-page.tsx';
 import { CreateCompanyPage } from '@/features/companies/create-company-page.tsx';
 import { InvitationLinkPage } from '@/features/companies/invitation-link-page.tsx';
 import { InvitationPage } from '@/features/companies/invitation-page.tsx';
@@ -52,7 +53,7 @@ export const routes: RouteObject[] = [
   },
   companyRoutes([
     { index: true, Component: WelcomePage },
-    { path: 'profile', Component: ProfilePage },
+    { path: 'profile', Component: CompanyProfilePage },
     { path: 'members', Component: MembersPage },
     {
       // No path: only for those who may invite.

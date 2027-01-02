@@ -22,5 +22,20 @@ export function createMemberRouter({ members }: { members: MemberService }): Rou
     res.json({} satisfies ChangeMemberResponse);
   });
 
+  router.post('/:id/promote', async (req, res) => {
+    await members.changeRole(currentMembership(req), rowId(req.params.id), 'ceo');
+    res.json({} satisfies ChangeMemberResponse);
+  });
+
+  router.post('/:id/demote', async (req, res) => {
+    await members.changeRole(currentMembership(req), rowId(req.params.id), 'employee');
+    res.json({} satisfies ChangeMemberResponse);
+  });
+
+  router.post('/:id/end', async (req, res) => {
+    await members.endMembership(currentMembership(req), rowId(req.params.id));
+    res.json({} satisfies ChangeMemberResponse);
+  });
+
   return router;
 }

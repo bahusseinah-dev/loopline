@@ -1,18 +1,32 @@
-import { createCompanyRequestSchema, type CreateCompanyResponse } from '@loopline/shared';
+import {
+  createCompanyRequestSchema,
+  type ChangeMemberResponse,
+  type CreateCompanyResponse,
+} from '@loopline/shared';
 import { Router } from 'express';
 import { parseBody } from '../../parse-body.ts';
 import { createRequireUser, currentUser } from '../accounts/require-user.ts';
 import type { SessionService } from '../accounts/session-service.ts';
 import { userResponse } from '../accounts/user-response.ts';
 import type { CompanyService } from './company-service.ts';
+import type { MemberService } from './member-service.ts';
 import { currentMembership } from './require-membership.ts';
 
 /** Everything under /api/company: the current company. */
-export function createCompanyRouter({ companies }: { companies: CompanyService }): Router {
+export function createCompanyRouter(options: {
+  companies: CompanyService;
+  members: MemberService;
+}): Router {
+  const { companies, members } = options;
   const router = Router();
 
   router.get('/', async (req, res) => {
     res.json(await companies.getCompany(currentMembership(req)));
+  });
+
+  router.post('/leave', async (req, res) => {
+    await members.leaveCompany(currentMembership(req));
+    res.json({} satisfies ChangeMemberResponse);
   });
 
   return router;

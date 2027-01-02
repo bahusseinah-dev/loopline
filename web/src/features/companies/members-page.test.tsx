@@ -243,20 +243,22 @@ describe('the permission to invite', () => {
     });
     expect(server.requests(ALLOW())).toEqual([]);
     await user.keyboard('{Enter}');
-    await screen.findByRole('menuitem');
+    await screen.findByRole('menuitem', { name: 'Allow inviting people' });
     await user.keyboard('{Enter}');
     await waitFor(() => {
       expect(screen.getByRole('status').textContent).toMatch(/^Omar can now/);
     });
   });
 
-  it('only a CEO has the buttons, and only for employees', async () => {
+  it('a CEO has the button beside everybody, also beside themselves', async () => {
     addPeople();
     openTab(members());
     const names = (await table())
       .getAllByRole('button')
       .map((button) => button.getAttribute('aria-label'));
-    expect(names).toEqual(['Actions for Omar', 'Actions for Yousef', 'Actions for Lina']);
+    expect(names).toEqual(
+      ['Sara', 'Omar', 'Yousef', 'Reem', 'Lina'].map((name) => `Actions for ${name}`),
+    );
   });
 
   it.each([false, true])('an employee has no button (may invite: %s)', async (allowed) => {
@@ -276,7 +278,7 @@ describe('the permission to invite', () => {
       expect(screen.getByRole('status').textContent).toBe('Saving…');
     });
     await user.click(await dots());
-    const item = await screen.findByRole('menuitem');
+    const item = await screen.findByRole('menuitem', { name: 'Allow inviting people' });
     expect(item.getAttribute('aria-disabled')).toBe('true');
     await user.click(item);
     expect(server.requests(ALLOW())).toHaveLength(1);
@@ -307,7 +309,6 @@ describe('the permission to invite', () => {
       'the employee left',
       () => {
         server.endMembership(server.omar, nasaq);
-        server.addFormer(nasaq, 'Omar', { id: membershipId(server.omar.id) });
       },
       'This member has changed. The list is now up to date.',
       0,
@@ -364,5 +365,338 @@ describe('the permission to invite', () => {
     );
     expect(server.requests(ALLOW())[0]?.userId).toBe(server.sara.id);
     expect(await badges()).toBe(0);
+  });
+});
+
+// For every action that has a question first.
+type Tab = ReturnType<typeof openTab>['user'];
+const dots = async (name: string) =>
+  (await table()).findByRole('button', { name: `Actions for ${name}` });
+const choose = async (user: Tab, name: string, text: string) => {
+  await user.click(await dots(name));
+  await user.click(await screen.findByRole('menuitem', { name: text }));
+  return within(await screen.findByRole('alertdialog'));
+};
+const status = (text: string) =>
+  waitFor(() => {
+    expect(screen.getByRole('status').textContent).toBe(text);
+  });
+const roles = async () => (await rowsOf()).slice(1).map((cells) => cells[1]);
+const noWindow = () => {
+  expect(screen.queryByRole('alertdialog')).toBeNull();
+};
+
+describe('promoting and demoting', () => {
+  const requestOf = (change: string, user = server.omar) =>
+    `POST /api/members/${membershipId(user.id)}/${change}`;
+  it('the menu of each person', async () => {
+    addPeople();
+    const { user } = openTab(members());
+    for (const [name, items] of [
+      ['Sara', ['Change to employee', 'Leave the company']],
+      ['Omar', ['Allow inviting people', 'Make CEO', 'End membership']],
+      ['Yousef', ['Stop allowing invitations', 'Make CEO', 'End membership']],
+      ['Reem', ['Change to employee', 'End membership']],
+    ] as const) {
+      await user.click(await dots(name));
+      await screen.findByRole('menu');
+      expect(screen.getAllByRole('menuitem').map((one) => one.textContent)).toEqual(items);
+      await user.keyboard('{Escape}');
+      await waitFor(() => {
+        expect(screen.queryByRole('menu')).toBeNull();
+      });
+    }
+  });
+
+  it('promotes after a question, and the focus goes back to the button', async () => {
+    server.allowInviting(server.omar, nasaq);
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'Make CEO');
+    expect(question.getByRole('heading').textContent).toBe('Make Omar a CEO?');
+    expect(question.getByText(/^They will be able to do everything you can/)).toBeTruthy();
+    expect(question.queryByText(/Pending invitations/)).toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(question.getByRole('button', { name: 'Cancel' }));
+    });
+    expect(server.requests(requestOf('promote'))).toEqual([]);
+    await user.click(question.getByRole('button', { name: 'Make CEO' }));
+    await status('Omar is now a CEO.');
+    noWindow();
+    expect(server.requests(requestOf('promote'))).toEqual([
+      {
+        request: requestOf('promote'),
+        userId: server.sara.id,
+        companyId: nasaq,
+        body: undefined,
+      },
+    ]);
+    expect(await roles()).toEqual(['CEO', 'CEO']);
+    const button = await dots('Omar');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button);
+    });
+  });
+
+  it('demotes another CEO', async () => {
+    server.addMember(nasaq, 'Reem', 'ceo');
+    const { user } = openTab(members());
+    const question = await choose(user, 'Reem', 'Change to employee');
+    expect(question.getByRole('heading').textContent).toBe('Change Reem to employee?');
+    expect(
+      question.getByText('Pending invitations they sent for the CEO role are cancelled.'),
+    ).toBeTruthy();
+    await user.click(question.getByRole('button', { name: 'Change to employee' }));
+    await status('Reem is now an employee.');
+    expect(await roles()).toEqual(['CEO', 'Employee', 'Employee']);
+  });
+
+  it('demotes yourself: the buttons and the tabs are gone, and the focus is on the message', async () => {
+    server.addMember(nasaq, 'Reem', 'ceo');
+    const { user } = openTab(members());
+    const question = await choose(user, 'Sara', 'Change to employee');
+    expect(question.getByRole('heading').textContent).toBe('Change yourself to employee?');
+    expect(
+      question.getByText('Pending invitations you sent for the CEO role are cancelled.'),
+    ).toBeTruthy();
+    await user.click(question.getByRole('button', { name: 'Change myself' }));
+    await status('You are now an employee.');
+    await waitFor(() => {
+      expect(main().queryByRole('button')).toBeNull();
+      expect(document.activeElement?.textContent).toBe('You are now an employee.');
+    });
+    expect(main().queryByRole('link', { name: 'Invitations' })).toBeNull();
+    noWindow();
+  });
+
+  it('the only CEO: says so, and there is nothing to send again', async () => {
+    const { user } = openTab(members());
+    const question = await choose(user, 'Sara', 'Change to employee');
+    await user.click(question.getByRole('button', { name: 'Change myself' }));
+    await screen.findByRole('heading', { name: 'You are the only CEO' });
+    const only = within(screen.getByRole('alertdialog'));
+    expect(only.getByText(/^A company needs at least one CEO/)).toBeTruthy();
+    expect(only.getAllByRole('button').map((one) => one.textContent)).toEqual(['Close']);
+    // Not on this page: it is open already.
+    expect(only.queryByRole('link')).toBeNull();
+    await waitFor(() => {
+      expect(document.activeElement).toBe(only.getByRole('button', { name: 'Close' }));
+    });
+    await user.click(only.getByRole('button', { name: 'Close' }));
+    noWindow();
+    const button = await dots('Sara');
+    await waitFor(() => {
+      expect(document.activeElement).toBe(button);
+    });
+    expect(await roles()).toEqual(['CEO', 'Employee']);
+  });
+
+  it.each([
+    [
+      'Omar',
+      'ترقية إلى مدير تنفيذي',
+      'ترقية Omar إلى مدير تنفيذي؟',
+      'ترقية',
+      'أصبح دور Omar الآن: مدير تنفيذي.',
+    ],
+    [
+      'Reem',
+      'تنزيل إلى موظف',
+      'تنزيل Reem إلى موظف؟',
+      'تنزيل إلى موظف',
+      'أصبح دور Reem الآن: موظف.',
+    ],
+    ['Sara', 'تنزيل إلى موظف', 'تنزيل نفسك إلى موظف؟', 'تنزيل نفسي', 'دورك الآن: موظف.'],
+  ])('in Arabic: %s', async (name, item, heading, confirm, done) => {
+    server.addMember(nasaq, 'Reem', 'ceo');
+    const { user } = openTab(members(), { browser: 'ar' });
+    const button = (await table('الأعضاء')).getByRole('button', { name: `إجراءات ${name}` });
+    await user.click(button);
+    await user.click(await screen.findByRole('menuitem', { name: item }));
+    const question = within(await screen.findByRole('alertdialog'));
+    expect(question.getByRole('heading').textContent).toBe(heading);
+    await user.click(question.getByRole('button', { name: confirm }));
+    await status(done);
+  });
+
+  it('with the keyboard only, and Escape or Cancel changes nothing', async () => {
+    const { user } = openTab(members());
+    const button = await dots('Omar');
+    const ask = async () => {
+      button.focus();
+      await user.keyboard('{Enter}');
+      await screen.findByRole('menuitem', { name: 'Make CEO' });
+      await user.keyboard('{ArrowDown}{Enter}');
+      const cancel = await screen.findByRole('button', { name: 'Cancel' });
+      await waitFor(() => {
+        expect(document.activeElement).toBe(cancel);
+      });
+    };
+    for (const key of ['{Escape}', '{Enter}']) {
+      await ask();
+      await user.keyboard(key);
+      await waitFor(() => {
+        noWindow();
+        expect(document.activeElement).toBe(button);
+      });
+    }
+    expect(server.requests(requestOf('promote'))).toEqual([]);
+    await ask();
+    await user.keyboard('{Tab}{Enter}');
+    await status('Omar is now a CEO.');
+  });
+
+  it('while it is saved: the window stays, and nobody can send it twice', async () => {
+    const answer = held(failure(500, 'INTERNAL'));
+    server.next.set(requestOf('promote'), answer.answer);
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'Make CEO');
+    await user.click(question.getByRole('button', { name: 'Make CEO' }));
+    const saving = await question.findByRole('button', { name: 'Saving…' });
+    await user.click(saving);
+    await user.keyboard('{Escape}');
+    expect(server.requests(requestOf('promote'))).toHaveLength(1);
+    answer.release();
+    // The error is in the window, where sending again is one click.
+    expect((await question.findByRole('alert')).textContent).toBe(GENERIC);
+    await user.click(question.getByRole('button', { name: 'Make CEO' }));
+    await status('Omar is now a CEO.');
+  });
+
+  it.each<[string, () => void, string]>([
+    [
+      'another CEO was faster',
+      () => {
+        server.joinCompany(server.omar, nasaq, 'ceo');
+      },
+      'This member has changed. The list is now up to date.',
+    ],
+    [
+      'the person left',
+      () => {
+        server.endMembership(server.omar, nasaq);
+      },
+      'This member has changed. The list is now up to date.',
+    ],
+    [
+      'you are an employee now',
+      () => {
+        server.joinCompany(server.sara, nasaq, 'employee');
+      },
+      'Only a CEO can do this. The list is now up to date.',
+    ],
+  ])('%s: the window closes, and the page says so', async (_name, change, text) => {
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'Make CEO');
+    change();
+    await user.click(question.getByRole('button', { name: 'Make CEO' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(text);
+    noWindow();
+    // Never nowhere.
+    await waitFor(() => {
+      expect(document.activeElement).not.toBe(document.body);
+    });
+  });
+
+  it('you are not a member any more: the page says that', async () => {
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'Make CEO');
+    server.endMembership(server.sara, nasaq);
+    await user.click(question.getByRole('button', { name: 'Make CEO' }));
+    await title('You are not a member of this company');
+    noWindow();
+  });
+
+  it('somebody else signed in in another tab: nothing is changed in their name', async () => {
+    const reem = server.addMember(nasaq, 'Reem', 'ceo');
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'Make CEO');
+    server.signedIn = reem;
+    await user.click(question.getByRole('button', { name: 'Make CEO' }));
+    await waitFor(() => {
+      expect(screen.getByRole('alert').textContent).toContain('You are now signed in as Reem.');
+    });
+    noWindow();
+    expect(await roles()).toEqual(['CEO', 'Employee', 'CEO']);
+  });
+});
+
+describe('ending a membership', () => {
+  const END = () => `POST /api/members/${membershipId(server.omar.id)}/end`;
+  const ALWAYS = [
+    'They lose access to the company right away.',
+    'Their Loopline account stays theirs, and their name stays in the list of former members.',
+  ];
+  const CANCELLED = 'Pending invitations they sent for the CEO role are cancelled.';
+  const STAY = 'Employee invitations they sent stay valid. You can cancel them from Invitations.';
+
+  it.each<[string, string, string[]]>([
+    ['an employee', 'Omar', ALWAYS],
+    ['an employee who can invite', 'Yousef', [...ALWAYS, STAY]],
+    ['a CEO', 'Reem', [...ALWAYS, CANCELLED, STAY]],
+  ])('says what happens: %s', async (_name, name, items) => {
+    addPeople();
+    const { user } = openTab(members());
+    const question = await choose(user, name, 'End membership');
+    expect(question.getByRole('heading').textContent).toBe(`End the membership of ${name}?`);
+    expect(question.getAllByRole('listitem').map((one) => one.textContent)).toEqual(items);
+    expect(question.getByText('To come back, they will need a new invitation.')).toBeTruthy();
+  });
+
+  it('ends it: the person is a former member, and the focus is on the message', async () => {
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'End membership');
+    await user.click(question.getByRole('button', { name: 'End membership' }));
+    await status("Omar's membership has ended.");
+    noWindow();
+    expect(server.requests(END())).toEqual([
+      { request: END(), userId: server.sara.id, companyId: nasaq, body: undefined },
+    ]);
+    expect((await rowsOf()).slice(1).map((cells) => cells[0])).toEqual([
+      'SSara (you)sara@example.com',
+    ]);
+    expect((await rowsOf('Former members')).slice(1)).toEqual([
+      ['OOmaromar@example.com', 'Employee', '2 Jan 2027'],
+    ]);
+    await waitFor(() => {
+      expect(document.activeElement?.textContent).toBe("Omar's membership has ended.");
+    });
+  });
+
+  it('in Arabic, and nobody is assumed to be a man or a woman', async () => {
+    server.addMember(nasaq, 'Reem', 'ceo');
+    const { user } = openTab(members(), { browser: 'ar' });
+    await user.click((await table('الأعضاء')).getByRole('button', { name: 'إجراءات Reem' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'إنهاء العضوية' }));
+    const question = within(await screen.findByRole('alertdialog'));
+    expect(question.getByRole('heading').textContent).toBe('إنهاء عضوية Reem؟');
+    expect(question.getAllByRole('listitem').map((one) => one.textContent)).toEqual([
+      'يفقد هذا الشخص الوصول إلى الشركة فورًا.',
+      'يبقى حساب هذا الشخص في Loopline له، ويبقى اسمه في قائمة الأعضاء السابقين.',
+      'تُلغى الدعوات المعلّقة التي أرسلها هذا الشخص بدور مدير تنفيذي.',
+      'تبقى الدعوات التي أرسلها هذا الشخص بدور موظف صالحة، ويمكنك إلغاؤها من صفحة الدعوات.',
+    ]);
+    await user.click(question.getByRole('button', { name: 'إنهاء العضوية' }));
+    await status('انتهت عضوية Reem.');
+  });
+
+  it('another CEO was faster: the list is loaded again', async () => {
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'End membership');
+    server.endMembership(server.omar, nasaq);
+    await user.click(question.getByRole('button', { name: 'End membership' }));
+    expect((await screen.findByRole('alert')).textContent).toBe(
+      'This member has changed. The list is now up to date.',
+    );
+    expect(await rowsOf('Former members')).toHaveLength(2);
+  });
+
+  it('no connection: the window stays, and trying again works', async () => {
+    server.next.set(END(), offline);
+    const { user } = openTab(members());
+    const question = await choose(user, 'Omar', 'End membership');
+    await user.click(question.getByRole('button', { name: 'End membership' }));
+    expect((await question.findByRole('alert')).textContent).toBe(GENERIC);
+    await user.click(question.getByRole('button', { name: 'End membership' }));
+    await status("Omar's membership has ended.");
   });
 });

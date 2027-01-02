@@ -26,7 +26,7 @@ export function createCompanyArea(options: {
   const requireMembership = createRequireMembership(companies);
 
   const routers: Record<`/${string}`, Router> = {
-    '/company': createCompanyRouter({ companies }),
+    '/company': createCompanyRouter({ companies, members }),
     '/invitations': createInvitationRouter({ invitations }),
     '/members': createMemberRouter({ members }),
     ...testRouters,
